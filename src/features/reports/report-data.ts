@@ -40,6 +40,14 @@ export const getReportRows = (slug: ReportSlug, data: ReportData | null): Report
   // Marketing Feedback & Ratings is the same report on the same endpoint,
   // listed under Marketing, so it needs the same row treatment.
   if (slug === "client-rating" || slug === "marketing-feedback") return rows.map((row) => ({ ...row, serviceRatings: serviceRatingsLabel(row.serviceRatings) }));
+  // Highest quantity sold first. The endpoint orders by profit and offers no
+  // sort option, so the ranking is applied here, over the whole report (see
+  // report-request: this one is fetched unpaginated). Profit breaks ties.
+  if (slug === "product-margin") {
+    return [...rows].sort((left, right) =>
+      Number(right.quantity ?? 0) - Number(left.quantity ?? 0)
+      || Number(right.profit ?? 0) - Number(left.profit ?? 0));
+  }
   if (slug !== "client-source") return rows;
   const total = rows.reduce((sum, row) => sum + Number(row.clients || 0), 0);
   return rows.map(row => {
