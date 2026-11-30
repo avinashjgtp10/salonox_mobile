@@ -23,6 +23,7 @@ import { clientService } from "@/services/client.service";
 import { useClientRequiredFields } from "@/services/clientRequiredFields";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import {
+  clientSaveErrorsCleared,
   selectClientCreateError,
   selectClientCreating,
 } from "@/store/client/client.slice";
@@ -155,12 +156,14 @@ export function ClientPickerSheet({
 
   useEffect(() => {
     if (visible) {
+      // Drop the last failed save, so reopening the sheet starts clean.
+      dispatch(clientSaveErrorsCleared());
       setIsCreating(Boolean(startInCreateMode));
       // Carry the search term into the form, so the name or number the user
       // already typed isn't lost when they tap "Add client".
       if (startInCreateMode) applyPrefill(prefillQuery ?? "");
     }
-  }, [applyPrefill, prefillQuery, startInCreateMode, visible]);
+  }, [applyPrefill, dispatch, prefillQuery, startInCreateMode, visible]);
 
   const loadClients = useCallback(async (offset = 0, append = false) => {
     const search = trimmedQuery;

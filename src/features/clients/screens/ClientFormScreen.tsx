@@ -37,6 +37,7 @@ import {
   selectClientCreating,
   selectClientDetailsError,
   selectClientDetailsLoading,
+  clientSaveErrorsCleared,
   selectClientUpdateError,
   selectClientUpdating,
   selectClientsActiveFilter,
@@ -51,9 +52,9 @@ import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
 const GENDER_OPTIONS = ["Female", "Male", "Other"] as const;
 
-type ClientField = "email" | "firstName" | "phone" | "birthDate" | "anniversary";
+type ClientField = "email" | "firstName" | "phone" | "gender" | "birthDate" | "anniversary";
 type ClientFieldErrors = Partial<Record<ClientField, string>>;
-const VALIDATION_FIELD_ORDER: ClientField[] = ["firstName", "phone", "email", "birthDate", "anniversary"];
+const VALIDATION_FIELD_ORDER: ClientField[] = ["firstName", "phone", "gender", "email", "birthDate", "anniversary"];
 
 const getPhoneForEdit = (clientPhone: string, phoneCountryCode?: string | null) => {
   const trimmedPhone = clientPhone === "-" ? "" : clientPhone.trim();
@@ -101,6 +102,20 @@ const getRejectedMessage = (payload: unknown, fallback: string) => {
   }
 
   return fallback;
+};
+
+/**
+ * A phone number already on another client comes back as 409 DUPLICATE_PHONE
+ * ("This phone number is already registered to <name>"). It is about one field,
+ * so it belongs under Mobile rather than in the message at the end of the form,
+ * where it sat below the fold and read as a general save failure.
+ */
+const isDuplicatePhoneRejection = (payload: unknown, message: string) => {
+  const code = payload && typeof payload === "object" && "code" in payload
+    ? String((payload as { code?: unknown }).code ?? "")
+    : "";
+
+  return code === "DUPLICATE_PHONE" || /phone number is already registered/i.test(message);
 };
 
 export default function NewClientScreen() {
@@ -165,7 +180,17 @@ export default function NewClientScreen() {
 
 
   const isSubmitting = clientCreating || clientUpdating || isFinishing;
-  const displayedError = formError ?? (isEditMode ? clientUpdateError : clientCreateError);
+  // A failed save lives in the store until the next one starts, so the form
+  // clears it on open and on close - otherwise cancelling and coming back
+  // showed the previous attempt's message again straight away.
+  useEffect(() => {
+    dispatch(clientSaveErrorsCleared());
+    return () => { dispatch(clientSaveErrorsCleared()); };
+  }, [dispatch]);
+  const requestError = isEditMode ? clientUpdateError : clientCreateError;
+  // A duplicate phone is shown under the Mobile field, so the same sentence is
+  // not repeated as a banner as well.
+  const displayedError = formError ?? (requestError && requestError === fieldErrors.phone ? null : requestError);
 
   useEffect(() => {
     if (id) {
@@ -233,6 +258,7 @@ export default function NewClientScreen() {
     } else if (phoneChanged && (!parsedPhone || parsedPhone.countryCallingCode !== getCountryCallingCode(phoneCountry))) {
       nextErrors.phone = "Enter a valid phone number for the selected country.";
     }
+    if (!gender) nextErrors.gender = "Gender is required.";
     if (trimmedEmail && !isValidEmail(trimmedEmail)) {
       nextErrors.email = EMAIL_INVALID_MESSAGE;
     }
@@ -268,7 +294,13 @@ export default function NewClientScreen() {
       );
 
       if (updateClientThunk.rejected.match(resultAction)) {
-        setFormError(getRejectedMessage(resultAction.payload, "Unable to update client."));
+        const message = getRejectedMessage(resultAction.payload, "Unable to update client.");
+        if (isDuplicatePhoneRejection(resultAction.payload, message)) {
+          setFieldErrors((current) => ({ ...current, phone: message }));
+          scrollToFirstError({ phone: message });
+          return;
+        }
+        setFormError(message);
         return;
       }
 
@@ -289,7 +321,13 @@ export default function NewClientScreen() {
     const resultAction = await dispatch(createClientThunk(clientPayload));
 
     if (createClientThunk.rejected.match(resultAction)) {
-      setFormError(getRejectedMessage(resultAction.payload, "Unable to create client."));
+      const message = getRejectedMessage(resultAction.payload, "Unable to create client.");
+      if (isDuplicatePhoneRejection(resultAction.payload, message)) {
+        setFieldErrors((current) => ({ ...current, phone: message }));
+        scrollToFirstError({ phone: message });
+        return;
+      }
+      setFormError(message);
       return;
     }
 
@@ -356,6 +394,9 @@ export default function NewClientScreen() {
   return <PearlBackground><SafeAreaView edges={["top"]} style={styles.safeArea}><AppStatusBar />
     <KeyboardAwareScrollView pearlStyle keyboardNavigation={keyboardNavigation} ref={scrollViewRef} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }} style={styles.flex} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><AppBackButton onPress={handleBack} /><Text translate style={{ flex: 1, textAlign: "center", color: pearl.ink, fontSize: 18, fontWeight: "700" }}>{isEditMode ? "Edit client" : "Add client"}</Text><View style={{ width: 44 }} /></View>
+      {/* Save failures show here, under the title, instead of at the end of
+          the form where they sat below the fold. */}
+      {displayedError ? <Text accessibilityRole="alert" style={clientUi.error}>{displayedError}</Text> : null}
       <View style={formUi.card}><Text translate style={formUi.heading}>Contact</Text><View style={{ flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}><Text translate style={clientUi.label}>First name *</Text><TextInput ref={(input) => { firstNameInput.current = input; setFieldRef("firstName", input); }} returnKeyType="next" onSubmitEditing={() => lastNameInput.current?.focus()} submitBehavior="submit" editable={!isSubmitting} value={firstName} onChangeText={(value) => { setFirstName(value); setFieldErrors((current) => ({ ...current, firstName: undefined })); }} placeholder="e.g. Ananya" placeholderTextColor={pearl.placeholder} style={clientUi.input} />{fieldErrors.firstName ? <Text style={clientUi.error}>{fieldErrors.firstName}</Text> : null}</View>
         <View style={{ flex: 1 }}><Text translate style={clientUi.label}>Last name</Text><TextInput ref={lastNameInput} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => { if (id && !replacingPhone) emailInput.current?.focus(); else phoneInput.current?.focus(); }} editable={!isSubmitting} value={lastName} onChangeText={setLastName} placeholder="Optional" placeholderTextColor={pearl.placeholder} style={clientUi.input} /></View>
@@ -397,7 +438,9 @@ export default function NewClientScreen() {
               </View>
             </View>
 
-      <View><Text translate style={clientUi.label}>Email</Text><TextInput ref={(input) => { emailInput.current = input; setFieldRef("email", input); }} returnKeyType={isEditMode && moreDetails ? "next" : "done"} onSubmitEditing={() => { if (isEditMode && moreDetails) addressInput.current?.focus(); else Keyboard.dismiss(); }} editable={!isSubmitting} value={email} onChangeText={(value) => { setEmail(value); setFieldErrors((current) => ({ ...current, email: undefined })); }} keyboardType="email-address" autoCapitalize="none" placeholder="Optional" placeholderTextColor={pearl.placeholder} style={clientUi.input} />{fieldErrors.email ? <Text style={clientUi.error}>{fieldErrors.email}</Text> : null}</View></View>
+      <View><Text translate style={clientUi.label}>Email</Text><TextInput ref={(input) => { emailInput.current = input; setFieldRef("email", input); }} returnKeyType={isEditMode && moreDetails ? "next" : "done"} onSubmitEditing={() => { if (isEditMode && moreDetails) addressInput.current?.focus(); else Keyboard.dismiss(); }} editable={!isSubmitting} value={email} onChangeText={(value) => { setEmail(value); setFieldErrors((current) => ({ ...current, email: undefined })); }} keyboardType="email-address" autoCapitalize="none" placeholder="Optional" placeholderTextColor={pearl.placeholder} style={clientUi.input} />{fieldErrors.email ? <Text style={clientUi.error}>{fieldErrors.email}</Text> : null}</View>
+      {/* Gender lives in Contact and is required (ticket: App 2.0 - Add Client). */}
+      <View ref={(view) => setFieldRef("gender", view)}><Text style={clientUi.label}>Gender<Text translate style={styles.requiredMark}>*</Text></Text><ClientChips options={GENDER_OPTIONS} selected={gender} onSelect={(value) => { setGender(value as (typeof GENDER_OPTIONS)[number]); setFieldErrors((current) => ({ ...current, gender: undefined })); }} />{fieldErrors.gender ? <Text style={clientUi.error}>{fieldErrors.gender}</Text> : null}</View></View>
       {/* Add Client no longer asks for message consent (ticket: App 2.0 - Add
           Client). Editing a client keeps the toggles, because that is where the
           saved consent is loaded and changed. */}
@@ -405,14 +448,14 @@ export default function NewClientScreen() {
         { title: "Bills & reminders", hint: "WhatsApp · SMS", enabled: transactionChannels.length > 0, toggle: () => setTransactionChannels(transactionChannels.length ? [] : ["SMS", "Whatsapp"]) },
         { title: "Offers & promotions", hint: "Off until the client agrees", enabled: promotionChannels.length > 0, toggle: () => setPromotionChannels(promotionChannels.length ? [] : ["SMS", "Whatsapp"]) },
       ].map((row) => <View key={row.title} style={formUi.toggleRow}><View style={{ flex: 1 }}><Text translate style={clientUi.rowTitle}>{row.title}</Text><Text style={clientUi.muted}>{row.hint}</Text></View><AppSwitch disabled={isSubmitting} value={row.enabled} onValueChange={row.toggle} /></View>)}</View> : null}
-      {isEditMode ? <TouchableOpacity onPress={() => setMoreDetails((value) => !value)} style={[formUi.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}><View style={clientUi.icon}><Ionicons name="person-outline" size={19} color={pearlTones.lilac.fg} /></View><View style={{ flex: 1 }}><Text translate style={clientUi.rowTitle}>More details (optional)</Text><Text translate style={clientUi.muted}>Gender, birthday, anniversary, address</Text></View><Ionicons name={moreDetails ? "chevron-up" : "chevron-down"} size={17} color={pearl.muted} /></TouchableOpacity> : null}
-      {!isEditMode || moreDetails ? <View style={formUi.card}>{isEditMode ? <><Text translate style={formUi.heading}>More details</Text><View><Text translate style={clientUi.label}>Gender</Text><ClientChips options={GENDER_OPTIONS} selected={gender} onSelect={(value) => setGender(value as (typeof GENDER_OPTIONS)[number])} /></View></> : null}
+      {isEditMode ? <TouchableOpacity onPress={() => setMoreDetails((value) => !value)} style={[formUi.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}><View style={clientUi.icon}><Ionicons name="person-outline" size={19} color={pearlTones.lilac.fg} /></View><View style={{ flex: 1 }}><Text translate style={clientUi.rowTitle}>More details (optional)</Text><Text translate style={clientUi.muted}>Birthday, anniversary, address</Text></View><Ionicons name={moreDetails ? "chevron-up" : "chevron-down"} size={17} color={pearl.muted} /></TouchableOpacity> : null}
+      {!isEditMode || moreDetails ? <View style={formUi.card}>{isEditMode ? <Text translate style={formUi.heading}>More details</Text> : null}
         <DateField pearlStyle ref={(view) => setFieldRef("birthDate", view)} error={fieldErrors.birthDate} label="Birthday (optional)" maximumDate={new Date()} value={birthDate} onChange={(value) => { setBirthDate(value); setFieldErrors((current) => ({ ...current, birthDate: undefined })); }} placeholder="Select birthday" />
         <DateField pearlStyle ref={(view) => setFieldRef("anniversary", view)} error={fieldErrors.anniversary} label="Anniversary (optional)" value={anniversaryDate} onChange={(value) => { setAnniversaryDate(value); setFieldErrors((current) => ({ ...current, anniversary: undefined })); }} placeholder="Select anniversary" />
         {isEditMode ? <View><Text translate style={clientUi.label}>Address</Text><TextInput ref={addressInput} returnKeyType="done" onSubmitEditing={Keyboard.dismiss} editable={!isSubmitting} value={address} onChangeText={setAddress} placeholder="Optional" placeholderTextColor={pearl.placeholder} style={clientUi.input} /></View> : null}
       </View> : null}
       <Text translate style={clientUi.muted}>Only first name and mobile are required. Everything else can be added later.</Text>
-      {displayedError ? <Text accessibilityRole="alert" style={clientUi.error}>{displayedError}</Text> : null}{successMessage ? <Text style={{ color: pearl.successText }}>{successMessage}</Text> : null}
+      {successMessage ? <Text style={{ color: pearl.successText }}>{successMessage}</Text> : null}
     </KeyboardAwareScrollView>
     <PearlActionFooter bottomInset={insets.bottom}><ClientButton secondary label="Cancel" loading={isSubmitting} onPress={handleBack} /><View style={{ flex: 1 }}><ClientButton label="Save client" loading={isSubmitting} onPress={() => void handleSubmit()} /></View></PearlActionFooter>
   </SafeAreaView></PearlBackground>;

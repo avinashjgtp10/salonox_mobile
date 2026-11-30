@@ -132,24 +132,7 @@ export function ClientSheetFields({
         {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
       </View>
 
-      <DateField
-        error={errors.dob}
-        label={dobLabel}
-        maximumDate={new Date()}
-        onChange={(value) => onChange({ dob: value })}
-        pearlStyle
-        placeholder="Select date of birth"
-        value={values.dob}
-      />
-      <DateField
-        error={errors.anniversary}
-        label={anniversaryLabel}
-        onChange={(value) => onChange({ anniversary: value })}
-        pearlStyle
-        placeholder="Select anniversary date"
-        value={values.anniversary}
-      />
-
+      {/* Gender sits with the contact fields, above the optional dates. */}
       <View style={styles.field}>
         <Text translate style={styles.label}>{genderLabel}</Text>
         <View style={styles.chips}>
@@ -168,6 +151,25 @@ export function ClientSheetFields({
         </View>
         {errors.gender ? <Text style={styles.errorText}>{errors.gender}</Text> : null}
       </View>
+
+      <DateField
+        error={errors.dob}
+        label={dobLabel}
+        maximumDate={new Date()}
+        onChange={(value) => onChange({ dob: value })}
+        pearlStyle
+        placeholder="Select date of birth"
+        value={values.dob}
+      />
+      <DateField
+        error={errors.anniversary}
+        label={anniversaryLabel}
+        onChange={(value) => onChange({ anniversary: value })}
+        pearlStyle
+        placeholder="Select anniversary date"
+        value={values.anniversary}
+      />
+
 
       <View style={styles.lastField}>
         <Text translate style={styles.label}>Client Source</Text>
