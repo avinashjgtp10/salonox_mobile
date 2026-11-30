@@ -6,11 +6,10 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import {
   DashboardRadius as Radius,
   DashboardSpacing as Spacing,
-  type ThemeColors,
 } from "@/constants/theme";
 import { STAFF_MODULE_SECTIONS } from "@/features/staff/constants/staffModule.constants";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 
 type StaffFutureSectionsProps = {
   staffId?: string | null;
@@ -19,7 +18,7 @@ type StaffFutureSectionsProps = {
 const INLINE_SECTION_KEYS = new Set(["profile", "address", "emergencyContacts"]);
 
 export function StaffFutureSections({ staffId }: StaffFutureSectionsProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const otherSections = STAFF_MODULE_SECTIONS.filter(
     (section) => !INLINE_SECTION_KEYS.has(section.key),

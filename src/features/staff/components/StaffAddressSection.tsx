@@ -8,7 +8,6 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import {
   DashboardRadius as Radius,
   DashboardSpacing as Spacing,
-  type ThemeColors,
 } from "@/constants/theme";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
@@ -19,7 +18,7 @@ import { useAppToast } from "@/hooks/useAppToast";
 import { selectStaffAddressDeleting } from "@/store/staff/staff.slice";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { StaffAddressListItem } from "@/types/staff";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
 
@@ -37,7 +36,7 @@ type AddressRowProps = {
 };
 
 function AddressRow({ address, canDelete, onDelete, onEdit, staffId }: AddressRowProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const deleting = useAppSelector((state) => selectStaffAddressDeleting(state, staffId, address.id));
 
@@ -84,7 +83,7 @@ function AddressRow({ address, canDelete, onDelete, onEdit, staffId }: AddressRo
 }
 
 export function StaffAddressSection({ readOnly = false, staffId }: StaffAddressSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const controller = useStaffAddresses(staffId);
   const toast = useAppToast();

@@ -8,7 +8,6 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import {
   DashboardRadius as Radius,
   DashboardSpacing as Spacing,
-  type ThemeColors,
 } from "@/constants/theme";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
@@ -24,7 +23,7 @@ import {
   selectStaffWageSaveError,
   selectStaffWageSaving,
 } from "@/store/staff/staffWages.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { isValidStaffId } from "@/utils/staffIds";
 
 type StaffWageSectionProps = {
@@ -34,7 +33,7 @@ type StaffWageSectionProps = {
 const WAGE_TYPES = ["none", "hourly", "salary", "commission"] as const;
 
 export function StaffWageSection({ staffId }: StaffWageSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
