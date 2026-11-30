@@ -52,7 +52,9 @@ export const REPORT_FILTER_FIELDS: Partial<Record<ReportSlug, ReportFilterDefini
   "client-rating": [staff, field("min_rating", "Rating", [5, 4, 3, 2, 1].map((n) => ({ id: String(n), label: `${n} Star` })), true)],
   "staff-sales": [staff, payment, items, field("payment_statuses", "Payment Status", options("paid", "booked", "cancelled", "refunded")), gst],
   "staff-performance": [staff, payment, field("payment_statuses", "Payment Status", [{ id: "completed", label: "Paid" }, ...options("partial", "cancelled", "refunded")]), items, source("package_ids", "Package", "packages"), source("membership_ids", "Membership", "memberships"), gst],
-  "staff-item-sales": [staff, { ...items, key: "item_type", single: true }],
+  // Item type is the report's own Service/Product/Membership/Package tab bar
+  // (as on the web), not a Filters entry - so Filters holds Staff alone.
+  "staff-item-sales": [staff],
   "appointment-detail": [appt, field("payment_methods", "Payment Method", options("Cash", "Card", "UPI", "Wallet", "Membership", "Package")), staff],
   "upcoming-appointments": [source("client_ids", "Client", "clients"), staff, service, source("package_ids", "Package", "packages"), { ...appt, options: appt.options?.filter((o) => o.id !== "deleted") }, field("appointment_types", "Appointment Type", options("Regular", "Package Service", "Membership Service"))],
   "product-inventory": [category, brand, field("stock_status", "Stock Status", options("in_stock", "low_stock", "out_of_stock"), true), { key: "expiry_from", label: "Expiry from", kind: "date" }, { key: "expiry_to", label: "Expiry to", kind: "date" }],
@@ -85,6 +87,13 @@ Object.assign(REPORT_FILTER_FIELDS, {
   "commission-report": [staff, field("category", "Item", options("services", "products", "memberships", "packages"), true), payoutStatus],
   "tip-report": [staff, payoutStatus],
   "attendance-report": [staff, field("statuses", "Status", options("present", "absent", "half_day", "on_leave"))],
+  // Leave types come from the records themselves (filtersAvailable.leaveTypes),
+  // since a salon can name its own; the statuses are the fixed four.
+  "staff-leave-report": [
+    staff,
+    source("leave_types", "Leave Type", "leaveTypes"),
+    field("statuses", "Status", [{ id: "Approved", label: "Approved" }, { id: "Pending", label: "Pending" }, { id: "Rejected", label: "Rejected" }, { id: "Cancelled", label: "Cancelled" }]),
+  ],
   "payroll-history": [staff, field("payment_statuses", "Payment Status", options("paid", "partial", "unpaid")), field("payment_methods", "Payment Method", options("cash", "card", "upi", "net_banking", "cheque", "bank_transfer"))],
   "rebooking-rate": [staff, numberField("rebooking_days", "Rebooking window (days)")],
   "online-appointment": REPORT_FILTER_FIELDS["appointment-detail"],

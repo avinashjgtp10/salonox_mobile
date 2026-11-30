@@ -79,7 +79,9 @@ export function ReportTable({ title, rows: incomingRows, columns, total, hasMore
   const visible = columns.filter((column, index) => index === 0 || !hidden.includes(column.key));
   const first = visible[0];
   const rest = visible.slice(1);
-  const width = (column: ReportColumn) => Math.min(widths[column.key] ?? (column.key === "avgRevenue" ? 185 : /invoice|date/i.test(column.key) ? 130 : /name|description|item/i.test(column.key) ? 170 : 140), column.key === visible[0]?.key ? Math.max(90, Math.min(240, (screenWidth - 32) * 0.5)) : 420);
+  // serviceRatings holds one entry per rated service, so it needs more room
+  // than a plain text column before it starts truncating.
+  const width = (column: ReportColumn) => Math.min(widths[column.key] ?? (column.key === "avgRevenue" ? 185 : column.key === "serviceRatings" ? 220 : /invoice|date/i.test(column.key) ? 130 : /name|description|item/i.test(column.key) ? 170 : 140), column.key === visible[0]?.key ? Math.max(90, Math.min(240, (screenWidth - 32) * 0.5)) : 420);
   const pageRows = ordered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const rowHeight = compact ? 40 : 56;
   const setColumnWidth = (key: string, value: number) => setWidths((current) => ({ ...current, [key]: value }));
@@ -105,9 +107,9 @@ export function ReportTable({ title, rows: incomingRows, columns, total, hasMore
   </View>;
   const statusColor = (value: unknown) => {
     const status = String(value ?? "").toLowerCase();
-    return ["paid", "completed", "active", "present", "sent", "delivered", "read"].includes(status) ? "#218160"
+    return ["paid", "completed", "active", "present", "sent", "delivered", "read", "approved"].includes(status) ? "#218160"
       : ["partial", "pending", "booked", "scheduled", "unpaid"].includes(status) ? "#9C6B18"
-      : ["cancelled", "failed", "expired", "blocked", "absent", "refunded"].includes(status) ? "#A8384A" : pearl.ink;
+      : ["cancelled", "failed", "expired", "blocked", "absent", "refunded", "rejected"].includes(status) ? "#A8384A" : pearl.ink;
   };
   const cell = (column: ReportColumn, row: ReportRow, index: number, frozen = false) => {
     const value = reportCellValue(column.key, row[column.key], true);

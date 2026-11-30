@@ -12,9 +12,34 @@ const asRows = (value: unknown): ReportRow[] =>
     ? value.filter((item): item is ReportRow => item !== null && typeof item === "object")
     : [];
 
+// The client rating report's serviceRatings column arrives as a list of
+// objects, one per service the client rated. The table and the CSV both show
+// plain text, so it is rendered the way the web report's "Services Rated"
+// column reads: service name, the staff who did it, and that service's stars.
+export const serviceRatingsLabel = (value: unknown): string => {
+  if (typeof value === "string") return value || "—";
+  if (!Array.isArray(value)) return "—";
+  return value
+    .map((entry) => {
+      const item = (entry ?? {}) as Record<string, unknown>;
+      const name = String(item.serviceName ?? item.service_name ?? "").trim();
+      if (!name) return "";
+      const staff = String(item.staffName ?? item.staff_name ?? "").trim();
+      const rating = Number(item.rating ?? 0);
+      return `${name}${staff ? ` (${staff})` : ""}${rating ? ` ${rating}★` : ""}`;
+    })
+    .filter(Boolean)
+    .join(", ") || "—";
+};
+
 export const getReportRows = (slug: ReportSlug, data: ReportData | null): ReportRow[] => {
   if (!data) return [];
   const rows = asRows(data.rows);
+  // Flattened here rather than only at render time: reportColumns drops any
+  // key whose values are objects, which is why this column never appeared.
+  // Marketing Feedback & Ratings is the same report on the same endpoint,
+  // listed under Marketing, so it needs the same row treatment.
+  if (slug === "client-rating" || slug === "marketing-feedback") return rows.map((row) => ({ ...row, serviceRatings: serviceRatingsLabel(row.serviceRatings) }));
   if (slug !== "client-source") return rows;
   const total = rows.reduce((sum, row) => sum + Number(row.clients || 0), 0);
   return rows.map(row => {
@@ -41,6 +66,14 @@ export const getReportSummary = (slug: ReportSlug, data: ReportData | null): Rep
       totalVisits: stats?.totalVisits ?? 0,
       revenueGenerated: stats?.totalRevenue ?? 0,
     };
+  }
+  // Staff Sales drops its Total Sale card: the web report doesn't show one
+  // either, and the figure is just Total Paid + Total Due, both of which stay.
+  // Dropped from the summary itself so it stays gone under "More totals" too.
+  if (slug === "staff-sales") {
+    const stats = { ...((data.stats ?? {}) as ReportRow) };
+    delete stats.totalSale;
+    return stats;
   }
   if (slug === "staff-performance") {
     const stats = (data.stats ?? {}) as ReportRow;
@@ -100,7 +133,25 @@ const NUMERIC_STRING = /^-?\d+(\.\d+)?$/;
 
 export const isCollectedByMethod = (key: string) => /^collected_?by_?method$/i.test(key);
 
+// Worked/break time reads as "8 hours 30 min", never as a raw seconds or
+// decimal-hours number. Same wording and rounding as the web's
+// formatDurationHours, so the attendance table matches it cell for cell.
+const formatDurationHours = (hours: number): string => {
+  const total = Math.max(0, Math.round(hours * 60));
+  const wholeHours = Math.floor(total / 60);
+  const minutes = total % 60;
+  const parts: string[] = [];
+  if (wholeHours > 0) parts.push(`${wholeHours} ${wholeHours === 1 ? "hour" : "hours"}`);
+  if (minutes > 0 || wholeHours === 0) parts.push(`${minutes} min`);
+  return parts.join(" ");
+};
+
+// hoursWorked arrives in hours, the break columns in seconds.
+const DURATION_KEYS: Record<string, number> = { breakSeconds: 3600, hoursWorked: 1, totalBreakSeconds: 3600 };
+
 export const formatReportValue = (key: string, value: unknown, multilineDate = false): string => {
+  // CSV export formats the raw rows, which still hold the object list.
+  if (key === "serviceRatings" || key === "service_ratings") return serviceRatingsLabel(value);
   if (isCollectedByMethod(key) && Array.isArray(value)) {
     return value.flatMap((entry) => {
       if (typeof entry?.method !== "string") return [];
@@ -128,13 +179,16 @@ export const formatReportValue = (key: string, value: unknown, multilineDate = f
     ) ?? "—";
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.join(", ");
+  // An empty list reads as "—", like every other empty cell (the web reports
+  // do the same) rather than leaving the cell blank.
+  if (Array.isArray(value)) return value.join(", ") || "—";
   // Postgres numeric columns can arrive as strings ("1856.40"); money must still
   // be shown as money.
   if (typeof value === "string" && isMoneyKey(key) && NUMERIC_STRING.test(value.trim())) {
     return formatCurrency(Number(value));
   }
   if (typeof value === "number") {
+    if (DURATION_KEYS[key]) return formatDurationHours(value / DURATION_KEYS[key]);
     if (percentKey.test(key)) return `${value.toLocaleString("en-IN")}%`;
     if (isMoneyKey(key)) return formatCurrency(value);
     return value.toLocaleString("en-IN", { maximumFractionDigits: 2 });

@@ -27,6 +27,7 @@ export type ReportSlug = WebReportSlug
   | "staff-item-sales"
   | "commission-report"
   | "attendance-report"
+  | "staff-leave-report"
   | "payroll-history"
   | "rebooking-rate"
   | "appointment-detail"
@@ -59,7 +60,7 @@ export type ReportFilterKey =
   | "follow_up_date" | "product_ids" | "product_type" | "supplier_id" | "city" | "country" | "category"
   | "new_within_days" | "cancelled_within_days" | "window_days" | "upcoming_within_days" | "rebooking_days"
   | "gst_mode" | "sort_by" | "sort_dir" | "opening_from" | "opening_to"
-  | "brand_ids" | "payment_modes" | "item_types" | "include_gst"
+  | "brand_ids" | "payment_modes" | "item_types" | "include_gst" | "leave_types"
   | "gender" | "membership_status" | "reward_status" | "min_visits"
   | "membership_ids" | "package_names" | "service_names" | "package_statuses"
   | "template_ids" | "delivery_bucket" | "read_bucket" | "campaign_ids"
@@ -112,7 +113,7 @@ export type ReportFilters = Partial<Record<ReportFilterKey, string>> & {
 type ReportAvailability = "available" | "unavailable";
 
 export type ReportConfig = {
-  source?: "commissions" | "tips" | "attendance" | "suppliers" | "purchases" | "consumables";
+  source?: "commissions" | "tips" | "attendance" | "leaves" | "suppliers" | "purchases" | "consumables";
   columns?: readonly { key: string; label: string }[];
   emptyMessage: string;
   endpoint?: `/api/report/${string}` | "/inventory/stock-reconciliation";
@@ -135,7 +136,65 @@ export type ReportConfig = {
    * summary cards, then the search box directly above the list.
    */
   websiteLayout?: boolean;
+  /** Show `columns` and nothing else - no extra column per leftover row key. */
+  exactColumns?: boolean;
 };
+
+// Tip Report is specified as these five columns only (the web grid also
+// carries a Tips Earned column; the app's table is kept to the tip payout
+// figures). "status" is derived per staff member - see report-operational-data.
+const TIP_REPORT_COLUMNS = [
+  { key: "staffName", label: "Staff" },
+  { key: "transactions", label: "Transaction" },
+  { key: "pending", label: "Tip Pending" },
+  { key: "paid", label: "Paid" },
+  { key: "status", label: "Status" },
+] as const;
+
+// Commission Report is specified as these eight columns only. Same shape as
+// the web grid; "status" is derived per staff member in report-operational-data.
+const COMMISSION_REPORT_COLUMNS = [
+  { key: "staffName", label: "Staff Full Name" },
+  { key: "items", label: "Item" },
+  { key: "transactions", label: "Transaction" },
+  { key: "revenue", label: "Revenue" },
+  { key: "earned", label: "Commission Earned" },
+  { key: "pending", label: "Pending" },
+  { key: "paid", label: "Paid" },
+  { key: "status", label: "Status" },
+] as const;
+
+// Attendance Report shows these seven columns only - the same set as the web
+// grid. Everything else the attendance API returns per row (createdAt,
+// updatedAt, staffRole, scheduledSeconds, totalWorkedSeconds, the session
+// lists) is deliberately left out.
+const ATTENDANCE_REPORT_COLUMNS = [
+  { key: "date", label: "Date" },
+  { key: "staffName", label: "Staff" },
+  { key: "status", label: "Status" },
+  { key: "checkIn", label: "Check In" },
+  { key: "checkOut", label: "Check Out" },
+  { key: "breakSeconds", label: "Break Time" },
+  { key: "hoursWorked", label: "Actual Working Hours" },
+] as const;
+
+// Reports whose table is a fixed set of columns, rather than the preferred
+// list plus a column for every other key the API happens to return.
+const EXACT_COLUMN_REPORTS = new Set<string>(["attendance-report", "commission-report", "staff-leave-report", "tip-report"]);
+
+// Staff Leave Report. The web grid shows Staff/Type/From/To/Days/Reason only,
+// but /staff/leaves/report also returns each record's status and created_at,
+// so this table reports those two as well.
+const STAFF_LEAVE_REPORT_COLUMNS = [
+  { key: "staffName", label: "Staff Full Name" },
+  { key: "leaveType", label: "Leave Type" },
+  { key: "startDate", label: "Leave Start Date" },
+  { key: "endDate", label: "Leave End Date" },
+  { key: "days", label: "Total Leave Days" },
+  { key: "reason", label: "Reason" },
+  { key: "appliedDate", label: "Applied Date" },
+  { key: "status", label: "Status" },
+] as const;
 
 const available = (
   config: Omit<ReportConfig, "exportSupported" | "permission" | "status">,
@@ -181,6 +240,7 @@ const baseReportConfigs: ReportConfig[] = [
   available({ slug: "staff-item-sales", title: "Service, Product, Membership & Package Sold by Staff", subtitle: "What each staff member sold, by item type.", group: "Staff", icon: "list-outline", endpoint: "/api/report/staff-item-sales", filters: ["start_date", "end_date", "item_type", "staff_id"], paginated: true, primaryFields: ["staffName", "itemName", "quantity", "revenue"], emptyMessage: "No staff item sales found" }),
   unavailable({ slug: "commission-report", title: "Commission Report", subtitle: "Commission earned by each staff member for a month.", group: "Staff", icon: "cash-outline", filters: ["start_date", "end_date"], paginated: false, primaryFields: ["staffFirstName", "totalRevenue", "totalEarned", "pendingPayout"], emptyMessage: "No commissions available", statusReason: "Current backend exposes commission under /staff/commissions, not verified as POST /api/report/*." }),
   unavailable({ slug: "attendance-report", title: "Attendance Report", subtitle: "Daily attendance for every staff member.", group: "Staff", icon: "time-outline", filters: ["start_date", "end_date"], paginated: false, primaryFields: ["staffName", "date", "status", "hoursWorked"], emptyMessage: "No attendance records", statusReason: "Current backend exposes attendance under /attendance/range, not verified as POST /api/report/*." }),
+  available({ slug: "staff-leave-report", title: "Staff Leave Report", subtitle: "Every staff leave — type, dates, days taken, reason and approval status.", group: "Staff", icon: "calendar-clear-outline", filters: ["start_date", "end_date", "staff_ids", "leave_types", "statuses", "search"], paginated: false, primaryFields: ["staffName", "leaveType", "startDate", "endDate", "days", "reason", "appliedDate", "status"], emptyMessage: "No staff leave records found" }),
   unavailable({ slug: "payroll-history", title: "Payroll History Report", subtitle: "Payroll run history and payouts.", group: "Staff", icon: "card-outline", filters: ["start_date", "end_date"], paginated: true, primaryFields: ["staffName", "period", "netPay", "status"], emptyMessage: "No payroll history found", statusReason: "No backend implementation found." }),
   unavailable({ slug: "rebooking-rate", title: "Rebooking Rate Report", subtitle: "Rebooking performance by staff and period.", group: "Staff", icon: "refresh-outline", filters: ["start_date", "end_date", "staff_id"], paginated: true, primaryFields: ["staffName", "appointments", "rebooked", "rebookingRate"], emptyMessage: "No rebooking data found", statusReason: "No backend implementation found." }),
 
@@ -220,7 +280,13 @@ export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): Repo
     slug: web.slug, title: existing?.title ?? web.title, subtitle: web.subtitle, group: web.group,
     icon: existing?.icon ?? ({ Sales: "analytics-outline", Payments: "cash-outline", Customers: "people-outline", Staff: "people-circle-outline", Appointments: "calendar-outline", Inventory: "cube-outline", "Package & Membership": "gift-outline", Marketing: "chatbubbles-outline" } as const)[web.group],
     endpoint: source === "consumables" ? "/inventory/stock-reconciliation" : endpoint,
-    source, columns: web.columns,
+    source,
+    columns: web.slug === "tip-report" ? TIP_REPORT_COLUMNS
+      : web.slug === "commission-report" ? COMMISSION_REPORT_COLUMNS
+      : web.slug === "attendance-report" ? ATTENDANCE_REPORT_COLUMNS
+      : web.slug === "staff-leave-report" ? STAFF_LEAVE_REPORT_COLUMNS
+      : web.columns,
+    exactColumns: EXACT_COLUMN_REPORTS.has(web.slug),
     filters: [...dates, "search", ...definitions.map((field) => field.key)],
     paginated: source === "purchases" ? true : source ? false : existing?.paginated ?? true,
     primaryFields: existing?.primaryFields ?? web.columns.map((column) => column.key),
@@ -260,7 +326,7 @@ export const VISIBLE_REPORT_GROUPS = REPORT_GROUPS.filter((group) =>
 );
 
 export const getReportConfig = (slug: string) =>
-  REPORT_CONFIGS.find((config) => config.slug === (slug === "marketing-feedback" ? "client-rating" : slug));
+  REPORT_CONFIGS.find((config) => config.slug === slug);
 
 export const createDefaultReportFilters = (slug: ReportSlug): ReportFilters => {
   const today = new Date();

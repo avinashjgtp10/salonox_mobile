@@ -997,6 +997,41 @@ export const WEB_REPORT_CATALOG = [
     ]
   },
   {
+    // Columns are overridden in report-config (STAFF_LEAVE_REPORT_COLUMNS):
+    // the labels below mirror the web grid, which omits status/applied date.
+    "slug": "staff-leave-report",
+    "title": "Staff Leave Report",
+    "subtitle": "Every staff leave — type, dates, days taken, reason and approval status.",
+    "group": "Staff",
+    "source": "leaves",
+    "columns": [
+      {
+        "key": "staffName",
+        "label": "Staff"
+      },
+      {
+        "key": "leaveType",
+        "label": "Leave Type"
+      },
+      {
+        "key": "startDate",
+        "label": "From"
+      },
+      {
+        "key": "endDate",
+        "label": "To"
+      },
+      {
+        "key": "days",
+        "label": "Days"
+      },
+      {
+        "key": "reason",
+        "label": "Reason"
+      }
+    ]
+  },
+  {
     "slug": "payroll-history",
     "title": "Payroll History Report",
     "subtitle": "Every payroll run per staff member — pay, deductions, net pay and payment status.",
@@ -1769,6 +1804,50 @@ export const WEB_REPORT_CATALOG = [
       {
         "key": "status",
         "label": "Status"
+      }
+    ]
+  },
+  {
+    // The web serves this from the same component and endpoint as the
+    // Customers-category Client Rating report, listed again under Marketing
+    // with its own name - so the columns below are deliberately identical.
+    "slug": "marketing-feedback",
+    "title": "Marketing Feedback & Ratings",
+    "subtitle": "Post-visit WhatsApp feedback ratings, reviews, and client spend insights.",
+    "group": "Marketing",
+    "endpoint": "/api/report/client-rating",
+    "columns": [
+      {
+        "key": "clientName",
+        "label": "Client Name"
+      },
+      {
+        "key": "contact",
+        "label": "Contact"
+      },
+      {
+        "key": "staffName",
+        "label": "Staff"
+      },
+      {
+        "key": "rating",
+        "label": "Overall Rating"
+      },
+      {
+        "key": "serviceRatings",
+        "label": "Services Rated"
+      },
+      {
+        "key": "improvementTags",
+        "label": "What Can We Improve"
+      },
+      {
+        "key": "reviewText",
+        "label": "Additional Comments"
+      },
+      {
+        "key": "reviewDate",
+        "label": "Date"
       }
     ]
   },
