@@ -20,10 +20,15 @@ import { todayIsoDate } from "@/features/appointments/utils/appointmentDateTime"
 import { getUserFullName } from "@/utils/userProfile";
 import { Text } from "@/components/ui/AppTypography";
 import { useSettingsStyles } from "@/features/settings/SettingsUI";
+import { useAuth } from "@/context/AuthContext";
 import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 
 export function StaffHomeRouteContent({ locked = false }: { locked?: boolean } = {}) {
  const dispatch = useAppDispatch(), ui = useSettingsStyles(), p = usePearlPalette();
+ // Pulling to refresh also re-reads the profile, so a permission the owner
+ // just granted or revoked takes effect without signing out. (It already
+ // re-syncs whenever the app returns to the foreground - see AuthContext.)
+ const { refreshCurrentUser } = useAuth();
  const user = useAppSelector(selectCurrentUser), staff = useAppSelector(selectCurrentStaff);
  const appointments = useAppSelector(selectAppointments), refreshing = useAppSelector(selectAppointmentsRefreshing);
  const error = useAppSelector(selectCurrentStaffError), attendance = useStaffSelfAttendance();
@@ -44,7 +49,7 @@ export function StaffHomeRouteContent({ locked = false }: { locked?: boolean } =
  const listed = [...active, ...billed];
  const done = billed.length;
  return <StaffPage subtitleAbove title={"Hi, " + name.split(" ")[0]} subtitle={new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}
-  refreshing={refreshing} onRefresh={() => { load(true); void attendance?.refresh(); }}
+  refreshing={refreshing} onRefresh={() => { load(true); void attendance?.refresh(); void refreshCurrentUser(); }}
   right={<View style={{flexDirection:"row",alignItems:"center",gap:10}}><LunoxHeaderButton/><TouchableOpacity accessibilityLabel="Notifications" onPress={() => router.push("/(staff)/notifications" as Href)} style={[ui.icon, { backgroundColor: p.glassStrong }]}><Ionicons name="notifications-outline" size={22} color={p.ink} /></TouchableOpacity></View>}>
   {!!error && <Text style={ui.error}>{error}</Text>}
   <StaffAttendanceCard />

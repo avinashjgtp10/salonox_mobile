@@ -85,7 +85,7 @@ export default function DashboardScreen() {
   "use no memo";
   useRegionalPreferences();
   const dispatch = useAppDispatch();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, refreshCurrentUser, user } = useAuth();
   const didRunStartupFetchRef = useRef<string | null>(null);
   const canLoadAttendance = canAccessBusinessModule(user, "view_team", "view_attendance_list");
   const canLoadAppointments = canAccessBusinessModule(user, "view_dashboard_card_appointments", "view_appointment", "view_calendar");
@@ -208,6 +208,8 @@ export default function DashboardScreen() {
     fetchAttendance();
     fetchInventoryStock();
     fetchUnreadNotificationCount();
+    // Picks up permission changes made by the owner while the app stayed open.
+    void refreshCurrentUser();
     void fetchDashboard().finally(() => setPulling(false));
   };
 
