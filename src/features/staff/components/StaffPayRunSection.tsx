@@ -10,7 +10,7 @@ import { useAppToast } from "@/hooks/useAppToast";
 import { fetchPayRunsThunk, upsertPayRunThunk } from "@/middleware/staff/staffPayRuns.thunk";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectPayRunSaveError, selectPayRunSaving, selectPayRuns, selectPayRunsError, selectPayRunsLoaded, selectPayRunsLoading } from "@/store/staff/staffPayRuns.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { UpsertPayRunRequest } from "@/types/staffPayRuns";
 import { isValidStaffId } from "@/utils/staffIds";
 
@@ -26,7 +26,7 @@ const TOGGLES = [
 ] as const;
 
 export function StaffPayRunSection({ staffId }: { staffId?: string | null }) {
-  const colors = useThemeColors();
+  const colors = usePearlColors();
   const styles = useMemo(() => StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 8 },
     label: { flex: 1, color: colors.text },

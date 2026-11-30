@@ -146,6 +146,10 @@ export function BottomSheet({
         pointerEvents="auto"
         style={[
           styles.overlay,
+          // Pearl screens are light and low-contrast, so the standard scrim
+          // barely registers behind a popup; dim harder so the sheet reads as
+          // a modal layer over the screen rather than part of it.
+          pearlStyle && styles.overlayPearl,
           renderInline && styles.overlayInline,
           renderInline && stacked && styles.overlayInlineStacked,
           backdropStyle,
@@ -181,6 +185,9 @@ const createStyles = (Colors: ThemeColors, bottomInset: number) => StyleSheet.cr
   overlay: {
     backgroundColor: "rgba(20, 18, 16, 0.42)",
     flex: 1,
+  },
+  overlayPearl: {
+    backgroundColor: "rgba(3, 7, 18, 0.72)",
   },
   overlayInline: {
     ...StyleSheet.absoluteFillObject,

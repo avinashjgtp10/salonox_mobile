@@ -7,10 +7,9 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import {
   DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
+  DashboardSpacing as Spacing,
 } from "@/constants/theme";
-import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 
 type StaffStateViewProps = {
   actionLabel?: string;
