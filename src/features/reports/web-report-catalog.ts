@@ -1891,6 +1891,14 @@ export const WEB_REPORT_CATALOG = [
         "label": "Read"
       },
       {
+        "key": "deliveryRate",
+        "label": "Delivery Rate"
+      },
+      {
+        "key": "readRate",
+        "label": "Read Rate"
+      },
+      {
         "key": "failed",
         "label": "Failed"
       },

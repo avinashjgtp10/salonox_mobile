@@ -12,6 +12,16 @@ const asRows = (value: unknown): ReportRow[] =>
     ? value.filter((item): item is ReportRow => item !== null && typeof item === "object")
     : [];
 
+export const withWaCampaignRates = (rows: ReportRow[]): ReportRow[] => rows.map((row) => {
+  const sent = Number(row.sent);
+  const delivered = Number(row.delivered);
+  const read = Number(row.read);
+  const rate = (count: number) => sent > 0 && Number.isFinite(sent) && Number.isFinite(count)
+    ? Math.round(count / sent * 1000) / 10
+    : 0;
+  return { ...row, deliveryRate: rate(delivered), readRate: rate(read) };
+});
+
 // The client rating report's serviceRatings column arrives as a list of
 // objects, one per service the client rated. The table and the CSV both show
 // plain text, so it is rendered the way the web report's "Services Rated"
@@ -35,6 +45,7 @@ export const serviceRatingsLabel = (value: unknown): string => {
 export const getReportRows = (slug: ReportSlug, data: ReportData | null): ReportRow[] => {
   if (!data) return [];
   const rows = asRows(data.rows);
+  if (slug === "wa-marketing-campaign") return withWaCampaignRates(rows);
   // Flattened here rather than only at render time: reportColumns drops any
   // key whose values are objects, which is why this column never appeared.
   // Marketing Feedback & Ratings is the same report on the same endpoint,
@@ -117,7 +128,7 @@ export const humanizeReportKey = (key: string) =>
   key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
 
 const currencyKey = /(amount|revenue|price|sale|spend|cost|profit|balance|payout|earned|value|tax|total|paid|due|commission|pay|avgticket)$/i;
-const percentKey = /(pct|percent)$/i;
+const percentKey = /(pct|percent|deliveryRate|readRate)$/i;
 // Money fields whose names don't end in one of the words above. Each is shown
 // with formatAmount (₹, 2 decimals) in the matching web report.
 const MONEY_KEYS = new Set([

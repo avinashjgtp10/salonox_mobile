@@ -4,7 +4,7 @@ import * as Sharing from "expo-sharing";
 import { reportService } from "@/services/report.service";
 import { normalizeReportRequest } from "./report-request";
 import type { ReportConfig, ReportFilters } from "./report-config";
-import type { ReportRow } from "./report-data";
+import { withWaCampaignRates, type ReportRow } from "./report-data";
 import { getOperationalReport } from "./report-operational-data";
 import { reportCellValue, type ReportColumn } from "./report-table-data";
 
@@ -36,7 +36,7 @@ export async function loadCompleteReport(config: ReportConfig, filters: ReportFi
     }
     if (pagination?.total !== undefined && all.length < pagination.total) throw new Error("The complete report could not be loaded.");
   }
-  return all;
+  return config.slug === "wa-marketing-campaign" ? withWaCampaignRates(all) : all;
 }
 
 export async function exportReportCsv(config: ReportConfig, filters: ReportFilters, columns: ReportColumn[], loadedRows: ReportRow[], action: "share" | "download") {
