@@ -37,7 +37,9 @@ export const getReportRows = (slug: ReportSlug, data: ReportData | null): Report
   const rows = asRows(data.rows);
   // Flattened here rather than only at render time: reportColumns drops any
   // key whose values are objects, which is why this column never appeared.
-  if (slug === "client-rating") return rows.map((row) => ({ ...row, serviceRatings: serviceRatingsLabel(row.serviceRatings) }));
+  // Marketing Feedback & Ratings is the same report on the same endpoint,
+  // listed under Marketing, so it needs the same row treatment.
+  if (slug === "client-rating" || slug === "marketing-feedback") return rows.map((row) => ({ ...row, serviceRatings: serviceRatingsLabel(row.serviceRatings) }));
   if (slug !== "client-source") return rows;
   const total = rows.reduce((sum, row) => sum + Number(row.clients || 0), 0);
   return rows.map(row => {

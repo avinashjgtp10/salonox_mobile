@@ -275,7 +275,7 @@ export const VISIBLE_REPORT_GROUPS = REPORT_GROUPS.filter((group) =>
 );
 
 export const getReportConfig = (slug: string) =>
-  REPORT_CONFIGS.find((config) => config.slug === (slug === "marketing-feedback" ? "client-rating" : slug));
+  REPORT_CONFIGS.find((config) => config.slug === slug);
 
 export const createDefaultReportFilters = (slug: ReportSlug): ReportFilters => {
   const today = new Date();
