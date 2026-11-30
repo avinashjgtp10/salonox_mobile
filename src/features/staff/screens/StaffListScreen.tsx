@@ -261,7 +261,7 @@ export default function StaffListScreen() {
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text translate style={staffUi.muted}>Appts</Text>
+                  <Text translate style={staffUi.muted}>Appointments</Text>
                   <Text style={staffUi.rowTitle}>
                     {metrics.ready ? m.todayAppointments : "—"}
                   </Text>

@@ -203,7 +203,7 @@ export default function StaffProfileScreen() {
                   {[
                     [
                       "Today",
-                      daily.ready ? member.todayAppointments + " appts" : "—",
+                      daily.ready ? member.todayAppointments + " appointments" : "—",
                     ],
                     [
                       "This week",
