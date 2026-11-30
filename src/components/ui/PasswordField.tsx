@@ -3,10 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { forwardRef, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View, type TextInputProps } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import {
   usePearlColors,
   type PearlColors as ThemeColors,

@@ -15,7 +15,7 @@ import { AppBackButton } from "@/components/ui/AppBackButton";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { CategorySelectModal } from "@/features/services/components/CategorySelectModal";
 import {
   createBrandThunk,

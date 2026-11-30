@@ -4,7 +4,7 @@ import type { StaffMember } from "@/data/teamData";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { minutesToDisplayTime, parseClockToMinutes, validateDate, validateTime } from "@/features/appointments/utils/appointmentDateTime";
 import { formatCurrency } from "@/features/appointments/utils/appointmentForm";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ServiceListItem } from "@/types/service";
 import { formatAppDate } from "@/utils/dateTime";
 import { useMemo } from "react";
@@ -37,7 +37,7 @@ export function AppointmentReviewSummary({
 }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const serviceLabel = services.length > 0 ? services.map((service) => service.name).join(", ") : "-";
   const dateLabel = validateDate(date) ? formatAppDate(`${date}T00:00:00`) : "-";

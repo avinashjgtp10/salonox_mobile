@@ -12,18 +12,19 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { createBrandThunk, fetchBrandByIdThunk, fetchBrandsThunk, updateBrandThunk } from "@/middleware/product/product.thunk";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { clearBrandMutationError, selectBrandById } from "@/store/product/product.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { useValidationScroll } from "@/hooks/useValidationScroll";
 
 type BrandField = "name";
 const VALIDATION_FIELD_ORDER: BrandField[] = ["name"];
 
 export default function BrandFormScreen({ id, mode }: { id?: string; mode: "create" | "edit" }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const storedBrand = useAppSelector(selectBrandById(id ?? ""));
@@ -88,7 +89,7 @@ export default function BrandFormScreen({ id, mode }: { id?: string; mode: "crea
 }
 
 function Notice({ message }: { message: string }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return <View style={styles.notice}><Ionicons name="alert-circle-outline" size={18} color={Colors.error} /><Text translate style={styles.noticeText}>{message}</Text></View>;
 }

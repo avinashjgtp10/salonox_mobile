@@ -5,10 +5,11 @@ import { useMemo, type RefObject } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { ProfileCard } from "@/features/profile/components/ProfileSections";
 import type { ProfileEditState } from "@/features/profile/utils/profileFormat";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { PHONE_INPUT_MAX_LENGTH, sanitizePhoneDigits } from "@/utils/validation";
 
 export type ProfileFieldErrors = Partial<Record<"fullName" | "phone", string>>;
@@ -32,7 +33,7 @@ export function ProfileEditForm({
   onSave,
   values,
 }: ProfileEditFormProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -120,7 +121,7 @@ function FormField({
   returnKeyType?: "done" | "next";
   value: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

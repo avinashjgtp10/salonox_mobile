@@ -4,7 +4,7 @@ import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { getDefaultTimeSlots, minutesToDisplayTime, parseClockToMinutes } from "@/features/appointments/utils/appointmentDateTime";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useRef, useState } from "react";
 import { Keyboard, Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
@@ -25,7 +25,7 @@ export function TimeSlotSelector({
   selectedTime: string;
   slots: { display: string; value: string }[];
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => pearlBookingFields(createStyles(Colors)), [Colors]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const anchorRef = useRef<View>(null);

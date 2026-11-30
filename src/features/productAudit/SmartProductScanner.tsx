@@ -7,7 +7,7 @@ import { Text } from "@/components/ui/AppTypography";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { productAuditService } from "@/services/productAudit.service";
 import { getApiErrorMessage } from "@/services/api";
-import { usePearlColors as useThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type {
   RecognitionResult,
   RecognizedProduct,
@@ -33,7 +33,7 @@ export function SmartProductScanner({
   canCreateProduct: boolean;
   existingProductIds?: string[];
 }) {
-  const c = useThemeColors();
+  const c = usePearlColors();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
   const locked = useRef(false);

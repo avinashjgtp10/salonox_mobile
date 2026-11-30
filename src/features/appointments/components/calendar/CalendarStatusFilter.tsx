@@ -4,7 +4,7 @@ import { Portal } from "@/components/ui/Portal";
 import { CALENDAR_STATUS_FILTERS } from "@/features/appointments/constants/appointmentConstants";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { toggleCalendarStatus } from "@/features/appointments/utils/calendarStatusFilters";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentStatus } from "@/types/appointment";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +15,7 @@ export function CalendarStatusFilter({ statuses, onChange }: {
   statuses: AppointmentStatus[];
   onChange: (statuses: AppointmentStatus[]) => void;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [expanded, setExpanded] = useState(false);
   const anchorRef = useRef<View>(null);

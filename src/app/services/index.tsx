@@ -20,11 +20,8 @@ import {
   SERVICE_SORT_OPTIONS,
   type ServiceSortOption,
 } from "@/data/serviceData";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { useAppToast } from "@/hooks/useAppToast";
 import { deleteServiceThunk, fetchServicesThunk } from "@/middleware/service/service.thunk";
 import {
@@ -39,7 +36,7 @@ import {
   selectServicesTotalCount,
 } from "@/store/service/service.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ServiceListItem } from "@/types/service";
 import { formatCurrency as formatPrice } from "@/utils/currency";
 
@@ -84,7 +81,7 @@ function ServiceCard({
 }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -134,7 +131,7 @@ function ServiceCard({
 function ServiceSkeletonCard() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -151,7 +148,7 @@ function ServiceSkeletonCard() {
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -174,7 +171,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 function EmptyState({ queryActive }: { queryActive: boolean }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -198,7 +195,7 @@ function EmptyState({ queryActive }: { queryActive: boolean }) {
 function ServicesScreenContent() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();

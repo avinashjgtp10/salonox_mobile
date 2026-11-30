@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { useAppToast } from "@/hooks/useAppToast";
 import { createCategoryThunk, fetchCategoriesThunk } from "@/middleware/service/service.thunk";
 import {

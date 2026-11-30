@@ -11,7 +11,8 @@ import Animated, { FadeInUp, LinearTransition } from "react-native-reanimated";
 
 import { Badge } from "@/components/ui/Badge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { CategoryChips, type CategoryChipOption } from "@/features/quickSale/components/CategoryChips";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
@@ -22,7 +23,7 @@ import {
   selectProductState,
 } from "@/store/product/product.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { Product } from "@/types/product";
 
 const PRODUCT_SKELETON_KEYS = [
@@ -45,7 +46,7 @@ type ProductCatalogTabProps = {
 function ProductCardComponent({ onPress, product, selected }: { onPress: () => void; product: Product; selected: boolean }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   // A ticked product stays tappable so it can be removed even once out of stock.
   const outOfStock = product.stockQuantity <= 0 && !selected;
@@ -93,7 +94,7 @@ const ProductCard = memo(ProductCardComponent);
 export function ProductCatalogTab({ onSelect, search, selectedIds , pearlStyle = false }: ProductCatalogTabProps) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const { error, loading, loadingMore, pagination, products, refreshing } = useAppSelector(selectProductState);

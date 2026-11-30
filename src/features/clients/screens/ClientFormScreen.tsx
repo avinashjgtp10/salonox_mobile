@@ -20,9 +20,7 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { DateField } from "@/components/ui/DateField";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import {
   createClientThunk,
   filterClientsThunk,

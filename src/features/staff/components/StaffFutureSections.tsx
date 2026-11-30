@@ -3,10 +3,7 @@ import { router, type Href } from "expo-router";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { STAFF_MODULE_SECTIONS } from "@/features/staff/constants/staffModule.constants";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";

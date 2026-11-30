@@ -11,12 +11,13 @@ import Animated, { FadeInUp, LinearTransition } from "react-native-reanimated";
 
 import { Badge } from "@/components/ui/Badge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
 import { formatCurrency } from "@/features/quickSale/utils/money";
 import { packageService } from "@/services/package.service";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ClientPackage, PackageListItem } from "@/types/package";
 
 const SKELETON_KEYS = ["package-one", "package-two", "package-three", "package-four"];
@@ -39,7 +40,7 @@ type PackageCatalogTabProps = {
 function PackageCardComponent({ onPress, item, selected }: { item: PackageListItem; onPress: () => void; selected: boolean }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -74,7 +75,7 @@ const PackageCard = memo(PackageCardComponent);
 export function PackageCatalogTab({ activeClientPackages, onSelect, salonId, search, selectedIds , pearlStyle = false }: PackageCatalogTabProps) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const debouncedSearch = useDebouncedValue(search, 300);
   const [items, setItems] = useState<PackageListItem[]>([]);

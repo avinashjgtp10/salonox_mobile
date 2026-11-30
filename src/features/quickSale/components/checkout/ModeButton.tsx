@@ -3,7 +3,7 @@ import { Text } from "@/components/ui/AppTypography";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity } from "react-native";
 
-import { DashboardRadius as Radius } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export function ModeButton({ active, label, onPress }: { active: boolean; label: string; onPress: () => void }) {

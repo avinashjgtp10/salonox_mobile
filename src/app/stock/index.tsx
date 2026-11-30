@@ -15,11 +15,12 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { useAppToast } from "@/hooks/useAppToast";
 import { deleteProductThunk, fetchProductsThunk } from "@/middleware/product/product.thunk";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { Product } from "@/types/product";
 import { formatCurrency as money } from "@/utils/currency";
 
@@ -34,7 +35,7 @@ const rejectedMessage = (payload: unknown) =>
 export default function ProductsScreen() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
@@ -154,7 +155,7 @@ export default function ProductsScreen() {
 function Metric({ label, value, warning }: { label: string; value: string; warning?: boolean }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return <View style={styles.metric}><Text translate style={styles.metricLabel}>{label}</Text><Text style={[styles.metricValue, warning && styles.warning]}>{value}</Text></View>;
 }
@@ -162,7 +163,7 @@ function Metric({ label, value, warning }: { label: string; value: string; warni
 function ProductCard({ deleting, item, onDelete }: { deleting: boolean; item: Product; onDelete: () => void }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const low = item.stockQuantity <= item.lowStockThreshold;
   return <TouchableOpacity activeOpacity={0.84} onPress={() => router.push(`/stock/${item.id}` as Href)} style={styles.card}>
@@ -175,7 +176,7 @@ function ProductCard({ deleting, item, onDelete }: { deleting: boolean; item: Pr
 function LoadingCards() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return <View>{[1,2,3,4].map((key) => <View key={key} style={styles.skeleton}><View style={styles.skeletonIcon} /><View style={styles.skeletonCopy}><View style={styles.skeletonTitle} /><View style={styles.skeletonLine} /></View></View>)}</View>;
 }

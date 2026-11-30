@@ -7,7 +7,7 @@ import { memo, useMemo, type ComponentProps, type ReactNode } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 type QuickSaleHeaderProps = {

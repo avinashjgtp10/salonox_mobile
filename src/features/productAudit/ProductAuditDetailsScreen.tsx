@@ -10,7 +10,7 @@ import { Text } from "@/components/ui/AppTypography";
 import { KeyboardAwareFlatList } from "@/components/ui/KeyboardAwareScrollView";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
-import { usePearlColors as useThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/user/user.slice";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
@@ -39,7 +39,7 @@ export default function ProductAuditDetailsScreen() {
 }
 function Details({ id }: { id: string }) {
   const user = useAppSelector(selectCurrentUser);
-  const c = useThemeColors();
+  const c = usePearlColors();
   const canView = canViewProductAudit(user);
   const canPerform = canPerformProductAudit(user);
   const canApprove = hasInventoryPermission(user, "approve_product_audit");

@@ -4,11 +4,12 @@ import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export function ProfileBanner({ isError, message }: { isError: boolean; message: string }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

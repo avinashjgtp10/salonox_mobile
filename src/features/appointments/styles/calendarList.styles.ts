@@ -1,5 +1,5 @@
 import { AppLayout } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
+import type { ThemeColors } from "@/theme/colors";
 import { StyleSheet } from 'react-native';
 import { pearl } from "@/components/auth/pearl/themedPearl";
 

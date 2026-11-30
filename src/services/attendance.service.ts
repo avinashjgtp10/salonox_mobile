@@ -1,3 +1,4 @@
+import { scopeAttendanceToStaff } from "@/features/attendance/utils/attendanceMatching";
 import { api } from "@/services/api";
 import { attendanceDateKey, evaluateAttendanceCheckIn } from "@/features/attendance/utils/attendanceRules";
 import { parseAttendanceDateTime } from "@/features/attendance/utils/attendanceStatus";
@@ -502,11 +503,25 @@ export const attendanceService = {
   // mobile staff API and reshapes it like /attendance/today's staff response.
   async getToday(salonId?: string | null, date?: string, options: { self?: boolean } = {}): Promise<AttendanceToday> {
     let payload: AttendanceTodayApiData;
+    let selfId: string | undefined;
     if (options.self) {
-      const response = await api.get<ApiResponse<UnknownRecord>>(MOBILE_STAFF.ATTENDANCE);
-      const selfAttendance = asRecord(asRecord(response.data.data).self_attendance);
-      const record = asRecord(selfAttendance.record);
-      payload = { staff: selfAttendance.record ? [{ ...record, staff_id: record.staff_id ?? selfAttendance.staff_id }] : [] };
+      const response = await api.get<ApiResponse<UnknownRecord>>(MOBILE_STAFF.ATTENDANCE, {
+        params: date ? { start_date: date, end_date: date } : undefined,
+      });
+      const data = asRecord(response.data.data);
+      const self = asRecord(data.self_attendance);
+      const recordDate = toSafeString(self.date);
+      const selectedDate = date || toSafeString(self.today_date) || recordDate;
+      const staffId = toSafeString(self.staff_id);
+      if (!staffId) throw new Error("Unable to load your attendance.");
+      selfId = staffId;
+      let rows = self.record && selectedDate === recordDate ? [asRecord(self.record)] : [];
+      if (date && !rows.length) {
+        const history = asRecord(data.history);
+        if (!Array.isArray(history.items)) throw new Error("Attendance history is unavailable.");
+        rows = history.items.map(asRecord).filter(row => toSafeString(row.staff_id) === staffId);
+      }
+      payload = { date: selectedDate, records: rows.map(row => ({ ...row, date: selectedDate, staff_id: staffId })) };
     } else {
       const response = await api.get<AttendanceTodayApiResponse>(ATTENDANCE.TODAY, {
         params: {
@@ -521,15 +536,40 @@ export const attendanceService = {
       .map(normalizeAttendanceRecord)
       .filter((record): record is AttendanceRecord => record !== null);
 
-    return {
+    const today = {
       date: getTodayDate(payload),
       records,
       summary: Array.isArray(payload)
         ? null
         : normalizeAttendanceSummary(getSummaryRecord(asRecord(payload))),
     };
+    return selfId ? scopeAttendanceToStaff(today, { id: selfId, name: "" }) : today;
   },
 
+  async getSelfHistory(startDate: string, endDate: string, staffId: string) {
+    const records: AttendanceRecord[] = [];
+    let page = 1;
+    let pages = 1;
+    do {
+      const response = await api.get<ApiResponse<UnknownRecord>>(MOBILE_STAFF.ATTENDANCE, {
+        params: { start_date: startDate, end_date: endDate, page, limit: 100 },
+      });
+      const data = asRecord(response.data.data);
+      const history = asRecord(data.history);
+      if (asRecord(data.self_attendance).staff_id !== staffId || !Array.isArray(history.items)) {
+        throw new Error("Attendance history is unavailable.");
+      }
+      for (const item of history.items) {
+        const record = normalizeAttendanceRecord(asRecord(item));
+        if (record?.staffId === staffId && record.date && record.date >= startDate && record.date <= endDate) {
+          records.push(record);
+        }
+      }
+      pages = toSafeNumber(asRecord(history.pagination).total_pages) || 1;
+      page++;
+    } while (page <= pages);
+    return records;
+  },
   async getMonthly(year: number, month: number, salonId?: string | null): Promise<AttendanceRecordList> {
     const response = await api.get<AttendanceListApiResponse>(ATTENDANCE.MONTHLY, {
       params: {

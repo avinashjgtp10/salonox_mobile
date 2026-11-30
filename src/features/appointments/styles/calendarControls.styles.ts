@@ -1,5 +1,5 @@
 import { AppLayout } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
+import type { ThemeColors } from "@/theme/colors";
 import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
 export const createCalendarControlsStyles = (Colors: ThemeColors) => themedStyles((p) => ({

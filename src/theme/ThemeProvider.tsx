@@ -11,7 +11,7 @@ import {
   type PropsWithChildren,
 } from "react";
 
-import { getDashboardColors, type AppColorScheme, type ThemeColors } from "@/constants/theme";
+import { getDashboardColors, type AppColorScheme, type ThemeColors } from "@/theme/colors";
 import { themeStorage } from "@/services/themeStorage";
 import { useRegionalPreferences } from "@/localization/preferences";
 import { setStatusBarStyle } from "expo-status-bar";

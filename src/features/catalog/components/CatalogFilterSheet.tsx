@@ -7,7 +7,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { pearlGradients } from "@/components/auth/pearl/tokens";
 
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import {
   CONSUMABLE_PRODUCT_TYPE_OPTIONS,
@@ -439,28 +439,7 @@ function ConsumableFilterFields({
 
 const createStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    root: { flex: 1 },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(20, 18, 16, 0.46)" },
-    centerWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 24 },
-    popup: {
-      backgroundColor: colors.card,
-      borderRadius: Radius.lg,
-      maxHeight: "86%",
-      maxWidth: 480,
-      width: "100%",
-      shadowColor: colors.shadow,
-      shadowOffset: { width: 0, height: 12 },
-      shadowOpacity: 0.18,
-      shadowRadius: 28,
-      elevation: 0,
-    },
-    header: { alignItems: "flex-start", flexDirection: "row", gap: 12, justifyContent: "space-between", padding: Spacing.lg, paddingBottom: Spacing.sm },
-    headerCopy: { flex: 1 },
-    closeButton: { alignItems: "center", backgroundColor: colors.backgroundElement, borderRadius: AppRadius.control, height: 36, justifyContent: "center", width: 36 },
-    body: { paddingHorizontal: Spacing.lg, flexShrink: 1 },
-    bodyContent: { paddingBottom: Spacing.md },
     title: { color: colors.heading, fontSize: 12, fontWeight: "800", marginTop: Spacing.md, marginBottom: Spacing.sm },
-    subtitle: { color: colors.text2, fontSize: 12, lineHeight: 18, marginTop: 4 },
     hint: { color: colors.text2, fontSize: 12, marginBottom: Spacing.sm },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
     chip: { backgroundColor: colors.bg2, borderColor: colors.border, borderWidth: 1, borderRadius: AppRadius.pill, paddingHorizontal: 13, paddingVertical: 8 },

@@ -12,11 +12,7 @@ import { KeyboardInsetView } from "@/components/ui/KeyboardInsetView";
 import { Portal } from "@/components/ui/Portal";
 import { KeyboardAwareForm, type KeyboardAwareFormHandle } from "@/components/ui/KeyboardAwareForm";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  DashboardTypography as Typography,
-} from "@/constants/theme";
+import { Radius, Spacing, Typography } from "@/theme/metrics";
 
 type BottomSheetProps = {
   pearlStyle?: boolean;
@@ -61,13 +57,7 @@ export function BottomSheet({
   const [availableHeight, setAvailableHeight] = useState<number | null>(null);
   const centeredPadding = centered ? Math.max(insets.top, 16) + Math.max(insets.bottom, 16) : 0;
   const sheetMaxHeight = Math.min(Math.round(screenHeight * 0.9), Math.max(0, (availableHeight ?? screenHeight) - centeredPadding));
-  // The scrolling area gets what is left of the panel once the handle, header
-  // and footer have taken theirs. A flat 72% of the screen plus that chrome
-  // added up to more than the panel's own cap, so on a sheet with long content
-  // the footer - Apply / Clear all on the catalog filters - was pushed off the
-  // bottom of the screen and could not be reached at all.
-  const [chromeHeight, setChromeHeight] = useState(0);
-  const scrollMaxHeight = Math.max(160, Math.min(Math.round(screenHeight * 0.72), sheetMaxHeight - chromeHeight));
+  const scrollMaxHeight = Math.max(160, Math.min(Math.round(screenHeight * 0.72), sheetMaxHeight));
   const progress = useSharedValue(0);
   const [isPresented, setIsPresented] = useState(visible);
 

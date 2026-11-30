@@ -24,7 +24,7 @@ import { formatCurrency } from "@/features/appointments/utils/appointmentForm";
 import { matchesAppointment, sortWithActiveFirst } from "@/features/appointments/utils/appointmentList";
 import { selectAppointments, selectAppointmentsError, selectAppointmentsIsLoading, selectAppointmentsLoadingMore, selectAppointmentsPagination, selectAppointmentsRefreshing } from "@/store/appointment/appointment.slice";
 import { useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentStatus } from "@/types/appointment";
 import type { Href } from "expo-router";
 import { router } from "expo-router";
@@ -37,7 +37,7 @@ import { themedStyles } from "@/components/auth/pearl/themedStyles";
 function AppointmentDashboardScreenContent() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const [lunoxOpen, setLunoxOpen] = useState(false);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const styles = useMemo(() => createStyles(Colors), [Colors]);

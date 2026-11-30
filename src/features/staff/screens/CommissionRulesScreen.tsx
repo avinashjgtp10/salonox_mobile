@@ -26,10 +26,7 @@ import {
   InlineLoader,
 } from "@/components/ui/StateViews";
 import { AppLayout } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import {
   describeRule,
   formatRupees,

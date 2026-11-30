@@ -7,9 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppBackButton } from "@/components/ui/AppBackButton";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { AppLayout } from "@/constants/layout";
-import {
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { EmergencyContactsSection } from "@/features/staff/components/EmergencyContactsSection";
 import { StaffAddressSection } from "@/features/staff/components/StaffAddressSection";
 import { StaffBlockedTimeSection } from "@/features/staff/components/StaffBlockedTimeSection";

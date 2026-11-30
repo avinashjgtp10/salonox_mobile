@@ -28,7 +28,7 @@ import { selectStaffMembers } from "@/store/staff/staff.slice";
 import { useStaffPresence } from "@/features/attendance/hooks/useStaffPresence";
 import { pickableStaff } from "@/features/attendance/utils/staffPresence";
 import { selectStaffAvailability, selectStaffAvailabilityError, selectStaffAvailabilityLoading } from "@/store/staff/staffAvailability.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { CreateAppointmentRequest, UpdateAppointmentRequest } from "@/types/appointment";
 import type { ClientListItem } from "@/types/client";
 import type { ServiceListItem } from "@/types/service";
@@ -42,7 +42,7 @@ export type AppointmentFormSlot = { date: string; time: string; staffId?: string
 
 // `embedded` is set when the form opens in the Calendar's slot-tap modal.
 export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initialSlot: AppointmentFormSlot; onRequestClose: () => void }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   const dispatch = useAppDispatch();

@@ -4,8 +4,9 @@ import { memo, useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 type PackageEligibilityBannerProps = {
   error: string | null;
@@ -13,7 +14,7 @@ type PackageEligibilityBannerProps = {
 };
 
 function PackageEligibilityBannerComponent({ error, onRetry }: PackageEligibilityBannerProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

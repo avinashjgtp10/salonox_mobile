@@ -16,11 +16,8 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SettlementModal } from "@/components/ui/SettlementModal";
 import { EmptyState, ErrorState, InlineLoader } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { useAppToast } from "@/hooks/useAppToast";
 import {
   fetchSalonTipEarnedThunk,
@@ -45,7 +42,7 @@ import {
 } from "@/store/staff/salonTips.slice";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { SalonTipRecord } from "@/types/salonTips";
 import { formatAppDateTime } from "@/utils/dateTime";
 import { canSettleTip } from "@/utils/userProfile";
@@ -80,7 +77,7 @@ function getStatusPalette(status: string, Colors: ThemeColors) {
 export default function SalonTipsScreen() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();

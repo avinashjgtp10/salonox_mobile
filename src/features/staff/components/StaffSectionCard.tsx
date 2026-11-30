@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import {
   usePearlColors,
   type PearlColors as ThemeColors,

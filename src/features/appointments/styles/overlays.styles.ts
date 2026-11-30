@@ -1,6 +1,6 @@
 import { AppLayout, AppRadius } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
+import { Spacing } from "@/theme/metrics";
 import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
 export const createOverlaysStyles = (Colors: ThemeColors) => themedStyles((p) => ({

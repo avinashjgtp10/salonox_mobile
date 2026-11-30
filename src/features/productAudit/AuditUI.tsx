@@ -8,7 +8,7 @@ import { Text, TextInput } from "@/components/ui/AppTypography";
 import { AppBackButton } from "@/components/ui/AppBackButton";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { KeyboardAwareForm } from "@/components/ui/KeyboardAwareForm";
-import { usePearlColors as useThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { PearlActionFooter } from "@/components/ui/PearlActionFooter";
 import { KeyboardInsetView } from "@/components/ui/KeyboardInsetView";
@@ -39,7 +39,7 @@ export function AuditPage({
   scrollable?: boolean;
   footer?: ReactNode;
 }>) {
-  const c = useThemeColors();
+  const c = usePearlColors();
   const insets = useSafeAreaInsets();
   return (
     <PearlBackground>
@@ -85,7 +85,7 @@ export function AuditButton({
   disabled?: boolean;
   danger?: boolean;
 }) {
-  const c = useThemeColors();
+  const c = usePearlColors();
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -137,7 +137,7 @@ export function AuditField({
   returnKeyType?: "next" | "done";
   multiline?: boolean;
 }) {
-  const c = useThemeColors();
+  const c = usePearlColors();
   return (
     <View style={{ gap: 6 }}>
       <Text translate style={{ color: c.text2 }}>{label}</Text>
@@ -165,7 +165,7 @@ export function AuditField({
   );
 }
 export function AuditCard({ children }: PropsWithChildren) {
-  const c = useThemeColors();
+  const c = usePearlColors();
   return (
     <View
       style={[

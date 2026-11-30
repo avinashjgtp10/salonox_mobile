@@ -1,6 +1,6 @@
 import { AppLayout, AppRadius } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
+import { Spacing } from "@/theme/metrics";
 import { AUTOCOMPLETE_DROPDOWN_GAP } from "@/features/appointments/constants/appointmentConstants";
 import { StyleSheet } from 'react-native';
 

@@ -13,11 +13,8 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { matchesTeamSearch, type StaffMember } from "@/data/teamData";
 import { getStaffDetailsPath } from "@/features/staff/utils/staffNavigation";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -34,7 +31,7 @@ import {
   selectStaffRefreshing,
 } from "@/store/staff/staff.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { selectCurrentUser } from "@/store/user/user.slice";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
 
@@ -77,7 +74,7 @@ function UserCard({
   onToggleStatus: () => void;
   staffMember: StaffMember;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const isActive = isStaffActive(staffMember);
 
@@ -165,7 +162,7 @@ function UserCard({
 }
 
 function UserSkeletonCard() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -181,7 +178,7 @@ function UserSkeletonCard() {
 }
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -202,7 +199,7 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
 }
 
 function EmptyState({ queryActive }: { queryActive: boolean }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -224,7 +221,7 @@ function EmptyState({ queryActive }: { queryActive: boolean }) {
 }
 
 export default function UsersScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();

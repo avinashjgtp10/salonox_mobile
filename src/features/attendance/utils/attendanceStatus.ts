@@ -1,4 +1,4 @@
-import type { ThemeColors } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
 import type {
   AttendanceActionKind,
   AttendanceRecord,

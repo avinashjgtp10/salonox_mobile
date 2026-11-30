@@ -1,4 +1,4 @@
-import type { ThemeColors } from '@/constants/theme';
+import type { ThemeColors } from "@/theme/colors";
 import { StyleSheet } from 'react-native';
 
 export const createCalendarAppointmentsStyles = (Colors: ThemeColors) => StyleSheet.create({

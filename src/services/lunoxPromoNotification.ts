@@ -56,11 +56,3 @@ export const scheduleLunoxPromoNotification = async () => {
     // nudge must never break app startup.
   }
 };
-
-export const cancelLunoxPromoNotification = async () => {
-  try {
-    await Notifications.cancelScheduledNotificationAsync(PROMO_ID);
-  } catch {
-    // Nothing pending (or notifications unavailable): nothing to clean up.
-  }
-};

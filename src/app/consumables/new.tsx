@@ -12,7 +12,7 @@ import { AppBackButton, AppBackButtonPlaceholder } from "@/components/ui/AppBack
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView";
 import { AppLayout } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { CategorySelectModal } from "@/features/services/components/CategorySelectModal";
 import { createProductThunk, fetchBrandsThunk } from "@/middleware/product/product.thunk";
 import { fetchConsumablesThunk } from "@/middleware/consumable/consumable.thunk";

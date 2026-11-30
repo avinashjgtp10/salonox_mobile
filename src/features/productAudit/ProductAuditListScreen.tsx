@@ -30,7 +30,7 @@ import type {
   AuditListRow,
   AuditStatus,
 } from "@/types/productAudit";
-import { usePearlColors as useThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import {
   AuditPage,
   AuditCard,
@@ -49,7 +49,7 @@ export default function ProductAuditListScreen() {
 function List() {
   const user = useAppSelector(selectCurrentUser);
   const salonId = useAppSelector(selectActiveBranchId);
-  const c = useThemeColors();
+  const c = usePearlColors();
   const canView = canViewProductAudit(user);
   const canCreate = canPerformProductAudit(user);
   const [rows, setRows] = useState<AuditListRow[]>([]);

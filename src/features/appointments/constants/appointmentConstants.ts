@@ -1,5 +1,4 @@
 import type {
-  AppointmentPaymentMethod,
   AppointmentStatus,
 } from "@/types/appointment";
 
@@ -29,28 +28,6 @@ export const STAFF_AVAILABILITY_REALTIME_ENTITIES = new Set([
   "staff",
   "staffAvailability",
 ]);
-
-export const FORM_STATUS_OPTIONS: AppointmentStatus[] = [
-  "Upcoming",
-  "Confirmed",
-  "Waiting",
-  "Checked In",
-  "In Service",
-  "In Progress",
-  "Partial",
-  "Completed",
-  "Cancelled",
-  "No Show",
-];
-
-export const PAYMENT_METHODS: AppointmentPaymentMethod[] = [
-  "Cash",
-  "Card",
-  "UPI",
-  "Wallet",
-  "Bank Transfer",
-  "Other",
-];
 
 export const CLIENT_SEARCH_MIN_LETTERS = 1;
 export const CLIENT_SEARCH_RESULT_LIMIT = 8;

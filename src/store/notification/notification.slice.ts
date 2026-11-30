@@ -201,7 +201,6 @@ export const selectUnreadCount = createSelector(
 );
 
 export const selectMarkingReadIds = (state: RootState) => state.notification.markingReadIds;
-export const selectRemovingNotificationIds = (state: RootState) => state.notification.removingIds;
 export const selectMarkingAllRead = (state: RootState) => state.notification.markingAllRead;
 export const selectClearingAllNotifications = (state: RootState) => state.notification.clearingAll;
 

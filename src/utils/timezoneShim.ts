@@ -282,15 +282,6 @@ function uninstall(): void {
   (Intl as any).DateTimeFormat = S.DTF;
 }
 
-/** The IANA zone the app is currently reading time in when it differs from the device's, else null (the device's own zone is in use). */
-export const getAppTimezone = (): string | null => S.active?.id ?? null;
-
-/** Whether `timeZone` is a real zone with a different offset from the device's (so applying it would change anything). */
-export function differsFromDevice(timeZone: string | null | undefined): boolean {
-  const z = timeZone ? zoneFor(timeZone) : null;
-  return !!z && !sameAsDevice(z);
-}
-
 /**
  * Makes the whole app read time in `timeZone` (an IANA name). A blank / invalid zone, or one that matches the device's, leaves — or restores —
  * the device's own behaviour. Safe to call repeatedly. Returns the zone now in effect (null = the device's).

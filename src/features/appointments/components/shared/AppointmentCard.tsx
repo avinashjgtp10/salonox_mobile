@@ -9,7 +9,7 @@ import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { formatTimeLabel } from "@/features/appointments/utils/appointmentDateTime";
 import { formatCurrency } from "@/features/appointments/utils/appointmentForm";
 import { getJobCardItems, getJobCardStatus } from "@/features/appointments/utils/jobCard";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentListItem } from "@/types/appointment";
 import type { Href } from "expo-router";
 import { router } from "expo-router";
@@ -34,7 +34,7 @@ export function AppointmentCard({
   "use no memo";
   useRegionalPreferences();
   const { staffMode, clientName, billLabel } = useClientPrivacy();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const route = detailRoute?.(appointment.id) ?? (`/appointments/${appointment.id}` as Href);
   const jobCardItems = showJobCard ? getJobCardItems(appointment) : [];

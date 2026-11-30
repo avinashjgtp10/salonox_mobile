@@ -14,11 +14,12 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { fetchUsageHistoryThunk } from "@/middleware/consumable/consumable.thunk";
 import { selectConsumableById } from "@/store/consumable/consumable.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ConsumableUsageDirection, ConsumableUsageHistoryItem } from "@/types/consumable";
 import { formatAppDateTime } from "@/utils/dateTime";
 
@@ -29,7 +30,7 @@ const DIRECTION_OPTIONS: { label: string; value: ConsumableUsageDirection | "" }
 ];
 
 export default function ConsumableUsageHistoryScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
@@ -164,7 +165,7 @@ export default function ConsumableUsageHistoryScreen() {
 }
 
 function UsageHistoryRow({ item }: { item: ConsumableUsageHistoryItem }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const isReturn = item.direction === "return";
 

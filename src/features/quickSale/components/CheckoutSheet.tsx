@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FormFieldFocusContext } from "@/components/ui/KeyboardAwareForm";
 import { Portal } from "@/components/ui/Portal";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffPickerSheet } from "@/features/quickSale/components/StaffPickerSheet";
 import { SummaryRow, SummaryTile } from "@/features/quickSale/components/checkout/CheckoutSummary";
 import { ModeButton } from "@/features/quickSale/components/checkout/ModeButton";

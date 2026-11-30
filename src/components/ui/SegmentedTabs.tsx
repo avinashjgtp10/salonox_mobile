@@ -2,7 +2,8 @@ import { Text } from "@/components/ui/AppTypography";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import { DashboardRadius as Radius, type ThemeColors } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export type SegmentedTabOption<TKey extends string> = {

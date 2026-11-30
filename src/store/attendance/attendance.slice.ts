@@ -321,8 +321,6 @@ export const { clearAttendanceToast } = attendanceSlice.actions;
 export const selectAttendanceDate = (state: RootState) => state.attendance.date;
 export const selectAttendanceRecords = (state: RootState) => state.attendance.records;
 export const selectAttendanceRecordsStatus = (state: RootState) => state.attendance.recordsStatus;
-export const selectAttendanceRecordsLoading = (state: RootState) =>
-  state.attendance.recordsStatus === "loading";
 export const selectAttendanceRecordsRefreshing = (state: RootState) =>
   state.attendance.recordsRefreshing;
 export const selectAttendanceRecordsError = (state: RootState) => state.attendance.recordsError;

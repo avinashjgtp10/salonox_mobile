@@ -4,7 +4,7 @@ import { WeekDayStrip } from "@/features/appointments/components/shared/WeekDayS
 import { STATUS_FILTERS } from "@/features/appointments/constants/appointmentConstants";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { formatTimeLabel, todayIsoDate } from "@/features/appointments/utils/appointmentDateTime";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentListItem, AppointmentStatus } from "@/types/appointment";
 import { formatAppDate } from "@/utils/dateTime";
 import { Ionicons } from "@expo/vector-icons";
@@ -36,7 +36,7 @@ export function FilterBar({
   searchResults?: AppointmentListItem[];
   status: "All" | AppointmentStatus;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isDatePickerVisible, setIsDatePickerVisible] = useState(false);

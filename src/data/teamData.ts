@@ -61,14 +61,6 @@ export type StaffMember = {
   emailVerified?: boolean;
 };
 
-export type TeamSummaryItem = {
-  id: string;
-  icon: "people-outline" | "briefcase-outline" | "flash-outline" | "calendar-clear-outline";
-  subtitle: string;
-  title: string;
-  value: string;
-};
-
 export const TEAM_FILTERS: TeamFilter[] = [
   "All",
   "Working",
@@ -84,48 +76,6 @@ export const TEAM_SORT_OPTIONS: TeamSortOption[] = [
   "Best Rating",
   "Alphabetical",
 ];
-
-export const getTeamSummary = (staffMembers: StaffMember[]): TeamSummaryItem[] => {
-  const totalStaff = staffMembers.length;
-  const workingToday = staffMembers.filter(
-    (member) => member.status !== "On Leave" && member.status !== "Inactive",
-  ).length;
-  const availableNow = staffMembers.filter(
-    (member) => member.availability === "Available",
-  ).length;
-  const onLeave = staffMembers.filter((member) => member.status === "On Leave").length;
-
-  return [
-    {
-      id: "total",
-      icon: "people-outline",
-      subtitle: "Registered employees",
-      title: "Total Staff",
-      value: String(totalStaff),
-    },
-    {
-      id: "working",
-      icon: "briefcase-outline",
-      subtitle: "Scheduled on today's floor",
-      title: "Working Today",
-      value: String(workingToday),
-    },
-    {
-      id: "available",
-      icon: "flash-outline",
-      subtitle: "Ready for the next client",
-      title: "Available Now",
-      value: String(availableNow),
-    },
-    {
-      id: "leave",
-      icon: "calendar-clear-outline",
-      subtitle: "Approved leave requests",
-      title: "On Leave",
-      value: String(onLeave),
-    },
-  ];
-};
 
 export const matchesTeamSearch = (staffMember: StaffMember, query: string) => {
   const normalizedQuery = query.trim().toLowerCase();

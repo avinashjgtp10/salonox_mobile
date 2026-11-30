@@ -1,3 +1,4 @@
+import "@/global.css";
 import { canAccessLunox, hasBusinessDashboard } from "@/utils/staffExperience";
 import { RegionalPreferencesSync } from "@/localization/RegionalPreferencesSync";
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, type Theme } from '@react-navigation/native';
@@ -20,7 +21,7 @@ import { UpdateAnnouncementModal } from '@/components/ui/UpdateAnnouncementModal
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppRatingPrompt } from '@/features/appRating/AppRatingPrompt';
 import { FirstLoginGuide } from '@/features/userGuide/UserGuide';
-import type { ThemeColors } from '@/constants/theme';
+import type { ThemeColors } from "@/theme/colors";
 import { useAppTimezone } from '@/hooks/useAppTimezone';
 import { useAppUpdateAnnouncement } from '@/hooks/useAppUpdateAnnouncement';
 import { useIsOnHomeScreen } from '@/hooks/useIsOnHomeScreen';

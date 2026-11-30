@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import { DashboardRadius as Radius } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
 import { DateRangeField } from "@/components/ui/DateRangeField";
 import { staffCommissionsService } from "@/services/staffCommissions.service";
 import type { CommissionHistoryEntry } from "@/types/staffCommissions";

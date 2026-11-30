@@ -6,7 +6,7 @@ import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { DateField } from "@/components/ui/DateField";
 import { PhoneInput } from "@/components/ui/PhoneInput";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { CLIENT_SOURCES } from "@/features/clients/constants/clientSources";
 import { LinearGradient } from "expo-linear-gradient";
 import type { CountryCode } from "libphonenumber-js";
