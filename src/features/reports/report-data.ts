@@ -163,7 +163,9 @@ export const formatReportValue = (key: string, value: unknown, multilineDate = f
     ) ?? "—";
   }
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (Array.isArray(value)) return value.join(", ");
+  // An empty list reads as "—", like every other empty cell (the web reports
+  // do the same) rather than leaving the cell blank.
+  if (Array.isArray(value)) return value.join(", ") || "—";
   // Postgres numeric columns can arrive as strings ("1856.40"); money must still
   // be shown as money.
   if (typeof value === "string" && isMoneyKey(key) && NUMERIC_STRING.test(value.trim())) {
