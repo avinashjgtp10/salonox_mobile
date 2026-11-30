@@ -1773,6 +1773,50 @@ export const WEB_REPORT_CATALOG = [
     ]
   },
   {
+    // The web serves this from the same component and endpoint as the
+    // Customers-category Client Rating report, listed again under Marketing
+    // with its own name - so the columns below are deliberately identical.
+    "slug": "marketing-feedback",
+    "title": "Marketing Feedback & Ratings",
+    "subtitle": "Post-visit WhatsApp feedback ratings, reviews, and client spend insights.",
+    "group": "Marketing",
+    "endpoint": "/api/report/client-rating",
+    "columns": [
+      {
+        "key": "clientName",
+        "label": "Client Name"
+      },
+      {
+        "key": "contact",
+        "label": "Contact"
+      },
+      {
+        "key": "staffName",
+        "label": "Staff"
+      },
+      {
+        "key": "rating",
+        "label": "Overall Rating"
+      },
+      {
+        "key": "serviceRatings",
+        "label": "Services Rated"
+      },
+      {
+        "key": "improvementTags",
+        "label": "What Can We Improve"
+      },
+      {
+        "key": "reviewText",
+        "label": "Additional Comments"
+      },
+      {
+        "key": "reviewDate",
+        "label": "Date"
+      }
+    ]
+  },
+  {
     "slug": "wa-marketing-campaign",
     "title": "WA Marketing Campaign Report",
     "subtitle": "WhatsApp campaign delivery, read rates and engagement.",
