@@ -12,9 +12,32 @@ const asRows = (value: unknown): ReportRow[] =>
     ? value.filter((item): item is ReportRow => item !== null && typeof item === "object")
     : [];
 
+// The client rating report's serviceRatings column arrives as a list of
+// objects, one per service the client rated. The table and the CSV both show
+// plain text, so it is rendered the way the web report's "Services Rated"
+// column reads: service name, the staff who did it, and that service's stars.
+export const serviceRatingsLabel = (value: unknown): string => {
+  if (typeof value === "string") return value || "—";
+  if (!Array.isArray(value)) return "—";
+  return value
+    .map((entry) => {
+      const item = (entry ?? {}) as Record<string, unknown>;
+      const name = String(item.serviceName ?? item.service_name ?? "").trim();
+      if (!name) return "";
+      const staff = String(item.staffName ?? item.staff_name ?? "").trim();
+      const rating = Number(item.rating ?? 0);
+      return `${name}${staff ? ` (${staff})` : ""}${rating ? ` ${rating}★` : ""}`;
+    })
+    .filter(Boolean)
+    .join(", ") || "—";
+};
+
 export const getReportRows = (slug: ReportSlug, data: ReportData | null): ReportRow[] => {
   if (!data) return [];
   const rows = asRows(data.rows);
+  // Flattened here rather than only at render time: reportColumns drops any
+  // key whose values are objects, which is why this column never appeared.
+  if (slug === "client-rating") return rows.map((row) => ({ ...row, serviceRatings: serviceRatingsLabel(row.serviceRatings) }));
   if (slug !== "client-source") return rows;
   const total = rows.reduce((sum, row) => sum + Number(row.clients || 0), 0);
   return rows.map(row => {
@@ -101,6 +124,8 @@ const NUMERIC_STRING = /^-?\d+(\.\d+)?$/;
 export const isCollectedByMethod = (key: string) => /^collected_?by_?method$/i.test(key);
 
 export const formatReportValue = (key: string, value: unknown, multilineDate = false): string => {
+  // CSV export formats the raw rows, which still hold the object list.
+  if (key === "serviceRatings" || key === "service_ratings") return serviceRatingsLabel(value);
   if (isCollectedByMethod(key) && Array.isArray(value)) {
     return value.flatMap((entry) => {
       if (typeof entry?.method !== "string") return [];
