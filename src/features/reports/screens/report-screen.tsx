@@ -176,7 +176,18 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
   const taxName = useTaxName();
   const reportTitle = applyTaxName(config.title, taxName);
   const emptyMessage = applyTaxName(config.emptyMessage, taxName);
-  const columns = useMemo(() => reportColumns(rows, config.columns ?? [], config.primaryFields, taxName), [rows, config.columns, config.primaryFields, taxName]);
+  const columns = useMemo(() => {
+    const built = reportColumns(rows, config.columns ?? [], config.primaryFields, taxName);
+    if (config.slug !== "staff-item-sales") return built;
+    // The web orders these Date, Staff Name, <item type> Name, Quantity,
+    // Revenue, and renames the item column after the tab that is open.
+    const type = String(filters.item_type ?? "service");
+    const order = ["date", "staffName", "itemName", "quantity", "revenue"];
+    const rank = (key: string) => { const index = order.indexOf(key); return index === -1 ? order.length : index; };
+    return [...built]
+      .sort((left, right) => rank(left.key) - rank(right.key))
+      .map((column) => column.key === "itemName" ? { ...column, label: `${type.charAt(0).toUpperCase()}${type.slice(1)} Name` } : column);
+  }, [rows, config.columns, config.primaryFields, config.slug, filters.item_type, taxName]);
   const activeFilterCount = countReportFilters(config.slug, filters);
   // Opened from Revenue for a single staff member: this report becomes that
   // person's detail screen - their totals only, no chips, search or table.
@@ -258,6 +269,12 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
     return () => { active = false; };
   }, [staffDetail, staffId, rangeStartKey, rangeEndKey]);
 
+  // Service / Product / Membership / Package, the same four tabs the web
+  // report shows. Each one reloads the table, the totals and the export for
+  // that item type, keeping the date range, staff filter and search in place.
+  const itemSales = config.slug === "staff-item-sales";
+  const itemType = String(filters.item_type ?? "service");
+
   const staffCards = [
     { key: "totalBill", label: "Total bill" },
     { key: "totalRevenue", label: "Total revenue" },
@@ -284,16 +301,36 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
     <RefreshViewport><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl colors={[pearl.accent]} refreshing={Boolean(entry?.refreshing)} onRefresh={refresh} />}>
       <View style={styles.header}><AppBackButton onPress={() => router.back()} /><View style={styles.headerCopy}>{staffDetail ? <><Text translate style={styles.eyebrow}>Staff performance</Text><Text style={styles.staffName} numberOfLines={1}>{staffName || reportTitle}</Text></> : <><Text translate style={styles.title}>{reportTitle}</Text><Text style={styles.subtitle}>{config.group}</Text></>}</View></View>
+      {itemSales ? <View style={styles.tabBar}>
+        {(["service", "product", "membership", "package"] as const).map((type) => {
+          const active = itemType === type;
+          return <TouchableOpacity key={type} accessibilityRole="tab" accessibilityState={{ selected: active }}
+            onPress={() => { if (!active) applyFilters({ ...filters, item_type: type }); }}
+            style={[styles.tab, active && styles.tabActive]}>
+            <Text translate numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.tabText, active && styles.tabTextActive]}>
+              {type.charAt(0).toUpperCase() + type.slice(1)}
+            </Text>
+          </TouchableOpacity>;
+        })}
+      </View> : null}
       <View style={styles.filterRow}>
         {dateKeys ? <TouchableOpacity accessibilityRole="button" accessibilityLabel="Report date range" onPress={() => setRangeSheetVisible(true)} style={[styles.control, { flex: 1 }, config.slug === "lost-customers" && Boolean(filters.start_date || filters.end_date) && styles.activeFilter]}><Ionicons name="calendar-outline" size={17} color={pearl.accentDeep} /><Text style={[styles.controlText, { flex: 1 }]}>{config.slug === "lost-customers" ? "Last visit: " : ""}{dateRangeLabel}</Text><Ionicons name="chevron-down" size={15} color={pearl.accentDeep} /></TouchableOpacity> : null}
         {/* The staff detail view is already scoped to one person, so its only
             control is the date range - no Filters button. */}
         {(!staffDetail && (REPORT_FILTER_FIELDS[config.slug]?.length ?? 0) > 0) ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={'Filters, ' + activeFilterCount + ' active'} onPress={() => setFilterSheetVisible(true)} style={[styles.control, config.slug === "lost-customers" && activeFilterCount > 0 && styles.activeFilter]}><Ionicons name="funnel-outline" size={16} color={pearl.accentDeep} /><Text style={styles.controlText}>Filters{activeFilterCount ? ' · ' + activeFilterCount : ''}</Text></TouchableOpacity> : null}
       </View>
-      {staffDetail ? null : <ReportSummaryCards summary={moreTotals ? summary : primarySummary} maxCards={config.slug === "client-source" ? 4 : moreTotals ? Number.MAX_SAFE_INTEGER : 2} labels={moreTotals ? undefined : { totalSale: "Total sales", outstandingAmount: "Outstanding", totalCommission: "Commission earned" }} />}
-      {!staffDetail && config.slug !== "client-source" && summary && Object.keys(summary).length > 2 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: moreTotals }} onPress={() => setMoreTotals((value) => !value)} style={styles.control}><Ionicons name="stats-chart-outline" size={17} color={pearl.accentDeep} /><Text translate style={[styles.controlText, { flex: 1 }]}>{moreTotals ? "Fewer totals" : "More totals"}</Text><Ionicons name={moreTotals ? "chevron-up" : "chevron-down"} size={16} color={pearl.muted} /></TouchableOpacity> : null}
+      {/* Same reason as the table below: the four totals belong to the tab
+          that was open, so they are cleared while the next tab loads. */}
+      {staffDetail ? null : <ReportSummaryCards summary={itemSales && entry?.loading ? null : moreTotals ? summary : primarySummary} maxCards={config.slug === "client-source" || itemSales ? 4 : moreTotals ? Number.MAX_SAFE_INTEGER : 2} labels={itemSales ? ITEM_SALES_CARD_LABELS : moreTotals ? undefined : { totalSale: "Total sales", outstandingAmount: "Outstanding", totalCommission: "Commission earned" }} />}
+      {/* Staff item sales shows all four of its totals above, so there is
+          nothing left for a "More totals" toggle to reveal. */}
+      {!staffDetail && config.slug !== "client-source" && !itemSales && summary && Object.keys(summary).length > 2 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: moreTotals }} onPress={() => setMoreTotals((value) => !value)} style={styles.control}><Ionicons name="stats-chart-outline" size={17} color={pearl.accentDeep} /><Text translate style={[styles.controlText, { flex: 1 }]}>{moreTotals ? "Fewer totals" : "More totals"}</Text><Ionicons name={moreTotals ? "chevron-up" : "chevron-down"} size={16} color={pearl.muted} /></TouchableOpacity> : null}
       {supportsSearch && !staffDetail ? <View style={styles.search}><Ionicons name="search-outline" size={18} color={pearl.muted} /><TextInput accessibilityLabel={'Search ' + reportTitle} placeholder={config.searchPlaceholder ?? 'Search ' + reportTitle.toLowerCase()} placeholderTextColor={pearl.muted} value={search} onChangeText={setSearch} underlineColorAndroid="transparent" style={styles.input} />{search ? <TouchableOpacity accessibilityLabel="Clear search" onPress={() => setSearch("")}><Ionicons name="close-circle" size={18} color={pearl.muted} /></TouchableOpacity> : null}</View> : null}
-      {(entry?.loading && !entry.data) || staleStaffData ? <ReportSkeleton /> : entry?.error ? <ReportState error title="Report unavailable" description="We couldn’t load this report. Check your connection and try again." onRetry={refresh} /> : staffDetail ? (summary ? <View style={styles.statGrid}>{staffCards.map((card) => <View key={card.key} style={styles.statCard}><Text translate style={styles.statLabel}>{card.label}</Text><Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{staffCardValue(card.key, summary as Record<string, unknown>, extras)}</Text></View>)}</View> : <ReportState title={emptyMessage} description="Adjust the filters or refresh to check again." onRetry={refresh} />) : rows.length ?
+      {/* Switching item-type tab refetches, and the rows already on screen
+          belong to the tab just left - showing them until the response lands
+          reads as "the tab did nothing", so this report loads to a skeleton
+          every time, not only on the first load. */}
+      {(entry?.loading && (!entry.data || itemSales)) || staleStaffData ? <ReportSkeleton /> : entry?.error ? <ReportState error title="Report unavailable" description="We couldn’t load this report. Check your connection and try again." onRetry={refresh} /> : staffDetail ? (summary ? <View style={styles.statGrid}>{staffCards.map((card) => <View key={card.key} style={styles.statCard}><Text translate style={styles.statLabel}>{card.label}</Text><Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{staffCardValue(card.key, summary as Record<string, unknown>, extras)}</Text></View>)}</View> : <ReportState title={emptyMessage} description="Adjust the filters or refresh to check again." onRetry={refresh} />) : rows.length ?
         <ReportTable queryKey={JSON.stringify({ ...filters, page: undefined })} onRequestAllRows={() => loadCompleteReport(config, filters, rows)} onSortError={() => Alert.alert("Sort unavailable", "Could not load the full report for sorting. Please try again.")} title={reportTitle} rows={rows} columns={columns} total={pagination?.total ?? rows.length} hasMore={hasMore} loadingMore={Boolean(entry?.loadingMore)} onLoadMore={loadMore} onRowPress={handleRowPress} onExport={setExportColumns} exporting={exporting} /> :
         <ReportState title={emptyMessage} description="Adjust the filters or refresh to check again." onRetry={refresh} />}
     </ScrollView></RefreshViewport>
@@ -330,6 +367,15 @@ const staffCardValue = (
   return reportCellValue(key, summary[key]);
 };
 
+// Wording taken from the web report's four cards, since humanizing the raw
+// stats keys would read "Total Quantity" / "Top Item" / "Top Staff".
+const ITEM_SALES_CARD_LABELS = {
+  totalQuantity: "Total Quantity Sold",
+  totalRevenue: "Total Revenue",
+  topItem: "Top Selling Item",
+  topStaff: "Top Performing Staff",
+};
+
 const createStyles = (_colors: ThemeColors) => themedStyles((p) => ({
   exportActions: { width: "100%", alignItems: "stretch", gap: 12 },
   exportIcon: { position: "absolute", start: 20, top: 0, bottom: 0, justifyContent: "center" },
@@ -342,6 +388,13 @@ const createStyles = (_colors: ThemeColors) => themedStyles((p) => ({
   statCard: { flexBasis: "47%", flexGrow: 1, minWidth: 150, borderRadius: 22, padding: 18, paddingBottom: 20, gap: 12, backgroundColor: p.glassStrong, borderWidth: 1, borderColor: "rgba(255,255,255,0.95)" },
   statLabel: { fontSize: 12.5, fontWeight: "700", letterSpacing: 0.3, textTransform: "uppercase", color: p.ink2 },
   statValue: { fontSize: 20, lineHeight: 26, fontWeight: "800", letterSpacing: -0.3, color: p.ink },
+  // Four equal tabs on one underlined row, so they stay aligned and fit
+  // without scrolling on the narrowest phones (the label shrinks to fit).
+  tabBar: { flexDirection: "row", alignItems: "stretch", borderBottomWidth: 1, borderBottomColor: p.divider, marginTop: -4 },
+  tab: { flex: 1, paddingVertical: 10, paddingHorizontal: 4, alignItems: "center", justifyContent: "center", borderBottomWidth: 2, borderBottomColor: "transparent", marginBottom: -1 },
+  tabActive: { borderBottomColor: p.accent },
+  tabText: { fontSize: 13, fontWeight: "600", color: p.muted, textAlign: "center" },
+  tabTextActive: { color: p.accentDeep, fontWeight: "700" },
   filterRow: { flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" },
   activeFilter: { backgroundColor: p.accentTint, borderColor: p.accent, shadowColor: p.accent, shadowOpacity: 0.45, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 4 },
   control: { flexDirection: "row", gap: 7, alignItems: "center", paddingHorizontal: 12, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: "#DDD9EB", backgroundColor: p.glass },
