@@ -1,3 +1,4 @@
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
@@ -48,8 +49,21 @@ const APP_VERSION_ENDPOINT = "/app/version";
 
 const APP_VERSION_TIMEOUT_MS = 8000;
 
+/**
+ * The version of the binary actually installed on this device - iOS
+ * CFBundleShortVersionString, Android versionName.
+ *
+ * It must not come from the Expo config: eas.json sets appVersionSource
+ * "remote", so EAS stamps the store build's version and app.config.ts's own
+ * version string is not what shipped. Reading that string told the server the
+ * app was running a version it had long passed, and the server answered
+ * (correctly, for what it was told) that an update was available - so the
+ * newest install still got the Update App prompt. The config value is kept
+ * only as a fallback for Expo Go, where there is no native binary to ask.
+ */
 export const getInstalledAppVersion = (): string | null => {
   const version =
+    Application.nativeApplicationVersion ??
     Constants.expoConfig?.version ??
     Constants.manifest2?.extra?.expoClient?.version ??
     null;
