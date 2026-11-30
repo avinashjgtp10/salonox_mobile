@@ -16,7 +16,6 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView";
 import { AppointmentDateField } from "@/features/appointments/components/form/AppointmentDateField";
 import { AppointmentReviewSummary } from "@/features/appointments/components/form/AppointmentReviewSummary";
-import { AppointmentStatusDropdown } from "@/features/appointments/components/form/AppointmentStatusDropdown";
 import { AppointmentClientSection } from "@/features/appointments/components/form/AppointmentClientSection";
 import { AppointmentItemsSection } from "@/features/appointments/components/form/AppointmentItemsSection";
 import { BookingSection } from "@/features/appointments/components/form/BookingSection";
@@ -208,9 +207,12 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
                 <TimeSlotSelector disabledReason={slotDisabledReason} error={errors.startTime} loading={schedulerLoading} onSelect={handleSelectSlot} selectedTime={form.startTime} slots={availableSlots} />
               </View>
             </View>
-            <View ref={(view) => setFieldRef("status", view)}>
-              <AppointmentStatusDropdown error={errors.status} onSelect={(value) => updateForm("status", value)} value={form.status} />
-            </View>
+            {/* No Status picker here: the booking APIs store only booked /
+                paid / partial / cancelled / no-show, so the finer statuses the
+                picker offered (Confirmed, Waiting, Checked In, In Service, In
+                Progress) all saved as "booked" and read back as "Upcoming".
+                form.status is still kept and sent - a new appointment books as
+                usual, and editing one preserves the status it already has. */}
           </BookingSection>
 
           {mode === "edit" ? (
