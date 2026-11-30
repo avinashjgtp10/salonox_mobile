@@ -36,7 +36,16 @@ import { createDefaultReportFilters, type ReportConfig, type ReportFilters } fro
 import { getReportPagination, getReportRows, getReportSummary, humanizeReportKey, type ReportRow } from "../report-data";
 import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
+// These two report a purchase record, not a bill: their `id` is the
+// client_packages / client_memberships row, and the sale is only joined in for
+// its invoice number (the sale's own id is never selected). Asking the bill
+// endpoint for that id finds nothing, which is why tapping a row answered
+// "Bill details not available" - so they open the row's own details instead,
+// matching the web, where this report opens the client rather than a bill.
+const NON_SALE_ROW_ID_REPORTS = new Set<ReportConfig["slug"]>(["member-sale", "package-sale"]);
+
 const getInvoiceDetailSaleId = (row: ReportRow, slug: ReportConfig["slug"]) => {
+  if (NON_SALE_ROW_ID_REPORTS.has(slug)) return null;
   const saleId = row.saleId ?? row.id;
   const invoiceNumber = row.invoiceNumber ?? row.invoiceNo ?? row.ticketNo;
   const isUnbilled = row.isUnbilled === true || row.is_unbilled === true;
