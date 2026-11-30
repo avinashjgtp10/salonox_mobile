@@ -135,7 +135,20 @@ export type ReportConfig = {
    * summary cards, then the search box directly above the list.
    */
   websiteLayout?: boolean;
+  /** Show `columns` and nothing else - no extra column per leftover row key. */
+  exactColumns?: boolean;
 };
+
+// Tip Report is specified as these five columns only (the web grid also
+// carries a Tips Earned column; the app's table is kept to the tip payout
+// figures). "status" is derived per staff member - see report-operational-data.
+const TIP_REPORT_COLUMNS = [
+  { key: "staffName", label: "Staff" },
+  { key: "transactions", label: "Transaction" },
+  { key: "pending", label: "Tip Pending" },
+  { key: "paid", label: "Paid" },
+  { key: "status", label: "Status" },
+] as const;
 
 const available = (
   config: Omit<ReportConfig, "exportSupported" | "permission" | "status">,
@@ -220,7 +233,9 @@ export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): Repo
     slug: web.slug, title: existing?.title ?? web.title, subtitle: web.subtitle, group: web.group,
     icon: existing?.icon ?? ({ Sales: "analytics-outline", Payments: "cash-outline", Customers: "people-outline", Staff: "people-circle-outline", Appointments: "calendar-outline", Inventory: "cube-outline", "Package & Membership": "gift-outline", Marketing: "chatbubbles-outline" } as const)[web.group],
     endpoint: source === "consumables" ? "/inventory/stock-reconciliation" : endpoint,
-    source, columns: web.columns,
+    source,
+    columns: web.slug === "tip-report" ? TIP_REPORT_COLUMNS : web.columns,
+    exactColumns: web.slug === "tip-report",
     filters: [...dates, "search", ...definitions.map((field) => field.key)],
     paginated: source === "purchases" ? true : source ? false : existing?.paginated ?? true,
     primaryFields: existing?.primaryFields ?? web.columns.map((column) => column.key),
