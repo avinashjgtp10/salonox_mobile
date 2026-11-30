@@ -272,7 +272,10 @@ export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): Repo
   const definitions = REPORT_FILTER_FIELDS[web.slug] ?? [];
   const dates: ReportFilterKey[] = NO_DATE_REPORTS.has(web.slug) ? []
     : DATE_FROM_REPORTS.has(web.slug) ? ["date_from", "date_to"]
-    : web.slug === "consumable-analytics" ? ["from", "to"]
+    // POST /api/report/online-appointment reads from/to, like the other
+    // appointment reports. Without this the screen sent start_date/end_date,
+    // which that endpoint ignores - so picking a date changed nothing.
+    : web.slug === "consumable-analytics" || web.slug === "online-appointment" ? ["from", "to"]
     : web.slug === "membership-opportunity" ? ["last_visit_from", "last_visit_to"]
     : existing?.filters.filter((key) => ["start_date", "end_date", "from", "to", "date"].includes(key)) ?? ["start_date", "end_date"];
   return {
@@ -349,7 +352,7 @@ export const createDefaultReportFilters = (slug: ReportSlug): ReportFilters => {
   }
 
   if (slug === "daily-sheet") return { date: date(today), page: 1, limit: 10 };
-  if (slug === "appointment-detail" || slug === "upcoming-appointments") {
+  if (slug === "appointment-detail" || slug === "upcoming-appointments" || slug === "online-appointment") {
     return { from: monthStart, to: monthEnd, page: 1, limit: 10 };
   }
   if (slug === "ewallet") {
