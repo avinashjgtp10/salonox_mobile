@@ -150,6 +150,19 @@ const TIP_REPORT_COLUMNS = [
   { key: "status", label: "Status" },
 ] as const;
 
+// Commission Report is specified as these eight columns only. Same shape as
+// the web grid; "status" is derived per staff member in report-operational-data.
+const COMMISSION_REPORT_COLUMNS = [
+  { key: "staffName", label: "Staff Full Name" },
+  { key: "items", label: "Item" },
+  { key: "transactions", label: "Transaction" },
+  { key: "revenue", label: "Revenue" },
+  { key: "earned", label: "Commission Earned" },
+  { key: "pending", label: "Pending" },
+  { key: "paid", label: "Paid" },
+  { key: "status", label: "Status" },
+] as const;
+
 const available = (
   config: Omit<ReportConfig, "exportSupported" | "permission" | "status">,
 ): ReportConfig => ({
@@ -234,8 +247,10 @@ export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): Repo
     icon: existing?.icon ?? ({ Sales: "analytics-outline", Payments: "cash-outline", Customers: "people-outline", Staff: "people-circle-outline", Appointments: "calendar-outline", Inventory: "cube-outline", "Package & Membership": "gift-outline", Marketing: "chatbubbles-outline" } as const)[web.group],
     endpoint: source === "consumables" ? "/inventory/stock-reconciliation" : endpoint,
     source,
-    columns: web.slug === "tip-report" ? TIP_REPORT_COLUMNS : web.columns,
-    exactColumns: web.slug === "tip-report",
+    columns: web.slug === "tip-report" ? TIP_REPORT_COLUMNS
+      : web.slug === "commission-report" ? COMMISSION_REPORT_COLUMNS
+      : web.columns,
+    exactColumns: web.slug === "tip-report" || web.slug === "commission-report",
     filters: [...dates, "search", ...definitions.map((field) => field.key)],
     paginated: source === "purchases" ? true : source ? false : existing?.paginated ?? true,
     primaryFields: existing?.primaryFields ?? web.columns.map((column) => column.key),

@@ -9,6 +9,16 @@ const camel = (row: Row): Row => Object.fromEntries(Object.entries(row).map(([ke
 const number = (value: unknown) => Number(value) || 0;
 const selected = (value: unknown): string[] => Array.isArray(value) ? value.map(String) : value ? [String(value)] : [];
 const matches = (value: unknown, selection: unknown) => !selected(selection).length || selected(selection).includes(String(value));
+// The commission/tip APIs return raw category keys; the web reports show them
+// in singular title case, so the Item column reads the same in both.
+const CATEGORY_LABELS: Record<string, string> = {
+  services: "Service",
+  products: "Product",
+  memberships: "Membership",
+  packages: "Package",
+  gift_cards: "Gift Card",
+  cancellation: "Cancellation",
+};
 
 /** Read-only adapters for web reports backed by existing operational APIs. */
 export async function getOperationalReport(source: NonNullable<ReportConfig["source"]>, request: GenericReportRequest): Promise<GenericReportResponse> {
@@ -28,21 +38,20 @@ export async function getOperationalReport(source: NonNullable<ReportConfig["sou
     ]);
     all = rows(earned.data.data).map((raw) => ({
       ...camel(raw), staffName: [raw.staff_first_name, raw.staff_last_name].filter(Boolean).join(" ") || "—",
-      items: raw.categories ?? [], transactions: number(raw.transaction_count),
+      items: (Array.isArray(raw.categories) ? raw.categories : []).map((category) => CATEGORY_LABELS[String(category)] ?? String(category)),
+      transactions: number(raw.transaction_count),
       revenue: number(raw.total_revenue), earned: number(source === "commissions" ? raw.total_earned : raw.total_tips),
       pending: number(raw.pending_payout), paid: number(raw.paid_out),
     }));
-    // Tip payouts carry no status of their own, so the Tip Report derives one
-    // per staff member exactly as the web report does: both pending and paid
-    // tips in the range is Partial, pending alone Unpaid, paid alone Paid.
-    if (source === "tips") {
-      all = all.map((row) => ({
-        ...row,
-        status: number(row.pending) > 0 && number(row.paid) > 0 ? "Partial"
-          : number(row.pending) > 0 ? "Unpaid"
-          : number(row.paid) > 0 ? "Paid" : "—",
-      }));
-    }
+    // Payouts carry no status of their own, so both reports derive one per
+    // staff member exactly as their web counterparts do: pending and paid in
+    // the range is Partial, pending alone Unpaid, paid alone Paid.
+    all = all.map((row) => ({
+      ...row,
+      status: number(row.pending) > 0 && number(row.paid) > 0 ? "Partial"
+        : number(row.pending) > 0 ? "Unpaid"
+        : number(row.paid) > 0 ? "Paid" : "—",
+    }));
     stats = camel(record(summary.data.data));
   } else if (source === "attendance") {
     const response = await api.get("/attendance/range", { params });
