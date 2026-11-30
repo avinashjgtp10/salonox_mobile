@@ -7,7 +7,8 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import type { IconBadgeAccent } from "@/components/ui/IconBadge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { PearlColors } from "@/components/auth/pearl/usePearlColors";
 

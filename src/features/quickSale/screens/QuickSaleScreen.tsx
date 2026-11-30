@@ -35,7 +35,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BackHandler, Keyboard, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { ChangeServiceModal } from "@/features/quickSale/components/ChangeServiceModal";
 import {

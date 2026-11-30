@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];

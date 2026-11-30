@@ -3,12 +3,7 @@ import { Text } from "@/components/ui/AppTypography";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  DashboardTypography as Typography,
-
-} from "@/constants/theme";
+import { Radius, Spacing, Typography } from "@/theme/metrics";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 

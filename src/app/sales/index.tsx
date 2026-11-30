@@ -22,10 +22,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { useAppToast } from "@/hooks/useAppToast";
 import { deleteSaleThunk, fetchSalesSummaryThunk, fetchSalesThunk } from "@/middleware/sales/sales.thunk";
 import {

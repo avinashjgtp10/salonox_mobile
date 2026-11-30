@@ -21,7 +21,7 @@ import { fetchReportThunk } from "@/middleware/report/report.thunk";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import { rememberReportFilters } from "@/store/report/report.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { DateRangePickerSheet } from "@/components/ui/DateRangePickerSheet";
 import { dateRangeLabel } from "@/utils/dateRangePresets";
 import { formatCurrency as currency } from "@/utils/currency";
@@ -74,7 +74,7 @@ const getMonthRange = (value: Date) => {
 export default function RevenueScreen({ period }: { period: RevenuePeriod }) {
   "use no memo";
   useRegionalPreferences();
-  const colors = useThemeColors();
+  const colors = usePearlColors();
   // GST in India, VAT in the UAE — the same wording the web app uses.
   const taxName = useTaxName();
   const dispatch = useAppDispatch();

@@ -7,11 +7,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 const LAST_UPDATED = "24 July 2026";
 
@@ -108,7 +106,7 @@ const SECTIONS: Section[] = [
 ];
 
 export default function PrivacyPolicyScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   const handleBack = () => {

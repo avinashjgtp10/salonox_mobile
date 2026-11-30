@@ -4,9 +4,10 @@ import { memo, useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
-import { DashboardRadius as Radius, type ThemeColors } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { uniqueByKey } from "@/features/quickSale/utils/unique";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export type CategoryChipOption = {
   categoryId?: string | null;
@@ -22,7 +23,7 @@ type CategoryChipsProps = {
 };
 
 function CategoryChipsComponent({ onSelect, options, selectedId, pearlStyle = false }: CategoryChipsProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const visibleOptions = useMemo(
     () => uniqueByKey(options, (option) => option.id ?? "__all__"),

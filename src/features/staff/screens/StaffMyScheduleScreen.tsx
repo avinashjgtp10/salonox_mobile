@@ -4,8 +4,8 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { Text } from "@/components/ui/AppTypography";
 import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { pearl } from "@/components/auth/pearl/themedPearl";
-import { usePearlColors as useThemeColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { Spacing } from "@/theme/metrics";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
 import {
@@ -47,7 +47,7 @@ const formatTime = (value: string | null) => {
 export function StaffMyScheduleScreen() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { width } = useWindowDimensions();
   const horizontalPadding = width < 360 ? 16 : width >= 768 ? 32 : 20;

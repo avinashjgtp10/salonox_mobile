@@ -3,7 +3,7 @@ import { pearl } from "@/components/auth/pearl/themedPearl";
 import { usePearlColors, type PearlColors } from "@/components/auth/pearl/usePearlColors";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { getApiErrorMessage } from "@/services/api";
 import { redemptionOtpService } from "@/services/redemptionOtp.service";
 import type { RedeemKind } from "@/services/redemptionOtpSettings";

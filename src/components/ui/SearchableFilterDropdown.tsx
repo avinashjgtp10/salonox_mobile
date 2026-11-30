@@ -2,7 +2,7 @@ import { Text, TextInput } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { Keyboard, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 
 export function SearchableFilterDropdown({

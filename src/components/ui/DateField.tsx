@@ -4,7 +4,7 @@ import DateTimePicker, { type DateTimePickerEvent } from "@react-native-communit
 import { forwardRef, useMemo, useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
 
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";

@@ -13,7 +13,7 @@ import type { AppointmentItemKind, AppointmentSelectedService } from "@/features
 import { MembershipCatalogTab } from "@/features/quickSale/components/MembershipCatalogTab";
 import { PackageCatalogTab } from "@/features/quickSale/components/PackageCatalogTab";
 import { ProductCatalogTab } from "@/features/quickSale/components/ProductCatalogTab";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ClientPackage } from "@/types/package";
 import type { ServiceListItem } from "@/types/service";
 import { Ionicons } from "@expo/vector-icons";
@@ -64,7 +64,7 @@ export function ServiceCatalogPicker({
   services: ServiceListItem[];
   visible: boolean;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<PickerTab>(initialTab);

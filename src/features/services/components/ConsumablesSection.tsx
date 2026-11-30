@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { fetchProductsThunk } from "@/middleware/product/product.thunk";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectProductState } from "@/store/product/product.slice";

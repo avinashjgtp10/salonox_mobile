@@ -237,13 +237,6 @@ const COUNTRY_SEARCH_ALIASES: Record<string, string> = {
 /** The alias words for a country as one string (for pickers that build a search string), "" when there are none. */
 export const countrySearchAliases = (code: string | null | undefined): string => COUNTRY_SEARCH_ALIASES[String(code ?? "").toUpperCase()] ?? "";
 
-/** True when `query` (already lower-cased) is one of this country's alias words. The caller still checks the name / code / dial code. */
-export function countryAliasMatches(code: string | null | undefined, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q || !code) return false;
-  return (COUNTRY_SEARCH_ALIASES[String(code).toUpperCase()] ?? "").includes(q);
-}
-
 // Default country for salons that haven't set one yet (matches DEFAULT_CURRENCY_CODE = "INR").
 export const DEFAULT_COUNTRY_CODE = "IN";
 
@@ -284,14 +277,6 @@ function toCountryCode(value: string): string | undefined {
   if (v.length === 2) return v.toUpperCase();
   const lower = v.toLowerCase();
   return COUNTRIES.find((c) => c.name.toLowerCase() === lower)?.code;
-}
-
-// A missing/unrecognised country resolves to India so existing salons (which have
-// no country set) keep today's GST behaviour.
-// True when we ship specific locale data (timezone, tax regime) for this country.
-export function hasCountryLocale(code: string | null | undefined): boolean {
-  const iso = code ? toCountryCode(code) : undefined;
-  return !!iso && iso in COUNTRY_LOCALE;
 }
 
 export function getCountryLocale(code: string | null | undefined): CountryLocale {

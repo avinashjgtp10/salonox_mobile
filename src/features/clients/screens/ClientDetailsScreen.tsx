@@ -59,10 +59,7 @@ import {
   selectClientMembershipsLoading,
 } from "@/store/clientMembership/clientMembership.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { formatAppDate } from "@/utils/dateTime";
 import { buildClientProfileMetrics } from "@/features/clients/utils/clientProfile";

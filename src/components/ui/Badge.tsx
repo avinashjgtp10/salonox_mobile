@@ -1,7 +1,7 @@
 import { Text } from "@/components/ui/AppTypography";
 import { StyleSheet, View } from "react-native";
 
-import { DashboardRadius as Radius } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
 
 type BadgeProps = {
   bg: string;

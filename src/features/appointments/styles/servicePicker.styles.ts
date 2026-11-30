@@ -1,6 +1,6 @@
 import { AppRadius } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StyleSheet } from 'react-native';
 
 export const createServicePickerStyles = (Colors: ThemeColors) => StyleSheet.create({

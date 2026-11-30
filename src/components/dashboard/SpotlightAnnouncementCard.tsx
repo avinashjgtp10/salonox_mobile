@@ -3,11 +3,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardTypography as Typography,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Typography } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { fetchSpotlightFeaturesThunk } from "@/middleware/spotlight/spotlight.thunk";
 import {
   SPOTLIGHT_VISIBLE_MS,
@@ -19,14 +16,14 @@ import {
   selectNewSpotlightFeatures,
   selectSpotlightFetched,
 } from "@/store/spotlight/spotlight.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { SpotlightFeature } from "@/types/spotlight";
 
 const HORIZONTAL_PADDING = 14;
 const CARD_GAP = 10;
 
 export default function SpotlightAnnouncementCard() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const { width } = useWindowDimensions();

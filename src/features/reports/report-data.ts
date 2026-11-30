@@ -218,9 +218,3 @@ export const formatReportValue = (key: string, value: unknown, multilineDate = f
   }
   return String(value);
 };
-
-export const getReportRowKey = (row: ReportRow, index: number) => {
-  const candidate = row.id ?? row.saleId ?? row.clientId ?? row.productId
-    ?? row.staffId ?? row.appointmentId ?? row.invoiceNo;
-  return candidate ? `${String(candidate)}-${index}` : `report-row-${index}`;
-};

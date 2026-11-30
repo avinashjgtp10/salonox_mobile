@@ -6,7 +6,7 @@ import { useMemo, type PropsWithChildren, type ReactNode } from "react";
 import { Image, Platform, Pressable, StatusBar, StyleSheet, type TextInputProps, View } from "react-native";
 import { KeyboardAwareForm } from "@/components/ui/KeyboardAwareForm";
 
-import type { ThemeColors } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
 import { useAppTheme } from "@/theme/ThemeProvider";
 
 export const RecoveryColors = {

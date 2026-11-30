@@ -13,7 +13,7 @@ import { useLocalDay } from "@/hooks/useLocalDay";
 import { selectAttendanceDate, selectAttendanceRecords } from "@/store/attendance/attendance.slice";
 import { useAppSelector } from "@/store/hooks";
 import { selectStaffLoading, selectStaffMembers } from "@/store/staff/staff.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AttendanceRecord } from "@/types/attendance";
 import { type DashboardAppointmentStatus, useTodayAppointments } from "./useTodayAppointments";
 import { AttendancePunchLocations } from "@/features/attendance/components/AttendancePunchLocations";
@@ -93,7 +93,7 @@ const initialsOf = (name: string, fallback?: string) =>
   fallback || name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]?.toUpperCase()).join("") || "ST";
 
 export function StaffOnFloor() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const rawStaffMembers = useAppSelector(selectStaffMembers);
   const isLoadingStaff = useAppSelector(selectStaffLoading);
   const attendanceRecords = useAppSelector(selectAttendanceRecords);

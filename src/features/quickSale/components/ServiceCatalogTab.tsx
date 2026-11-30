@@ -12,7 +12,8 @@ import Reanimated, { FadeInUp, LinearTransition } from "react-native-reanimated"
 
 import { Badge } from "@/components/ui/Badge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { CategoryChips, type CategoryChipOption } from "@/features/quickSale/components/CategoryChips";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
@@ -28,7 +29,7 @@ import {
   selectServicesRefreshing,
 } from "@/store/service/service.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import type { ServiceListItem } from "@/types/service";
 
@@ -62,7 +63,7 @@ function ServiceCardComponent({
 }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -112,7 +113,7 @@ export function ServiceCatalogTab({ pearlStyle = false,
 }: ServiceCatalogTabProps) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const salonId = useAppSelector(selectActiveBranchId);

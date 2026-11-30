@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Linking, Platform, StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { useAuth } from "@/context/AuthContext";
 import { guideStorage } from "@/features/userGuide/guideStorage";
 import { useAppToast } from "@/hooks/useAppToast";

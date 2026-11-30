@@ -17,7 +17,7 @@ import { Alert, Clipboard, StyleSheet, TouchableOpacity, View } from "react-nati
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { formatReportValue } from "@/features/reports/report-data";
 import { getApiErrorMessage } from "@/services/api";
 import { reportService, type SalesSummaryDetailResponse } from "@/services/report.service";

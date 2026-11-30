@@ -8,7 +8,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView";
 import { AppLayout } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { PersonalInfoCard } from "@/features/profile/components/PersonalInfoCard";
 import { ProfileBanner } from "@/features/profile/components/ProfileBanner";
 import {
@@ -45,7 +46,7 @@ import {
   selectSalons,
 } from "@/store/salon/salon.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { UpdateProfileRequest } from "@/types/profile";
 import { usesSalonLogoAsProfilePhoto, useProfilePhotoUrl } from "@/features/profile/utils/ownerProfilePhoto";
 import { isValidPhoneDigits, PHONE_INVALID_MESSAGE } from "@/utils/validation";
@@ -53,7 +54,7 @@ import { isValidPhoneDigits, PHONE_INVALID_MESSAGE } from "@/utils/validation";
 const VALIDATION_FIELD_ORDER = ["fullName", "phone"] as const;
 
 export function ProfileScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const currentUser = useAppSelector(selectCurrentUser);

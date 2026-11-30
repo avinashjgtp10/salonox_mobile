@@ -73,16 +73,3 @@ export function languageDir(code: string | null | undefined): "ltr" | "rtl" {
  * on their own and are not affected by this.
  */
 export const MIRROR_RTL = true;
-
-export type ScreenDirection = "ltr" | "rtl";
-
-// A person's own choice of layout direction for a right-to-left language (the small RTL / LTR button beside the language picker, see
-// utils/direction.ts). null = no choice made: follow the language. It never applies to a left-to-right language.
-let directionChoice: ScreenDirection | null = null;
-export const setDirectionChoice = (d: ScreenDirection | null): void => { directionChoice = d; };
-
-/** The direction the app SCREEN uses for a language: languageDir(), unless mirroring is switched off above or the person chose otherwise. */
-export function screenDir(code: string | null | undefined): ScreenDirection {
-  if (!MIRROR_RTL || languageDir(code) !== "rtl") return "ltr";
-  return directionChoice ?? "rtl";
-}

@@ -21,10 +21,7 @@ import { PearlActionFooter } from "@/components/ui/PearlActionFooter";
 
 import { ReceiptModal } from "@/components/receipt/ReceiptModal";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { fetchSaleByIdThunk } from "@/middleware/sales/sales.thunk";
 import { printerService } from "@/services/printer.service";
 import { salonService } from "@/services/salon.service";

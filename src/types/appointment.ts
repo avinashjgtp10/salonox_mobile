@@ -26,14 +26,6 @@ export type AppointmentBackendStatus =
   | "no_show"
   | "deleted";
 
-export type AppointmentPaymentMethod =
-  | "Cash"
-  | "Card"
-  | "UPI"
-  | "Wallet"
-  | "Bank Transfer"
-  | "Other";
-
 export type AppointmentApiClient = {
   email?: string | null;
   first_name?: string | null;

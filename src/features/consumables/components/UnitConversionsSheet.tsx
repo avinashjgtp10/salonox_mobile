@@ -7,8 +7,9 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ConsumableUnitConversion, ConsumableUnitConversionRequestItem } from "@/types/consumable";
 
 type DraftRow = {
@@ -51,7 +52,7 @@ export function UnitConversionsSheet({
   saving,
   visible,
 }: UnitConversionsSheetProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [rows, setRows] = useState<DraftRow[]>(() => toDraftRows(conversions));
   const [validationError, setValidationError] = useState<string | null>(null);

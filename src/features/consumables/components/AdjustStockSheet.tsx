@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ConsumableAdjustDirection, ConsumableAdjustReason, ConsumableDetail } from "@/types/consumable";
 
 export type AdjustStockSubmission = {
@@ -32,7 +33,7 @@ const REASON_OPTIONS: { label: string; value: ConsumableAdjustReason }[] = [
 ];
 
 export function AdjustStockSheet({ consumable, error, onClose, onSubmit, submitting, visible }: AdjustStockSheetProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [direction, setDirection] = useState<ConsumableAdjustDirection>("increase");
   const [qtyInput, setQtyInput] = useState("");

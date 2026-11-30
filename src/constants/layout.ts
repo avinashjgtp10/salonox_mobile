@@ -1,4 +1,4 @@
-import { BottomTabInset, DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { BottomTabInset, Radius, Spacing } from "@/theme/metrics";
 
 export const AppLayout = {
   cardPadding: 14,
