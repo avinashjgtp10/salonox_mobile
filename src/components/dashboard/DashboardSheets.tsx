@@ -26,7 +26,8 @@ import type { NotificationItem } from "@/types/notification";
 import { resolveNotificationRoute } from "@/utils/notificationRouting";
 import { hasInventoryPermission } from "@/utils/permissions";
 import { getUserBusinessName, getUserFullName, getUserInitials } from "@/utils/userProfile";
-import { ApiError, getApiErrorMessage } from "@/services/api";
+import { getApiErrorMessage } from "@/services/api";
+import { connectedBranchesService } from "@/services/connectedBranches.service";
 import { BottomSheet as FormSheet } from "@/components/ui/BottomSheet";
 import { SettingsButton } from "@/features/settings/SettingsUI";
 import { ConnectedBranchesSheet, type ConnectedBranchesMode } from "@/features/settings/ConnectedBranchesSheet";
@@ -298,7 +299,7 @@ export function SalonSwitchSheet({ visible, onClose }: { visible: boolean; onClo
   // what to do. Recognise that one case and send them to the step that fixes
   // it instead.
   const needsBranchLogin = (error: unknown) =>
-    error instanceof ApiError && error.status === 404 && /branch login/i.test(error.message);
+    error instanceof Error && "status" in error && error.status === 404 && /branch login/i.test(error.message);
 
   const pick = async (id: string, name: string) => {
     if (id === activeBranchId || lock.current) return;
@@ -309,8 +310,17 @@ export function SalonSwitchSheet({ visible, onClose }: { visible: boolean; onClo
       toast.showSuccess(`Switched to ${name}`);
     } catch (error) {
       if (needsBranchLogin(error)) {
-        toast.showInfo("Create a branch login to open your other salons.");
-        setManage("create");
+        try {
+          const connected = await connectedBranchesService.list();
+          if (connected.login) {
+            toast.showError("Branch access could not be opened. Please try again.");
+          } else {
+            toast.showInfo("Create a branch login to open your other salons.");
+            setManage("create");
+          }
+        } catch (loadError) {
+          toast.showError(getApiErrorMessage(loadError));
+        }
       } else {
         toast.showError(getApiErrorMessage(error));
       }

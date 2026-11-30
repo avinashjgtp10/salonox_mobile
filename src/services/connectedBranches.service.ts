@@ -94,8 +94,30 @@ export const connectedBranchesService = {
       return { session: { ...main, user, isOnboardingComplete: user.isOnboardingComplete ?? true }, branch: null };
     }
     const saved = await branchSessionStorage.read();
-    const portal = saved ? await fresh(saved.portal) : await request<AuthTokens>(main.accessToken, "post", "/salon-branches/portal/open");
-    const result = await request<{ token: string; isOnboardingComplete: boolean }>(portal.accessToken, "post", `/branch-owner/salons/${encodeURIComponent(salonId)}/enter`);
+    const openPortal = () => request<AuthTokens>(main.accessToken, "post", "/salon-branches/portal/open");
+    const enterSalon = (portal: AuthTokens) =>
+      request<{ token: string; isOnboardingComplete: boolean }>(portal.accessToken, "post", `/branch-owner/salons/${encodeURIComponent(salonId)}/enter`);
+    const isAuthorizationError = (error: unknown) =>
+      typeof error === "object" && error !== null && "status" in error && (error.status === 401 || error.status === 403);
+    let portal: AuthTokens;
+    if (saved?.main.user.id === main.user.id) {
+      try {
+        portal = await fresh(saved.portal);
+      } catch (error) {
+        if (!isAuthorizationError(error)) throw error;
+        portal = await openPortal();
+      }
+    } else {
+      portal = await openPortal();
+    }
+    let result: Awaited<ReturnType<typeof enterSalon>>;
+    try {
+      result = await enterSalon(portal);
+    } catch (error) {
+      if (!isAuthorizationError(error) || !saved || saved.main.user.id !== main.user.id) throw error;
+      portal = await openPortal();
+      result = await enterSalon(portal);
+    }
     const user = normalizeAuthUser(await request(result.token, "get", "/users/profile"));
     if (user.salonId !== salonId) throw new Error("The server did not return the selected salon. Please try again.");
     return { session: { accessToken: result.token, refreshToken: portal.refreshToken, user, isOnboardingComplete: result.isOnboardingComplete }, branch: { main, portal, salonId } };
