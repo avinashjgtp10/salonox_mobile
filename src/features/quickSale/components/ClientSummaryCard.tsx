@@ -87,8 +87,8 @@ export function ClientSummaryCard({
   // Which detail popover is open (like the web client card's (i) hover).
   const [detail, setDetail] = useState<"package" | "membership" | null>(null);
 
-  const stat = (label: string, value: string, tone?: "blue") => (
-    <View key={label} style={s.stat}>
+  const stat = (label: string, value: string, tone?: "blue", wide = false) => (
+    <View key={label} style={[s.stat, wide && s.statWide]}>
       <Text translate numberOfLines={1} style={s.label}>{label}</Text>
       <Text numberOfLines={2} style={[s.value, tone === "blue" && s.blue]}>{value}</Text>
     </View>
@@ -96,8 +96,8 @@ export function ClientSummaryCard({
 
   // A stat with an (i) button that opens its details overlay, for package /
   // membership — the mobile twin of the web card's hover popover.
-  const statWithInfo = (label: string, count: number, value: string, onInfo: () => void) => (
-    <View key={label} style={s.stat}>
+  const statWithInfo = (label: string, count: number, value: string, onInfo: () => void, wide = false) => (
+    <View key={label} style={[s.stat, wide && s.statWide]}>
       <View style={s.statLabelRow}>
         <Text translate numberOfLines={1} style={s.label}>{count > 1 ? `${label} (${count})` : label}</Text>
         {count > 0 ? (
@@ -148,16 +148,16 @@ export function ClientSummaryCard({
         {stat("Visits", show(String(metrics?.totalVisits ?? 0)))}
         {stat("Last Visit", show(formatAppDate(metrics?.lastVisit ?? null)))}
         {stat("Cancelled", show(String(stats?.cancellations ?? 0)))}
+        {stat("Total Revenue", show(formatCurrency(metrics?.totalSpend ?? 0)), "blue")}
       </View>
 
       <View style={s.grid}>
-        {stat("Total Revenue", show(formatCurrency(metrics?.totalSpend ?? 0)), "blue")}
         {pending
-          ? stat("Package", "…", "blue")
-          : statWithInfo("Package", activePackageRecords.length, activePackageRecords.length ? activePackageRecords.map((pkg) => pkg.packageName).join(", ") : "N/A", () => setDetail("package"))}
+          ? stat("Package", "…", "blue", true)
+          : statWithInfo("Package", activePackageRecords.length, activePackageRecords.length ? activePackageRecords.map((pkg) => pkg.packageName).join(", ") : "N/A", () => setDetail("package"), true)}
         {pending
-          ? stat("Membership", "…", "blue")
-          : statWithInfo("Membership", membershipCount, activeMemberships.length ? membershipLabel : "N/A", () => setDetail("membership"))}
+          ? stat("Membership", "…", "blue", true)
+          : statWithInfo("Membership", membershipCount, activeMemberships.length ? membershipLabel : "N/A", () => setDetail("membership"), true)}
       </View>
 
       {error ? (
@@ -245,6 +245,9 @@ const s = themedStyles((p) => ({
   link: { color: c.plum, fontSize: 13, fontWeight: "700" },
   grid: { borderColor: c.line, borderTopWidth: 1, flexDirection: "row", flexWrap: "wrap", paddingTop: 12, rowGap: 12 },
   stat: { gap: 4, paddingRight: 8, width: "33.33%" },
+  // Package and Membership hold long names, so with Total Revenue moved up to
+  // the row above they take half the width each instead of a third.
+  statWide: { width: "50%" },
   label: { color: c.label, fontSize: 11, fontWeight: "700", letterSpacing: 0.3, textTransform: "uppercase" },
   value: { color: c.fg, fontSize: 14, fontWeight: "700" },
   blue: { color: c.blue },

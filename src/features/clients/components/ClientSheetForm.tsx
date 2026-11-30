@@ -1,5 +1,6 @@
 import { pearlGradients } from "@/components/auth/pearl/tokens";
 import { pearl } from "@/components/auth/pearl/themedPearl";
+import { ValidatedField } from "@/components/ui/ValidatedField";
 import { usePearlColors, type PearlColors } from "@/components/auth/pearl/usePearlColors";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
@@ -75,7 +76,7 @@ export function ClientSheetFields({
   return (
     <>
       <View style={styles.row}>
-        <View style={styles.half}>
+        <ValidatedField error={errors.firstName} style={styles.half}>
           <Text translate style={styles.label}>First name *</Text>
           <TextInput
             autoCapitalize="words"
@@ -86,9 +87,8 @@ export function ClientSheetFields({
             style={styles.input}
             value={values.firstName}
           />
-          {errors.firstName ? <Text style={styles.errorText}>{errors.firstName}</Text> : null}
-        </View>
-        <View style={styles.half}>
+        </ValidatedField>
+        <ValidatedField error={errors.lastName} style={styles.half}>
           <Text translate style={styles.label}>Last name</Text>
           <TextInput
             autoCapitalize="words"
@@ -99,10 +99,10 @@ export function ClientSheetFields({
             style={styles.input}
             value={values.lastName}
           />
-          {errors.lastName ? <Text style={styles.errorText}>{errors.lastName}</Text> : null}
-        </View>
+        </ValidatedField>
       </View>
 
+      <ValidatedField error={errors.phone} showMessage={false}>
       <Text translate style={styles.label}>Phone *</Text>
       <PhoneInput
         countryAware
@@ -116,8 +116,9 @@ export function ClientSheetFields({
         required
         value={values.phone}
       />
+      </ValidatedField>
 
-      <View style={styles.field}>
+      <ValidatedField error={errors.email} style={styles.field}>
         <Text translate style={styles.label}>Email</Text>
         <TextInput
           autoCapitalize="none"
@@ -129,11 +130,10 @@ export function ClientSheetFields({
           style={styles.input}
           value={values.email}
         />
-        {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
-      </View>
+      </ValidatedField>
 
       {/* Gender sits with the contact fields, above the optional dates. */}
-      <View style={styles.field}>
+      <ValidatedField error={errors.gender} style={styles.field}>
         <Text translate style={styles.label}>{genderLabel}</Text>
         <View style={styles.chips}>
           {CLIENT_GENDER_OPTIONS.map((option) => (
@@ -149,9 +149,9 @@ export function ClientSheetFields({
             </TouchableOpacity>
           ))}
         </View>
-        {errors.gender ? <Text style={styles.errorText}>{errors.gender}</Text> : null}
-      </View>
+      </ValidatedField>
 
+      <ValidatedField error={errors.dob} showMessage={false}>
       <DateField
         error={errors.dob}
         label={dobLabel}
@@ -161,6 +161,8 @@ export function ClientSheetFields({
         placeholder="Select date of birth"
         value={values.dob}
       />
+      </ValidatedField>
+      <ValidatedField error={errors.anniversary} showMessage={false}>
       <DateField
         error={errors.anniversary}
         label={anniversaryLabel}
@@ -169,6 +171,7 @@ export function ClientSheetFields({
         placeholder="Select anniversary date"
         value={values.anniversary}
       />
+      </ValidatedField>
 
 
       <View style={styles.lastField}>
