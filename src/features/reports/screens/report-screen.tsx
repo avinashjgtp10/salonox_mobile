@@ -177,7 +177,7 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
   const reportTitle = applyTaxName(config.title, taxName);
   const emptyMessage = applyTaxName(config.emptyMessage, taxName);
   const columns = useMemo(() => {
-    const built = reportColumns(rows, config.columns ?? [], config.primaryFields, taxName);
+    const built = reportColumns(rows, config.columns ?? [], config.primaryFields, taxName, config.exactColumns);
     if (config.slug !== "staff-item-sales") return built;
     // The web orders these Date, Staff Name, <item type> Name, Quantity,
     // Revenue, and renames the item column after the tab that is open.
@@ -187,7 +187,7 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
     return [...built]
       .sort((left, right) => rank(left.key) - rank(right.key))
       .map((column) => column.key === "itemName" ? { ...column, label: `${type.charAt(0).toUpperCase()}${type.slice(1)} Name` } : column);
-  }, [rows, config.columns, config.primaryFields, config.slug, filters.item_type, taxName]);
+  }, [rows, config.columns, config.exactColumns, config.primaryFields, config.slug, filters.item_type, taxName]);
   const activeFilterCount = countReportFilters(config.slug, filters);
   // Opened from Revenue for a single staff member: this report becomes that
   // person's detail screen - their totals only, no chips, search or table.

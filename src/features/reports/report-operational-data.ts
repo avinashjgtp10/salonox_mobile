@@ -32,6 +32,17 @@ export async function getOperationalReport(source: NonNullable<ReportConfig["sou
       revenue: number(raw.total_revenue), earned: number(source === "commissions" ? raw.total_earned : raw.total_tips),
       pending: number(raw.pending_payout), paid: number(raw.paid_out),
     }));
+    // Tip payouts carry no status of their own, so the Tip Report derives one
+    // per staff member exactly as the web report does: both pending and paid
+    // tips in the range is Partial, pending alone Unpaid, paid alone Paid.
+    if (source === "tips") {
+      all = all.map((row) => ({
+        ...row,
+        status: number(row.pending) > 0 && number(row.paid) > 0 ? "Partial"
+          : number(row.pending) > 0 ? "Unpaid"
+          : number(row.paid) > 0 ? "Paid" : "—",
+      }));
+    }
     stats = camel(record(summary.data.data));
   } else if (source === "attendance") {
     const response = await api.get("/attendance/range", { params });
