@@ -57,9 +57,18 @@ export async function getOperationalReport(source: NonNullable<ReportConfig["sou
     const response = await api.get("/attendance/range", { params });
     const data = record(response.data.data);
     filtersAvailable.staff = rows(data.staff).map((staff) => ({ id: String(staff.id), label: staff.full_name }));
-    all = rows(data.records).map<Row>((raw) => ({ ...camel(raw), date: raw.date ?? raw.attendance_date, breakSeconds: number(raw.total_break_seconds) }))
-      .filter((row) => matches(row.staffId, request.staff_ids) && matches(row.status, request.statuses));
-    stats = { totalRecords: all.length, present: all.filter((row) => row.status === "present").length, absent: all.filter((row) => row.status === "absent").length };
+    all = rows(data.records).map<Row>((raw) => ({
+      ...camel(raw), date: raw.date ?? raw.attendance_date,
+      // An approved leave day reads "On Leave" in both columns rather than a
+      // zero duration, and a day with no break shows a dash - as on the web.
+      breakSeconds: raw.on_approved_leave || number(raw.total_break_seconds) <= 0 ? "—" : number(raw.total_break_seconds),
+      hoursWorked: raw.on_approved_leave ? "On Leave" : number(raw.hours_worked),
+    }))
+      .filter((row) => matches(row.staffId, request.staff_ids) && matches(row.status, request.statuses))
+      // Latest day first, so the table opens on the most recent attendance.
+      .sort((left, right) => String(right.date ?? "").localeCompare(String(left.date ?? "")));
+    const counted = (status: string) => all.filter((row) => row.status === status).length;
+    stats = { totalRecords: all.length, present: counted("present"), absent: counted("absent"), halfDay: counted("half_day") };
   } else if (source === "suppliers") {
     const response = await api.get("/inventory/suppliers");
     all = rows(response.data.data).map((raw) => ({ ...camel(raw), name: raw.name, contactPerson: [raw.first_name, raw.last_name].filter(Boolean).join(" ") || "—", phone: raw.mobile_number || raw.telephone_number || "—" }));

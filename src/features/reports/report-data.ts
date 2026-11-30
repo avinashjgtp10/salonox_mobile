@@ -133,6 +133,22 @@ const NUMERIC_STRING = /^-?\d+(\.\d+)?$/;
 
 export const isCollectedByMethod = (key: string) => /^collected_?by_?method$/i.test(key);
 
+// Worked/break time reads as "8 hours 30 min", never as a raw seconds or
+// decimal-hours number. Same wording and rounding as the web's
+// formatDurationHours, so the attendance table matches it cell for cell.
+const formatDurationHours = (hours: number): string => {
+  const total = Math.max(0, Math.round(hours * 60));
+  const wholeHours = Math.floor(total / 60);
+  const minutes = total % 60;
+  const parts: string[] = [];
+  if (wholeHours > 0) parts.push(`${wholeHours} ${wholeHours === 1 ? "hour" : "hours"}`);
+  if (minutes > 0 || wholeHours === 0) parts.push(`${minutes} min`);
+  return parts.join(" ");
+};
+
+// hoursWorked arrives in hours, the break columns in seconds.
+const DURATION_KEYS: Record<string, number> = { breakSeconds: 3600, hoursWorked: 1, totalBreakSeconds: 3600 };
+
 export const formatReportValue = (key: string, value: unknown, multilineDate = false): string => {
   // CSV export formats the raw rows, which still hold the object list.
   if (key === "serviceRatings" || key === "service_ratings") return serviceRatingsLabel(value);
@@ -172,6 +188,7 @@ export const formatReportValue = (key: string, value: unknown, multilineDate = f
     return formatCurrency(Number(value));
   }
   if (typeof value === "number") {
+    if (DURATION_KEYS[key]) return formatDurationHours(value / DURATION_KEYS[key]);
     if (percentKey.test(key)) return `${value.toLocaleString("en-IN")}%`;
     if (isMoneyKey(key)) return formatCurrency(value);
     return value.toLocaleString("en-IN", { maximumFractionDigits: 2 });

@@ -163,6 +163,24 @@ const COMMISSION_REPORT_COLUMNS = [
   { key: "status", label: "Status" },
 ] as const;
 
+// Attendance Report shows these seven columns only - the same set as the web
+// grid. Everything else the attendance API returns per row (createdAt,
+// updatedAt, staffRole, scheduledSeconds, totalWorkedSeconds, the session
+// lists) is deliberately left out.
+const ATTENDANCE_REPORT_COLUMNS = [
+  { key: "date", label: "Date" },
+  { key: "staffName", label: "Staff" },
+  { key: "status", label: "Status" },
+  { key: "checkIn", label: "Check In" },
+  { key: "checkOut", label: "Check Out" },
+  { key: "breakSeconds", label: "Break Time" },
+  { key: "hoursWorked", label: "Actual Working Hours" },
+] as const;
+
+// Reports whose table is a fixed set of columns, rather than the preferred
+// list plus a column for every other key the API happens to return.
+const EXACT_COLUMN_REPORTS = new Set<string>(["attendance-report", "commission-report", "tip-report"]);
+
 const available = (
   config: Omit<ReportConfig, "exportSupported" | "permission" | "status">,
 ): ReportConfig => ({
@@ -249,8 +267,9 @@ export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): Repo
     source,
     columns: web.slug === "tip-report" ? TIP_REPORT_COLUMNS
       : web.slug === "commission-report" ? COMMISSION_REPORT_COLUMNS
+      : web.slug === "attendance-report" ? ATTENDANCE_REPORT_COLUMNS
       : web.columns,
-    exactColumns: web.slug === "tip-report" || web.slug === "commission-report",
+    exactColumns: EXACT_COLUMN_REPORTS.has(web.slug),
     filters: [...dates, "search", ...definitions.map((field) => field.key)],
     paginated: source === "purchases" ? true : source ? false : existing?.paginated ?? true,
     primaryFields: existing?.primaryFields ?? web.columns.map((column) => column.key),
