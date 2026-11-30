@@ -166,6 +166,30 @@ export const preserveSalonId = (
   };
 };
 
+/**
+ * Keeps the role already known for this user when a profile response arrives
+ * without one (normalizeAuthUser falls back to ""). An empty role reads as an
+ * owner in canManageStaffLifecycle, so for the moment it was blank a staff
+ * member got the full owner tab bar, which then swapped back once the role
+ * returned - the flicker on the way back to the dashboard.
+ */
+export const preserveRole = (
+  incomingUser: AuthUser,
+  fallbackUser: AuthUser | null | undefined,
+): AuthUser => {
+  if (incomingUser.role?.trim()) {
+    return incomingUser;
+  }
+
+  const previousRole = fallbackUser?.role?.trim();
+
+  if (!previousRole || fallbackUser?.id !== incomingUser.id) {
+    return incomingUser;
+  }
+
+  return { ...incomingUser, role: previousRole, roleName: incomingUser.roleName ?? fallbackUser?.roleName };
+};
+
 // Compatibility for existing consumers; normalized web permissions take precedence.
 export const preserveMobileCalendarAccess = (
   incomingUser: AuthUser,
