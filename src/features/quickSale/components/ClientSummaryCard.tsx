@@ -125,7 +125,19 @@ export function ClientSummaryCard({
           <Text numberOfLines={1} style={s.name}>{clientName(name)}</Text>
           {phone ? <Text style={s.phone}>{maskPhone(phone)}{compact && membership && membership !== "N/A" ? ` \u00b7 ${membership}` : ""}</Text> : null}
         </View>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={onChange}><Text translate style={s.link}>Change</Text></Pressable>
+        {/* Edit opens the same "Edit client" form the footer link used to;
+            Change swaps the selected client. Both sit beside the name so they
+            are reachable while the card is collapsed. */}
+        <View style={s.headerActions}>
+          {onEditDates ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit client details" hitSlop={8} onPress={onEditDates} style={s.headerIcon}>
+              <Ionicons name="create-outline" size={18} color={c.plum} />
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Change client" hitSlop={8} onPress={onChange} style={s.headerIcon}>
+            <Ionicons name="swap-horizontal" size={18} color={c.plum} />
+          </Pressable>
+        </View>
       </View>
 
       {(!compact || expanded) && <><View style={s.grid}>
@@ -155,19 +167,13 @@ export function ClientSummaryCard({
         </Pressable>
       ) : null}
 
-      {onEditDates || handleViewHistory ? (
-        <View style={s.footer}>
-          {onEditDates ? (
-            <Pressable accessibilityRole="button" onPress={onEditDates} style={s.footerLink}>
-              <Ionicons name="calendar-outline" size={16} color={c.plum} />
-              <Text translate style={s.link}>Edit DOB & Anniversary</Text>
-            </Pressable>
-          ) : <View />}
-          {handleViewHistory ? (
-            <Pressable accessibilityRole="button" onPress={handleViewHistory} style={s.historyButton}>
-              <Text translate style={s.historyText}>View History</Text>
-            </Pressable>
-          ) : null}
+      {/* Editing moved to the icon beside the client's name, so this row now
+          carries View History alone. */}
+      {handleViewHistory ? (
+        <View style={[s.footer, { justifyContent: "flex-end" }]}>
+          <Pressable accessibilityRole="button" onPress={handleViewHistory} style={s.historyButton}>
+            <Text translate style={s.historyText}>View History</Text>
+          </Pressable>
         </View>
       ) : null}
       </>}
@@ -245,7 +251,8 @@ const s = themedStyles((p) => ({
   errorRow: { alignItems: "center", flexDirection: "row", gap: 6 },
   error: { color: "#E5484D", fontSize: 12 },
   footer: { alignItems: "center", borderColor: c.line, borderTopWidth: 1, flexDirection: "row", justifyContent: "space-between", paddingTop: 12 },
-  footerLink: { alignItems: "center", flexDirection: "row", gap: 6 },
+  headerActions: { alignItems: "center", flexDirection: "row", gap: 4 },
+  headerIcon: { alignItems: "center", borderColor: c.line, borderRadius: 10, borderWidth: 1, height: 34, justifyContent: "center", width: 34 },
   historyButton: { backgroundColor: c.ink, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
   historyText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   statLabelRow: { alignItems: "center", flexDirection: "row", gap: 4 },
