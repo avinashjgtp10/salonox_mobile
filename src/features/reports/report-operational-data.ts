@@ -11,6 +11,12 @@ const selected = (value: unknown): string[] => Array.isArray(value) ? value.map(
 const matches = (value: unknown, selection: unknown) => !selected(selection).length || selected(selection).includes(String(value));
 // The commission/tip APIs return raw category keys; the web reports show them
 // in singular title case, so the Item column reads the same in both.
+const toText = (value: unknown) => (typeof value === "string" ? value : value == null ? "" : String(value));
+// The schedule saves a day off as "dayoff" and time off as "timeoff"; both
+// reports show them as words, as the web's Staff Leave Report does.
+const LEAVE_TYPE_LABELS: Record<string, string> = { dayoff: "Day Off", timeoff: "Time Off" };
+const titleCase = (value: unknown) =>
+  toText(value).replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 const CATEGORY_LABELS: Record<string, string> = {
   services: "Service",
   products: "Product",
@@ -69,6 +75,40 @@ export async function getOperationalReport(source: NonNullable<ReportConfig["sou
       .sort((left, right) => String(right.date ?? "").localeCompare(String(left.date ?? "")));
     const counted = (status: string) => all.filter((row) => row.status === status).length;
     stats = { totalRecords: all.length, present: counted("present"), absent: counted("absent"), halfDay: counted("half_day") };
+  } else if (source === "leaves") {
+    // Same endpoint the web Staff Leave Report reads; it already returns rows
+    // newest-first (ORDER BY start_date DESC), and `days` is computed by the
+    // query, so neither is recalculated here. Unlike the web, the status and
+    // created_at it returns are kept and reported.
+    const response = await api.get("/staff/leaves/report", { params });
+    all = rows(response.data.data).map<Row>((raw) => ({
+      ...camel(raw),
+      staffName: toText(raw.staff_name) || "—",
+      leaveType: LEAVE_TYPE_LABELS[String(raw.leave_type ?? "").toLowerCase()] ?? titleCase(raw.leave_type),
+      startDate: toText(raw.start_date).slice(0, 10),
+      endDate: toText(raw.end_date).slice(0, 10),
+      days: number(raw.days),
+      reason: toText(raw.reason) || "—",
+      appliedDate: toText(raw.created_at).slice(0, 10) || "—",
+      status: titleCase(raw.status) || "—",
+    }));
+    filtersAvailable.staff = [...new Map(all.map((row) => [String(row.staffId), { id: String(row.staffId), label: String(row.staffName) }])).values()];
+    filtersAvailable.leaveTypes = [...new Set(all.map((row) => String(row.leaveType)).filter(Boolean))].sort();
+    const search = toText(request.search).trim().toLowerCase();
+    all = all.filter((row) =>
+      matches(row.staffId, request.staff_ids)
+      && matches(row.leaveType, request.leave_types)
+      && matches(row.status, request.statuses)
+      // Same fields the web report searches: staff member, role and reason.
+      && (!search || [row.staffName, row.staffRole, row.reason].some((value) => toText(value).toLowerCase().includes(search))));
+    const counted = (status: string) => all.filter((row) => String(row.status).toLowerCase() === status).length;
+    stats = {
+      totalLeave: all.length,
+      approvedLeave: counted("approved"),
+      pendingLeave: counted("pending"),
+      rejectedLeave: counted("rejected"),
+      cancelledLeave: counted("cancelled"),
+    };
   } else if (source === "suppliers") {
     const response = await api.get("/inventory/suppliers");
     all = rows(response.data.data).map((raw) => ({ ...camel(raw), name: raw.name, contactPerson: [raw.first_name, raw.last_name].filter(Boolean).join(" ") || "—", phone: raw.mobile_number || raw.telephone_number || "—" }));

@@ -272,10 +272,10 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
   // Service / Product / Membership / Package, the same four tabs the web
   // report shows. Each one reloads the table, the totals and the export for
   // that item type, keeping the date range, staff filter and search in place.
-  // Attendance has exactly four totals (records, present, absent, half day)
-  // and all four are meant to be on screen, so none of them hides behind the
-  // "More totals" toggle.
-  const allTotalsShown = config.slug === "attendance-report";
+  // These reports are specified as a fixed set of summary cards (attendance:
+  // records/present/absent/half day; staff leave: total and one per status),
+  // so every card stays on screen instead of hiding behind "More totals".
+  const allTotalsShown = config.slug === "attendance-report" || config.slug === "staff-leave-report";
   const itemSales = config.slug === "staff-item-sales";
   const itemType = String(filters.item_type ?? "service");
 
@@ -325,7 +325,7 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
       </View>
       {/* Same reason as the table below: the four totals belong to the tab
           that was open, so they are cleared while the next tab loads. */}
-      {staffDetail ? null : <ReportSummaryCards summary={itemSales && entry?.loading ? null : moreTotals ? summary : primarySummary} maxCards={config.slug === "client-source" || itemSales || allTotalsShown ? 4 : moreTotals ? Number.MAX_SAFE_INTEGER : 2} labels={itemSales ? ITEM_SALES_CARD_LABELS : moreTotals ? undefined : { totalSale: "Total sales", outstandingAmount: "Outstanding", totalCommission: "Commission earned" }} />}
+      {staffDetail ? null : <ReportSummaryCards summary={itemSales && entry?.loading ? null : moreTotals ? summary : primarySummary} maxCards={allTotalsShown ? Number.MAX_SAFE_INTEGER : config.slug === "client-source" || itemSales ? 4 : moreTotals ? Number.MAX_SAFE_INTEGER : 2} labels={itemSales ? ITEM_SALES_CARD_LABELS : moreTotals ? undefined : { totalSale: "Total sales", outstandingAmount: "Outstanding", totalCommission: "Commission earned" }} />}
       {/* Staff item sales shows all four of its totals above, so there is
           nothing left for a "More totals" toggle to reveal. */}
       {!staffDetail && config.slug !== "client-source" && !itemSales && !allTotalsShown && summary && Object.keys(summary).length > 2 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: moreTotals }} onPress={() => setMoreTotals((value) => !value)} style={styles.control}><Ionicons name="stats-chart-outline" size={17} color={pearl.accentDeep} /><Text translate style={[styles.controlText, { flex: 1 }]}>{moreTotals ? "Fewer totals" : "More totals"}</Text><Ionicons name={moreTotals ? "chevron-up" : "chevron-down"} size={16} color={pearl.muted} /></TouchableOpacity> : null}

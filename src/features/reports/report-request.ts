@@ -14,6 +14,7 @@ const ARRAY_FILTER_KEYS = new Set([
   "message_statuses", "campaign_statuses",
   "appointment_types",
   "benefit_types",
+  "leave_types",
   "category_ids",
   "client_ids",
   "membership_names",

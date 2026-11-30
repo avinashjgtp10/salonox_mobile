@@ -997,6 +997,41 @@ export const WEB_REPORT_CATALOG = [
     ]
   },
   {
+    // Columns are overridden in report-config (STAFF_LEAVE_REPORT_COLUMNS):
+    // the labels below mirror the web grid, which omits status/applied date.
+    "slug": "staff-leave-report",
+    "title": "Staff Leave Report",
+    "subtitle": "Every staff leave — type, dates, days taken, reason and approval status.",
+    "group": "Staff",
+    "source": "leaves",
+    "columns": [
+      {
+        "key": "staffName",
+        "label": "Staff"
+      },
+      {
+        "key": "leaveType",
+        "label": "Leave Type"
+      },
+      {
+        "key": "startDate",
+        "label": "From"
+      },
+      {
+        "key": "endDate",
+        "label": "To"
+      },
+      {
+        "key": "days",
+        "label": "Days"
+      },
+      {
+        "key": "reason",
+        "label": "Reason"
+      }
+    ]
+  },
+  {
     "slug": "payroll-history",
     "title": "Payroll History Report",
     "subtitle": "Every payroll run per staff member — pay, deductions, net pay and payment status.",
