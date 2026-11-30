@@ -65,6 +65,14 @@ export const getReportSummary = (slug: ReportSlug, data: ReportData | null): Rep
       revenueGenerated: stats?.totalRevenue ?? 0,
     };
   }
+  // Staff Sales drops its Total Sale card: the web report doesn't show one
+  // either, and the figure is just Total Paid + Total Due, both of which stay.
+  // Dropped from the summary itself so it stays gone under "More totals" too.
+  if (slug === "staff-sales") {
+    const stats = { ...((data.stats ?? {}) as ReportRow) };
+    delete stats.totalSale;
+    return stats;
+  }
   if (slug === "staff-performance") {
     const stats = (data.stats ?? {}) as ReportRow;
     return {
