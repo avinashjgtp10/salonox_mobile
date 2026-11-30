@@ -272,6 +272,10 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
   // Service / Product / Membership / Package, the same four tabs the web
   // report shows. Each one reloads the table, the totals and the export for
   // that item type, keeping the date range, staff filter and search in place.
+  // Attendance has exactly four totals (records, present, absent, half day)
+  // and all four are meant to be on screen, so none of them hides behind the
+  // "More totals" toggle.
+  const allTotalsShown = config.slug === "attendance-report";
   const itemSales = config.slug === "staff-item-sales";
   const itemType = String(filters.item_type ?? "service");
 
@@ -321,10 +325,10 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
       </View>
       {/* Same reason as the table below: the four totals belong to the tab
           that was open, so they are cleared while the next tab loads. */}
-      {staffDetail ? null : <ReportSummaryCards summary={itemSales && entry?.loading ? null : moreTotals ? summary : primarySummary} maxCards={config.slug === "client-source" || itemSales ? 4 : moreTotals ? Number.MAX_SAFE_INTEGER : 2} labels={itemSales ? ITEM_SALES_CARD_LABELS : moreTotals ? undefined : { totalSale: "Total sales", outstandingAmount: "Outstanding", totalCommission: "Commission earned" }} />}
+      {staffDetail ? null : <ReportSummaryCards summary={itemSales && entry?.loading ? null : moreTotals ? summary : primarySummary} maxCards={config.slug === "client-source" || itemSales || allTotalsShown ? 4 : moreTotals ? Number.MAX_SAFE_INTEGER : 2} labels={itemSales ? ITEM_SALES_CARD_LABELS : moreTotals ? undefined : { totalSale: "Total sales", outstandingAmount: "Outstanding", totalCommission: "Commission earned" }} />}
       {/* Staff item sales shows all four of its totals above, so there is
           nothing left for a "More totals" toggle to reveal. */}
-      {!staffDetail && config.slug !== "client-source" && !itemSales && summary && Object.keys(summary).length > 2 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: moreTotals }} onPress={() => setMoreTotals((value) => !value)} style={styles.control}><Ionicons name="stats-chart-outline" size={17} color={pearl.accentDeep} /><Text translate style={[styles.controlText, { flex: 1 }]}>{moreTotals ? "Fewer totals" : "More totals"}</Text><Ionicons name={moreTotals ? "chevron-up" : "chevron-down"} size={16} color={pearl.muted} /></TouchableOpacity> : null}
+      {!staffDetail && config.slug !== "client-source" && !itemSales && !allTotalsShown && summary && Object.keys(summary).length > 2 ? <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: moreTotals }} onPress={() => setMoreTotals((value) => !value)} style={styles.control}><Ionicons name="stats-chart-outline" size={17} color={pearl.accentDeep} /><Text translate style={[styles.controlText, { flex: 1 }]}>{moreTotals ? "Fewer totals" : "More totals"}</Text><Ionicons name={moreTotals ? "chevron-up" : "chevron-down"} size={16} color={pearl.muted} /></TouchableOpacity> : null}
       {supportsSearch && !staffDetail ? <View style={styles.search}><Ionicons name="search-outline" size={18} color={pearl.muted} /><TextInput accessibilityLabel={'Search ' + reportTitle} placeholder={config.searchPlaceholder ?? 'Search ' + reportTitle.toLowerCase()} placeholderTextColor={pearl.muted} value={search} onChangeText={setSearch} underlineColorAndroid="transparent" style={styles.input} />{search ? <TouchableOpacity accessibilityLabel="Clear search" onPress={() => setSearch("")}><Ionicons name="close-circle" size={18} color={pearl.muted} /></TouchableOpacity> : null}</View> : null}
       {/* Switching item-type tab refetches, and the rows already on screen
           belong to the tab just left - showing them until the response lands
