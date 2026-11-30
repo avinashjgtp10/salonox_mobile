@@ -134,7 +134,7 @@ const percentKey = /(pct|percent|deliveryRate|readRate)$/i;
 const MONEY_KEYS = new Set([
   "amountDeducted", "avgBill", "avgSpendPerClient", "baseSalary", "billAverage", "bonus",
   "pending", "cashExpense", "collected", "deductions", "ewalletUsed", "inStoreCash", "membershipWalletUsed",
-  "packageUsed", "paidOut", "referralCreditUsed", "revenueGenerated", "salaryAdvance", "tips",
+  "packageUsed", "paidOut", "referralCreditUsed", "revenueGenerated", "salaryAdvance", "tips", "membershipLoyaltyUsed",
   "totalAmountCollected", "totalBilled", "totalCashExpense", "totalCollected", "totalDiscount",
   "totalDiscountGiven", "totalEwallet", "totalGst", "totalLoyaltyGiven", "totalMembership",
   "totalNetPayroll", "totalPackage", "totalPending", "totalReceived", "totalReferral",

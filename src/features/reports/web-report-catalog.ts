@@ -45,7 +45,11 @@ export const WEB_REPORT_CATALOG = [
       },
       {
         "key": "membershipWalletUsed",
-        "label": "Membership"
+        "label": "Membership Wallet Used"
+      },
+      {
+        "key": "membershipLoyaltyUsed",
+        "label": "Membership Loyalty"
       },
       {
         "key": "packageUsed",
