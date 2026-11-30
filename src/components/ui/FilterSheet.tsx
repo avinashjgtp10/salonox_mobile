@@ -72,7 +72,9 @@ export function FilterSheet({ fields, selected, visible, onClose, onApply, loadi
   };
 
   return (
-    <BottomSheet pearlStyle={pearlStyle} centered={centered} visible={visible} onClose={onClose} title="Filters" scrollable={false} footer={
+    // avoidKeyboard: the option list is searched from inside the sheet, so the
+    // sheet has to give way to the keyboard instead of sitting under it.
+    <BottomSheet avoidKeyboard pearlStyle={pearlStyle} centered={centered} visible={visible} onClose={onClose} title="Filters" scrollable={false} footer={
       <>
         <TouchableOpacity accessibilityRole="button" style={[styles.clearButton, pearlStyle && { borderRadius: 16 }]} onPress={() => commit({})}>
           <Text translate style={styles.clearText}>Clear all</Text>
@@ -113,13 +115,16 @@ export function FilterSheet({ fields, selected, visible, onClose, onApply, loadi
 }
 
 const createStyles = (c: ThemeColors) => StyleSheet.create({
-  body: { flexDirection: "row" },
+  // The height below is the roomy case; flexShrink lets it give way when the
+  // keyboard is up, so the search field and the results it filters stay on
+  // screen and the option list scrolls inside whatever height is left.
+  body: { flexDirection: "row", flexShrink: 1, minHeight: 0 },
   names: { width: "36%", flexGrow: 0, borderRightWidth: 1, borderColor: c.border },
   name: { minHeight: 48, padding: 10, flexDirection: "row", alignItems: "center", gap: 5 },
   active: { backgroundColor: c.backgroundElement, borderRadius: 8 },
   label: { color: c.text, fontSize: 13, flexShrink: 1 },
   count: { color: c.primaryText, fontSize: 12, fontWeight: "800" },
-  options: { flex: 1, paddingLeft: 12, gap: 8 },
+  options: { flex: 1, minHeight: 0, paddingLeft: 12, gap: 8 },
   heading: { color: c.heading, fontSize: 14, fontWeight: "700", paddingVertical: 8 },
   input: { minHeight: 44, borderWidth: 1, borderColor: c.border, borderRadius: 8, paddingHorizontal: 10, color: c.text },
   optionContent: { paddingBottom: 12 },
