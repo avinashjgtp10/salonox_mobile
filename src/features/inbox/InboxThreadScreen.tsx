@@ -233,6 +233,17 @@ function Thread({ phone }: { phone: string }) {
     setTray(null);
     chatKeyboard.onFocus();
   };
+  // Opening the keyboard shrinks the thread, and the very first time it does
+  // the list keeps the offset it had in the taller viewport - so the newest
+  // messages end up behind the keyboard and the chat looks stuck. Bring the
+  // latest message back into view whenever the keyboard appears (the list is
+  // inverted, so offset 0 is the bottom of the thread).
+  useEffect(() => {
+    const subscription = Keyboard.addListener("keyboardDidShow", () => {
+      if (focused.current) list.current?.scrollToOffset({ offset: 0, animated: true });
+    });
+    return () => subscription.remove();
+  }, []);
   const replyWindow = getReplyWindow(messages, now);
   const previousConnection = useRef(connected);
   useEffect(() => {
@@ -503,7 +514,7 @@ function Thread({ phone }: { phone: string }) {
                     </View>
                   </View>
                 )}
-                <View style={s.composer}>
+                <View style={[s.composer, { paddingBottom: 12 + chatKeyboard.composerInset }]}>
                   <TouchableOpacity
                     accessibilityRole="button"
                     accessibilityLabel={tray ? "Close message options" : "Open message options"}
