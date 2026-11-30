@@ -23,6 +23,10 @@ export const pearl = {
   bgBottom: "#F4F2EC",
   white: "#FFFFFF",
   // Prototype :root --glass / --glass-s / --edge
+  // Opaque surface for dialogs. Everything else pearl is glass on purpose,
+  // but an alert sits over whatever screen raised it, so a see-through card
+  // leaves its text fighting the content behind it.
+  dialog: "#FFFFFF",
   glass: "rgba(255,255,255,0.52)",
   glassStrong: "rgba(255,255,255,0.72)",
   glassBorder: "rgba(255,255,255,0.75)",

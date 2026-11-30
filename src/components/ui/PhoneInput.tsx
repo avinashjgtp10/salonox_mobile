@@ -21,6 +21,7 @@ import {
 } from "libphonenumber-js";
 
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { PHONE_DIGIT_COUNT, PHONE_INPUT_MAX_LENGTH, sanitizePhoneDigits } from "@/utils/validation";
 
@@ -48,8 +49,14 @@ type PhoneColors = ReturnType<typeof createPhoneColors>;
 const usePhoneColors = (pearlStyle = false) => {
   const { scheme } = useAppTheme();
   const colors = usePearlColors(pearlStyle);
+  const pearlPalette = usePearlPalette();
 
-  return useMemo(() => createPhoneColors(colors, scheme), [colors, scheme]);
+  // The country list floats over the screen that opened it, so its surface has
+  // to be opaque; pearl's card token is glass and left the list see-through.
+  return useMemo(
+    () => ({ ...createPhoneColors(colors, scheme), ...(pearlStyle ? { cardBg: pearlPalette.dialog } : {}) }),
+    [colors, pearlPalette, pearlStyle, scheme],
+  );
 };
 
 

@@ -7,6 +7,7 @@ import { Modal, Platform, Pressable, StyleSheet, TouchableOpacity, View } from "
 import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 import { formatAppDate } from "@/utils/dateTime";
 
 export type DateFieldProps = {
@@ -50,6 +51,7 @@ const formatDisplayDate = (isoDate: string) => {
 
 export const DateField = forwardRef<View, DateFieldProps>(function DateField({ error, label, maximumDate, minimumDate, onChange, placeholder, value, pearlStyle = false }, ref) {
   const Colors = usePearlColors(pearlStyle);
+  const pearlPalette = usePearlPalette();
   const { scheme } = useAppTheme();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [isPickerVisible, setIsPickerVisible] = useState(false);
@@ -104,7 +106,8 @@ export const DateField = forwardRef<View, DateFieldProps>(function DateField({ e
       {Platform.OS === "ios" ? (
         <Modal animationType="fade" onRequestClose={() => setIsPickerVisible(false)} transparent visible={isPickerVisible}>
           <Pressable onPress={() => setIsPickerVisible(false)} style={styles.modalBackdrop}>
-            <Pressable style={styles.modalCard}>
+            {/* Pearl's card token is glass; a floating picker needs a solid surface. */}
+            <Pressable style={[styles.modalCard, pearlStyle && { backgroundColor: pearlPalette.dialog }]}>
               <Text translate style={styles.modalTitle}>{label}</Text>
               {/* The spinner follows the iPhone's system theme by default, which draws
                   invisible wheel text when it differs from the app theme. */}
