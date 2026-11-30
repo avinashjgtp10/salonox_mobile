@@ -107,9 +107,9 @@ export function ReportTable({ title, rows: incomingRows, columns, total, hasMore
   </View>;
   const statusColor = (value: unknown) => {
     const status = String(value ?? "").toLowerCase();
-    return ["paid", "completed", "active", "present", "sent", "delivered", "read"].includes(status) ? "#218160"
+    return ["paid", "completed", "active", "present", "sent", "delivered", "read", "approved"].includes(status) ? "#218160"
       : ["partial", "pending", "booked", "scheduled", "unpaid"].includes(status) ? "#9C6B18"
-      : ["cancelled", "failed", "expired", "blocked", "absent", "refunded"].includes(status) ? "#A8384A" : pearl.ink;
+      : ["cancelled", "failed", "expired", "blocked", "absent", "refunded", "rejected"].includes(status) ? "#A8384A" : pearl.ink;
   };
   const cell = (column: ReportColumn, row: ReportRow, index: number, frozen = false) => {
     const value = reportCellValue(column.key, row[column.key], true);

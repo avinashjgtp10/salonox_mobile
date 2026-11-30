@@ -87,6 +87,13 @@ Object.assign(REPORT_FILTER_FIELDS, {
   "commission-report": [staff, field("category", "Item", options("services", "products", "memberships", "packages"), true), payoutStatus],
   "tip-report": [staff, payoutStatus],
   "attendance-report": [staff, field("statuses", "Status", options("present", "absent", "half_day", "on_leave"))],
+  // Leave types come from the records themselves (filtersAvailable.leaveTypes),
+  // since a salon can name its own; the statuses are the fixed four.
+  "staff-leave-report": [
+    staff,
+    source("leave_types", "Leave Type", "leaveTypes"),
+    field("statuses", "Status", [{ id: "Approved", label: "Approved" }, { id: "Pending", label: "Pending" }, { id: "Rejected", label: "Rejected" }, { id: "Cancelled", label: "Cancelled" }]),
+  ],
   "payroll-history": [staff, field("payment_statuses", "Payment Status", options("paid", "partial", "unpaid")), field("payment_methods", "Payment Method", options("cash", "card", "upi", "net_banking", "cheque", "bank_transfer"))],
   "rebooking-rate": [staff, numberField("rebooking_days", "Rebooking window (days)")],
   "online-appointment": REPORT_FILTER_FIELDS["appointment-detail"],
