@@ -180,7 +180,7 @@ const ATTENDANCE_REPORT_COLUMNS = [
 
 // Reports whose table is a fixed set of columns, rather than the preferred
 // list plus a column for every other key the API happens to return.
-const EXACT_COLUMN_REPORTS = new Set<string>(["attendance-report", "commission-report", "product-retail", "staff-leave-report", "tip-report"]);
+const EXACT_COLUMN_REPORTS = new Set<string>(["attendance-report", "commission-report", "product-retail", "purchase-history", "staff-leave-report", "tip-report"]);
 
 // Product Retail Report is specified as these twelve columns only. The API
 // also returns the client's phone, unit price, tax/taxable amounts and the due
@@ -280,8 +280,8 @@ const baseReportConfigs: ReportConfig[] = [
   available({ slug: "reply-rate", title: "Reply Rate Report", subtitle: "Replies within 24 hours of campaign delivery.", group: "Marketing", icon: "chatbubbles-outline", endpoint: "/api/report/reply-rate", filters: ["start_date", "end_date", "campaign_id", "search"], paginated: true, primaryFields: ["name", "sent", "replied", "replyRate"], emptyMessage: "No reply-rate campaigns found" }),
 ];
 
-const DATE_FROM_REPORTS = new Set<ReportSlug>(["product-inventory", "wa-marketing-campaign", "open-rate", "reply-rate", "slow-moving-products", "fast-moving-products", "brand-performance", "purchase-vs-sales", "stock-movement", "birthday-campaign"]);
-const NO_DATE_REPORTS = new Set<ReportSlug>(["all-clients", "reward", "supplier-report", "purchase-history", "new-client-follow-up", "cancellation-recovery", "birthday-report", "anniversary-report"]);
+const DATE_FROM_REPORTS = new Set<ReportSlug>(["product-inventory", "wa-marketing-campaign", "open-rate", "reply-rate", "slow-moving-products", "fast-moving-products", "brand-performance", "purchase-vs-sales", "stock-movement", "birthday-campaign", "purchase-history"]);
+const NO_DATE_REPORTS = new Set<ReportSlug>(["all-clients", "reward", "supplier-report", "new-client-follow-up", "cancellation-recovery", "birthday-report", "anniversary-report"]);
 
 export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): ReportConfig => {
   const existing = baseReportConfigs.find((config) => config.slug === web.slug);
