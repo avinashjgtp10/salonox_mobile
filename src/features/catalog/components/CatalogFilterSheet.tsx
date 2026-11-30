@@ -1,7 +1,7 @@
 import { Text } from "@/components/ui/AppTypography";
 import { SearchableFilterDropdown } from "@/components/ui/SearchableFilterDropdown";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Modal, StyleSheet, TouchableOpacity, View } from "react-native";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { LinearGradient } from "expo-linear-gradient";
 import { pearlGradients } from "@/components/auth/pearl/tokens";
@@ -70,7 +70,7 @@ export function CatalogFilterSheet({ brands, categories, label, onApply, onClose
     onClose();
   };
 
-  return <BottomSheet pearlStyle centered={false} title={"Filter " + label} visible={visible} onClose={onClose} footer={<View style={styles.footer}><TouchableOpacity onPress={handleReset} style={styles.resetButton}><Text translate style={styles.resetText}>Clear all</Text></TouchableOpacity><TouchableOpacity onPress={handleApply} style={[styles.applyButton, { overflow: "hidden" }]}><LinearGradient pointerEvents="none" colors={pearlGradients.primary} style={StyleSheet.absoluteFill} /><Text translate style={styles.applyText}>Apply filters</Text></TouchableOpacity></View>}>
+  return <Modal transparent visible={visible} onRequestClose={onClose}><BottomSheet pearlStyle renderInline centered={false} title={"Filter " + label} visible={visible} onClose={onClose} footer={<><TouchableOpacity onPress={handleReset} style={styles.resetButton}><Text translate style={styles.resetText}>Clear all</Text></TouchableOpacity><TouchableOpacity onPress={handleApply} style={[styles.applyButton, { overflow: "hidden" }]}><LinearGradient pointerEvents="none" colors={pearlGradients.primary} style={StyleSheet.absoluteFill} /><Text translate style={styles.applyText}>Apply filters</Text></TouchableOpacity></>}>
               {tab === "services" ? (
                 <ServiceFilterFields
                   categories={categories}
@@ -121,7 +121,7 @@ export function CatalogFilterSheet({ brands, categories, label, onApply, onClose
                 />
               ) : null}
 
-  </BottomSheet>;
+  </BottomSheet></Modal>;
 }
 
 type FieldStyles = ReturnType<typeof createStyles>;
@@ -183,7 +183,7 @@ function ServiceFilterFields({
   return (
     <>
       <FieldLabel styles={styles}>Category</FieldLabel>
-      <OptionDropdown Colors={Colors} multi onToggle={(id) => setDraft((current) => ({ ...current, category: toggleInList(current.category, id) }))} options={categories} placeholder="All categories" selected={draft.category} styles={styles} />
+      <OptionDropdown Colors={Colors} multi onToggle={(id) => setDraft((current) => ({ ...current, category: toggleInList(current.category, id) }))} closeOnSelect options={categories} placeholder="All categories" selected={draft.category} styles={styles} />
       <FieldLabel styles={styles}>Duration</FieldLabel>
       <ChipGroup
         onToggle={(id) => setDraft((current) => ({ ...current, durationRange: toggleInList(current.durationRange, id) }))}
@@ -227,7 +227,7 @@ function ProductFilterFields({
         Colors={Colors}
         multi={false}
         onToggle={(id) => setDraft((current) => ({ ...current, category: toggleSingle(current.category, id) }))}
-        options={categories}
+        closeOnSelect options={categories}
         placeholder="All categories"
         selected={draft.category ? [draft.category] : []}
         styles={styles}
@@ -283,7 +283,7 @@ function PackageFilterFields({
         Colors={Colors}
         multi={false}
         onToggle={(id) => setDraft((current) => ({ ...current, category: toggleSingle(current.category, id) }))}
-        options={categories}
+        closeOnSelect options={categories}
         placeholder="All categories"
         selected={draft.category ? [draft.category] : []}
         styles={styles}
@@ -371,7 +371,7 @@ function ConsumableFilterFields({
         Colors={Colors}
         multi
         onToggle={(id) => setDraft((current) => ({ ...current, category: toggleInList(current.category, id) }))}
-        options={categories}
+        closeOnSelect options={categories}
         placeholder="All categories"
         selected={draft.category}
         styles={styles}
@@ -467,7 +467,6 @@ const createStyles = (colors: ThemeColors) =>
     chipSelected: { backgroundColor: colors.primaryDark, borderColor: colors.primaryDark },
     chipText: { color: colors.text2, fontSize: 12, fontWeight: "700" },
     chipTextSelected: { color: colors.onPrimary },
-    footer: { flexDirection: "row", gap: 10, padding: Spacing.lg, paddingTop: Spacing.md },
     resetButton: { flex: 1, alignItems: "center", justifyContent: "center", borderColor: colors.border, borderWidth: 1, borderRadius: 16, backgroundColor: colors.bg2, paddingVertical: 13 },
     applyButton: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 16, backgroundColor: colors.primaryDark, paddingVertical: 13 },
     resetText: { color: colors.heading, fontSize: 13, fontWeight: "800" },

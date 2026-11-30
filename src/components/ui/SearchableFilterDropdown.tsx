@@ -7,6 +7,7 @@ import { usePearlColors, type PearlColors as ThemeColors } from "@/components/au
 
 export function SearchableFilterDropdown({
   multi,
+  closeOnSelect = !multi,
   onToggle,
   options,
   placeholder,
@@ -14,6 +15,7 @@ export function SearchableFilterDropdown({
   pearlStyle = false,
 }: {
   multi: boolean;
+  closeOnSelect?: boolean;
   onToggle: (id: string) => void;
   options: string[];
   placeholder: string;
@@ -24,6 +26,12 @@ export function SearchableFilterDropdown({
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const finishSelection = () => {
+    if (closeOnSelect) {
+      setOpen(false);
+      Keyboard.dismiss();
+    }
+  };
   const matchingOptions = options.filter((option) => option.toLowerCase().includes(search.trim().toLowerCase()));
   const summary = selected.length === 0
     ? placeholder
@@ -51,7 +59,7 @@ export function SearchableFilterDropdown({
           <TextInput accessibilityLabel={`Search ${placeholder.toLowerCase()}`} placeholder="Search options" placeholderTextColor={Colors.placeholder} value={search} onChangeText={setSearch} style={styles.dropdownSearch} />
           <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={styles.dropdownScroll}>
             {multi ? (
-              <TouchableOpacity accessibilityRole="button" activeOpacity={0.82} onPress={() => selected.forEach((id) => onToggle(id))} style={styles.dropdownOption}>
+              <TouchableOpacity accessibilityRole="button" activeOpacity={0.82} onPress={() => { selected.forEach(onToggle); finishSelection(); }} style={styles.dropdownOption}>
                 <Text style={[styles.dropdownOptionText, selected.length === 0 && styles.dropdownOptionTextActive]}>{placeholder}</Text>
                 {selected.length === 0 ? <Ionicons name="checkmark" size={18} color={Colors.primaryText} /> : null}
               </TouchableOpacity>
@@ -65,7 +73,7 @@ export function SearchableFilterDropdown({
                   accessibilityRole={multi ? "checkbox" : "radio"}
                   accessibilityState={{ checked: isSelected }}
                   activeOpacity={0.82}
-                  onPress={() => { onToggle(option); if (!multi) { setOpen(false); Keyboard.dismiss(); } }}
+                  onPress={() => { onToggle(option); finishSelection(); }}
                   style={styles.dropdownOption}
                 >
                   <Text numberOfLines={1} style={[styles.dropdownOptionText, isSelected && styles.dropdownOptionTextActive]}>
