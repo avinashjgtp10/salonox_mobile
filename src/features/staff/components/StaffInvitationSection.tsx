@@ -4,11 +4,7 @@ import { appAlert as Alert } from "@/services/appAlert";
 import { useEffect, useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -29,7 +25,7 @@ import {
   selectInviteResending,
 } from "@/store/staff/staffInvitations.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { isValidStaffId } from "@/utils/staffIds";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
 
@@ -52,7 +48,7 @@ function getStatusPalette(status: string, Colors: ThemeColors) {
 }
 
 export function StaffInvitationSection({ staffId }: StaffInvitationSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();

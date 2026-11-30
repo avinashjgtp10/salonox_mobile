@@ -4,11 +4,7 @@ import { Text } from "@/components/ui/AppTypography";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { getAttendanceStatusConfig } from "@/features/attendance/utils/attendanceStatus";
@@ -28,7 +24,7 @@ import {
   selectStaffSaleHistoryLoaded,
   selectStaffSaleHistoryLoading,
 } from "@/store/staff/staffHistory.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { formatAppDate, formatAppTime } from "@/utils/dateTime";
 import { isValidStaffId } from "@/utils/staffIds";
 import { formatCurrency } from "@/utils/currency";
@@ -47,7 +43,7 @@ type TabKey = (typeof TABS)[number]["key"];
 export function StaffHistorySection({ staffId }: StaffHistorySectionProps) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const [activeTab, setActiveTab] = useState<TabKey>("sales");

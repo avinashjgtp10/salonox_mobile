@@ -5,11 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
@@ -35,7 +31,7 @@ import {
   selectBlockedTimesLoading,
 } from "@/store/staff/staffBlockedTimes.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { BlockedTimeEntry } from "@/types/staffBlockedTimes";
 import { isValidStaffId } from "@/utils/staffIds";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
@@ -60,7 +56,7 @@ type BlockedTimeRowProps = {
 };
 
 function BlockedTimeRow({ blockedTime, canManage, onDelete, onEdit, staffId }: BlockedTimeRowProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const deleting = useAppSelector((state) =>
     selectBlockedTimeDeleting(state, staffId, blockedTime.id),
@@ -102,7 +98,7 @@ function BlockedTimeRow({ blockedTime, canManage, onDelete, onEdit, staffId }: B
 }
 
 export function StaffBlockedTimeSection({ staffId }: StaffBlockedTimeSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();

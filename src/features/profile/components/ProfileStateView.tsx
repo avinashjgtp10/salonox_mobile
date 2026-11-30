@@ -8,13 +8,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { ProfileHeader } from "@/features/profile/components/ProfileHeader";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 type ProfileStateViewProps =
   | { kind: "loading" }
@@ -22,7 +19,7 @@ type ProfileStateViewProps =
   | { kind: "empty"; onRetry: () => void };
 
 export function ProfileStateView(props: ProfileStateViewProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

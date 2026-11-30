@@ -35,7 +35,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BackHandler, Keyboard, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { ChangeServiceModal } from "@/features/quickSale/components/ChangeServiceModal";
 import {
@@ -141,6 +141,7 @@ import {
   getPackageSessionConsumptions,
 } from "@/features/quickSale/utils/packageCoverage";
 import { isMissingStaff } from "@/features/quickSale/utils/staffRequirement";
+import { ValidatedField } from "@/components/ui/ValidatedField";
 import {
   buildAppointmentPayload as mapAppointmentPayload,
   buildPaymentPayload as mapPaymentPayload,
@@ -1193,6 +1194,18 @@ function OwnerQuickSaleScreen({
     setProductStockErrors({});
   }, []);
 
+  // Staff is checked when Checkout is pressed, not by greying the button out.
+  // The message appears where staff is actually chosen - under the Calendar
+  // form's staff picker, or on the cart lines that have none, which the form
+  // scrolls into view. The bill's review step is deliberately NOT opened for
+  // this: the sale stays on the form until staff is picked.
+  const ensureStaffSelected = useCallback(() => {
+    if (selectedQuickSaleStaff || !cart.items.some(isMissingStaff)) return true;
+    setShouldShowCheckoutStaffValidation(true);
+    if (!(embedded && initialSlot?.pickStaff)) setShowFormStaffErrors(true);
+    return false;
+  }, [cart.items, embedded, initialSlot?.pickStaff, selectedQuickSaleStaff]);
+
   // "Continue to Payment" on a Calendar booking opens its pending bill
   // straight at the Payment screen, once the draft has loaded.
   const hasAutoOpenedPaymentRef = useRef(false);
@@ -1970,6 +1983,7 @@ function OwnerQuickSaleScreen({
         {/* Opened from the dashboard: no calendar column picked the staff, so
             ask here. A slot tap keeps using its column's staff. */}
         {embedded && initialSlot?.pickStaff ? (
+          <ValidatedField error={shouldShowCheckoutStaffValidation && !selectedQuickSaleStaff ? "Select a staff member to continue." : null}>
           <TouchableOpacity
             accessibilityLabel="Select staff"
             accessibilityRole="button"
@@ -1986,6 +2000,7 @@ function OwnerQuickSaleScreen({
             </View>
             <Ionicons name="chevron-down" size={18} color={Colors.text2} />
           </TouchableOpacity>
+          </ValidatedField>
         ) : null}
 
         <QuickSaleForm
@@ -2093,10 +2108,10 @@ function OwnerQuickSaleScreen({
           <MiniBillBar
             embedded={embedded}
             isPricingLoading={isPricingLoading}
-            disabled={cart.items.length === 0 || Boolean(pricingError) || cart.items.some(isMissingStaff)}
+            disabled={cart.items.length === 0 || Boolean(pricingError)}
             isSaving={checkoutSubmission.isSaving}
             total={totals.grandTotal}
-            onCheckout={() => { if (ensureClientSelected()) openCheckout("payment"); }}
+            onCheckout={() => { if (ensureClientSelected() && ensureStaffSelected()) openCheckout("payment"); }}
             onSavePending={isExistingBill ? () => { if (ensureClientSelected()) guardSave(() => void handleSavePending()); } : undefined}
             savePendingDisabled={cart.items.length === 0 || checkoutSubmission.isSaving || checkoutSubmission.isCheckingOut}
             saveOnly={editingCompletedSale}
@@ -2286,6 +2301,7 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 14,
   },
   staffSelectError: { borderColor: Colors.error },
+  staffSelectErrorText: { color: Colors.error, fontSize: 12, marginTop: -4, paddingHorizontal: 4 },
   staffSelectCopy: { flex: 1 },
   staffSelectCaption: { color: Colors.text2, fontSize: 11, fontWeight: "700" },
   staffSelectValue: { color: Colors.heading, fontSize: 15, fontWeight: "800" },

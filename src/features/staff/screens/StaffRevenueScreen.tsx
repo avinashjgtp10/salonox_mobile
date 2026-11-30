@@ -7,12 +7,12 @@ import { DateRangePickerSheet } from "@/components/ui/DateRangePickerSheet";
 import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { MyCommissionCard } from "@/features/staff/components/MyCommissionCard";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { ApiError, getApiErrorMessage } from "@/services/api";
 import { staffRevenueService, type StaffRevenue } from "@/services/staffRevenue.service";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
-import { usePearlColors as useThemeColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { formatCurrency } from "@/utils/currency";
 import { dateRangeLabel, getDateRangePreset } from "@/utils/dateRangePresets";
 import { formatAppDate } from "@/utils/dateTime";
@@ -59,7 +59,7 @@ const revenueErrorMessage = (failure: unknown) => {
 export function StaffRevenueScreen() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { width } = useWindowDimensions();
   const horizontalPadding = width < 360 ? 16 : width >= 768 ? 32 : 20;

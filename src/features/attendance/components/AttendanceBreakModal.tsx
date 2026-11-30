@@ -9,7 +9,7 @@ import { Keyboard, Modal, ScrollView, TouchableOpacity, View } from "react-nativ
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { KeyboardAwareForm, type KeyboardAwareFormHandle } from "@/components/ui/KeyboardAwareForm";
-import { usePearlColors as useThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { StaffSelfAttendance } from "@/services/staffSelfAttendance.service";
 import type { StartBreakRequest } from "@/types/attendance";
 import { getApiErrorMessage } from "@/services/api";
@@ -24,7 +24,7 @@ function TimeSelect({ label, value, options, open, disabled, onToggle, onSelect 
   label: string; value: number; options: number[]; open: boolean; disabled: boolean;
   onToggle: () => void; onSelect: (value: number) => void;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const text = (time: number) => Number.isFinite(time) ? formatAttendanceTime(new Date(time).toISOString()) : "Select time";
   return <View style={{ gap: 8 }}>
     <Text translate style={{ color: Colors.heading, fontWeight: "700" }}>{label}</Text>
@@ -55,7 +55,7 @@ export function AttendanceBreakModal({ visible, state, busy, onClose, onSubmit, 
   fullPage?: boolean; visible: boolean; state: StaffSelfAttendance | null; busy: boolean;
   onClose: () => void; onSubmit: (body: StartBreakRequest) => Promise<void>;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const insets = useSafeAreaInsets();
   const ui = useSettingsStyles();
   const refreshAttendance = useStaffSelfAttendance()?.refresh;

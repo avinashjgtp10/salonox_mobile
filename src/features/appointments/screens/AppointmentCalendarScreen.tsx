@@ -22,7 +22,7 @@ import { useAppSelector } from "@/store/hooks";
 import { selectCurrentStaff, selectCurrentStaffError, selectStaffMembers } from "@/store/staff/staff.slice";
 import { isAssignedToStaff } from "@/features/appointments/utils/staffAssignment";
 import { StateCard } from "@/features/appointments/components/shared/StateCard";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentListItem, AppointmentStatus } from "@/types/appointment";
 import { formatAppDate } from "@/utils/dateTime";
 import { Ionicons } from "@expo/vector-icons";
@@ -43,7 +43,7 @@ export function AppointmentCalendarContent({ staffMode = false, staffQuickSale =
   // Staff only: owner's Calendar & Quick Sale switch — lets an empty slot open Quick Sale.
   staffQuickSale?: boolean;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const footerClearance = useFooterClearance();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const allAppointments = useAppSelector(selectAppointments);

@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { FlatList, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { PosStaffMember } from "@/types/sales";
 

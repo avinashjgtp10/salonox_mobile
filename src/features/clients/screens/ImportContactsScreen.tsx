@@ -18,13 +18,13 @@ import { AppBackButton, AppBackButtonPlaceholder } from "@/components/ui/AppBack
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { StateIllustration } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { fetchClientsThunk } from "@/middleware/client/client.thunk";
 import { ApiError, getApiErrorMessage } from "@/services/api";
 import { clientService } from "@/services/client.service";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { usePearlColors as useThemeColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { normalizeContactForImport, type NormalizedImportContact } from "@/utils/contactMapper";
 import { requestContactsPermission } from "@/utils/contactsPermission";
 
@@ -75,7 +75,7 @@ const dedupeByPhone = (entries: NormalizedImportContact[]) => {
 export default function ImportContactsScreen() {
   const settingsUi = useSettingsStyles();
   const insets = useSafeAreaInsets();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const salonId = useAppSelector(selectActiveBranchId);
@@ -509,7 +509,7 @@ function ContactRow({
   isSelected: boolean;
   onToggle: () => void;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -531,7 +531,7 @@ function ContactRow({
 }
 
 function ProgressStat({ color, label, value }: { color: string; label: string; value: number }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -553,7 +553,7 @@ function ResultRow({
   label: string;
   value: number;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

@@ -23,10 +23,7 @@ import { maskPhone } from "@/utils/maskPhone";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InitialsAvatar } from "@/components/ui/InitialsAvatar";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { useAuth } from "@/context/AuthContext";
 import { useFooterClearance } from "@/hooks/useFooterClearance";
 
@@ -36,7 +33,7 @@ import { selectActiveBranch } from "@/store/branch/branch.slice";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { usePearlColors as useThemeColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { canViewProductAudit } from "@/utils/permissions";
 import {
   getUserFullName,
@@ -85,7 +82,7 @@ export function StaffSettingsScreen() {
   const ui = useSettingsStyles();
   const { mode } = useAppTheme();
   const [overlay, setOverlay] = useState<"profile" | "appearance" | "password" | "help" | null>(null);
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const footerClearance = useFooterClearance();
 
   const { width } = useWindowDimensions();

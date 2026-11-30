@@ -5,8 +5,8 @@ import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import type { ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import type { ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 const goBack = () => {
   if (router.canGoBack()) {
@@ -17,7 +17,7 @@ const goBack = () => {
 };
 
 export function ProfileHeader({ rightAction }: { rightAction?: ReactNode }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

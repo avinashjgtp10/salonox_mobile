@@ -150,13 +150,8 @@ const dashboardSlice = createSlice({
 
 export const selectDashboardMetrics = (state: RootState) => state.dashboard.metrics;
 export const selectDashboardModuleLocked = (state: RootState) => state.dashboard.isModuleLocked;
-export const selectDashboardAppointments = (state: RootState) => state.dashboard.appointments;
-export const selectDashboardError = (state: RootState) => state.dashboard.error;
-export const selectDashboardRequestedDate = (state: RootState) => state.dashboard.requestedDate;
 export const selectDashboardStatus = (state: RootState) => state.dashboard.status;
-export const selectDashboardRefreshing = (state: RootState) => state.dashboard.isRefreshing;
 export const selectDashboardIsLoading = (state: RootState) =>
   state.dashboard.status === "loading";
 export const selectDashboardLastFetchedAt = (state: RootState) => state.dashboard.lastFetchedAt;
-export const selectDashboardIsFromCache = (state: RootState) => state.dashboard.isFromCache;
 export default dashboardSlice.reducer;

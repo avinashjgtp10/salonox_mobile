@@ -7,10 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppBackButton } from "@/components/ui/AppBackButton";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { AppLayout } from "@/constants/layout";
-import {
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { EmergencyContactsSection } from "@/features/staff/components/EmergencyContactsSection";
 import { StaffAddressSection } from "@/features/staff/components/StaffAddressSection";
 import { StaffBlockedTimeSection } from "@/features/staff/components/StaffBlockedTimeSection";
@@ -25,7 +22,8 @@ import { StaffWageSection } from "@/features/staff/components/StaffWageSection";
 import { STAFF_MODULE_SECTIONS } from "@/features/staff/constants/staffModule.constants";
 import type { StaffModuleSectionKey } from "@/features/staff/types/staffFeature.types";
 import { useStaffDetails } from "@/features/staff/hooks/useStaffDetails";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { formatStaffDisplayName } from "@/utils/name";
 
 type StaffSectionScreenProps = {
@@ -33,7 +31,7 @@ type StaffSectionScreenProps = {
 };
 
 export function StaffSectionScreen({ sectionKey }: StaffSectionScreenProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { id } = useLocalSearchParams<{ id?: string }>();
   const section = STAFF_MODULE_SECTIONS.find((item) => item.key === sectionKey);
@@ -56,6 +54,7 @@ export function StaffSectionScreen({ sectionKey }: StaffSectionScreenProps) {
   };
 
   return (
+    <PearlBackground>
     <SafeAreaView edges={["top"]} style={styles.safeArea}>
       <AppStatusBar />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -85,12 +84,15 @@ export function StaffSectionScreen({ sectionKey }: StaffSectionScreenProps) {
         ) : null}
       </ScrollView>
     </SafeAreaView>
+    </PearlBackground>
   );
 }
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
+  // PearlBackground paints the gradient behind this screen, so the safe area
+  // stays transparent instead of covering it with a flat theme colour.
   safeArea: {
-    backgroundColor: Colors.bg,
+    backgroundColor: "transparent",
     flex: 1,
   },
   content: {

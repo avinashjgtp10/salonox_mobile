@@ -3,13 +3,9 @@ import { Text } from "@/components/ui/AppTypography";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  DashboardTypography as Typography,
-
-} from "@/constants/theme";
+import { Radius, Spacing, Typography } from "@/theme/metrics";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 
 export type ConfirmationAction = {
   label: string;
@@ -49,6 +45,9 @@ export function ConfirmationModal({
   visible,
 }: ConfirmationModalProps) {
   const colors = usePearlColors(pearlStyle);
+  // pearlCard below used Colors.card, which in pearl mode IS the glass token -
+  // so the "solid" override changed nothing and alerts rendered see-through.
+  const pearlPalette = usePearlPalette();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -109,7 +108,7 @@ export function ConfirmationModal({
             onPress={() => undefined}
             // Pearl surfaces are glass, which is right for a sheet but leaves a
             // dialog unreadable over busy content: give this card a solid one.
-            style={[styles.card, pearlStyle && styles.pearlCard, { width: Math.min(width - 40, 420) }]}
+            style={[styles.card, pearlStyle && [styles.pearlCard, { backgroundColor: pearlPalette.dialog }], { width: Math.min(width - 40, 420) }]}
           >
             <View style={styles.copy}>
               <Text translate accessibilityRole="header" style={styles.title}>
@@ -200,7 +199,8 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     elevation: 24,
   },
   pearlCard: {
-    backgroundColor: Colors.card,
+    // backgroundColor comes from the palette's opaque `dialog` token at the
+    // call site; Colors.card here is glass, which is what made it transparent.
     borderColor: "rgba(255,255,255,0.9)",
   },
   copy: {

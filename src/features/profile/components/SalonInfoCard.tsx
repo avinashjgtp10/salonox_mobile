@@ -5,7 +5,8 @@ import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import {
   FieldBox,
   FieldGrid,
@@ -13,7 +14,7 @@ import {
   ProfileSubsection,
 } from "@/features/profile/components/ProfileSections";
 import { formatEmpty, formatValue } from "@/features/profile/utils/profileFormat";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { UserProfile } from "@/types/profile";
 import type { SalonListItem } from "@/types/salon";
 import { useTaxName } from "@/hooks/useTaxName";
@@ -26,7 +27,7 @@ type SalonInfoCardProps = {
 };
 
 export function SalonInfoCard({ isLoading, onEdit, profile, salon }: SalonInfoCardProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const taxName = useTaxName();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 

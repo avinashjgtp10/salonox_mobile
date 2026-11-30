@@ -12,7 +12,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { useAppForeground } from "@/hooks/useAppForeground";
 import { appAlert } from "@/services/appAlert";
@@ -39,7 +40,7 @@ import {
   selectCurrentStaffLoading,
 } from "@/store/staff/staff.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { NotificationItem } from "@/types/notification";
 import { resolveNotificationRoute } from "@/utils/notificationRouting";
 
@@ -84,7 +85,7 @@ const getResponsiveTitleSize = (width = 393) =>
   width < 360 ? AppLayout.headerTitleFontSize - 2 : AppLayout.headerTitleFontSize;
 
 function NotificationSkeleton() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(Colors, width), [Colors, width]);
 
@@ -110,7 +111,7 @@ function NotificationRow({
   onPress: () => void;
   showDetailMeta?: boolean;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const iconConfig = getNotificationIcon(notification.type, Colors);
 
@@ -165,7 +166,7 @@ export default function NotificationsScreen({
   routeScope?: "owner" | "staff";
   showDetailMeta?: boolean;
 } = {}) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const notifications = useAppSelector(selectNotifications);
@@ -179,11 +180,13 @@ export default function NotificationsScreen({
   const currentStaff = useAppSelector(selectCurrentStaff);
   const currentStaffError = useAppSelector(selectCurrentStaffError);
   const currentStaffLoading = useAppSelector(selectCurrentStaffLoading);
+  const { isAuthenticated, user } = useAuth();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [filter, setFilter] = useState<"all" | "unread">("unread");
   const staffIdentityReady = !requireStaffIdentity || Boolean(currentStaff?.id);
+  const staffProfilePending = requireStaffIdentity && isAuthenticated && Boolean(user?.id) && !currentStaff?.id && !currentStaffError;
   const blockingError =
-    requireStaffIdentity && !currentStaff?.id && !currentStaffLoading
+    requireStaffIdentity && !currentStaff?.id && !currentStaffLoading && !staffProfilePending
       ? currentStaffError ?? "Staff profile is not available for this session."
       : error;
 
@@ -306,7 +309,7 @@ export default function NotificationsScreen({
         />
       </View>
 
-      {(loading || (requireStaffIdentity && currentStaffLoading)) && notifications.length === 0 ? (
+      {(loading || currentStaffLoading || staffProfilePending) && notifications.length === 0 ? (
         <View style={styles.listContent}>
           {Array.from({ length: 5 }).map((_, index) => (
             <NotificationSkeleton key={`notification-skeleton-${index}`} />
@@ -511,3 +514,4 @@ const createStyles = (Colors: ThemeColors, width = 393) => StyleSheet.create({
     width: "45%",
   },
 });
+import { useAuth } from "@/context/AuthContext";

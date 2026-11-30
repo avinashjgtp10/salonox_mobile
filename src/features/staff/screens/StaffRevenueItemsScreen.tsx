@@ -8,14 +8,14 @@ import { Text } from "@/components/ui/AppTypography";
 import { DateRangeField } from "@/components/ui/DateRangeField";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { toComparableId } from "@/features/appointments/utils/staffAssignment";
 import { getApiErrorMessage } from "@/services/api";
 import { appointmentService } from "@/services/appointment.service";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
-import { usePearlColors as useThemeColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentBilledItem, AppointmentListItem } from "@/types/appointment";
 import { getAppointmentBillLabel, maskClientName } from "@/utils/clientPrivacy";
 import { useClientPrivacy } from "@/hooks/useClientPrivacy";
@@ -59,7 +59,7 @@ type StaffAppointmentItems = { appointment: AppointmentListItem; items: Appointm
 export function StaffRevenueItemsScreen() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { width } = useWindowDimensions();
   const horizontalPadding = width < 360 ? 16 : width >= 768 ? 32 : 20;

@@ -5,8 +5,8 @@ import { Text } from "@/components/ui/AppTypography";
 import { buildClientProfileMetrics } from "@/features/clients/utils/clientProfile";
 import { getApiErrorMessage } from "@/services/api";
 import { clientService } from "@/services/client.service";
-import type { ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import type { ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type {
   ClientCommunication,
   ClientHistoryResult,
@@ -78,7 +78,7 @@ export function ClientProfileModal({
 }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [tab, setTab] = useState<TabKey>("overview");
   const [history, setHistory] = useState<Loadable<ClientHistoryResult>>(idle);

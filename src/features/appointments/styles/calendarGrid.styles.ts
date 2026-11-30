@@ -1,6 +1,6 @@
 import { AppLayout } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
+import { Spacing } from "@/theme/metrics";
 import { StyleSheet } from 'react-native';
 
 export const createCalendarGridStyles = (Colors: ThemeColors) => StyleSheet.create({

@@ -121,7 +121,17 @@ export async function getOperationalReport(source: NonNullable<ReportConfig["sou
   } else if (source === "purchases") {
     const page = Math.max(1, Number(request.page) || 1);
     const limit = Math.max(1, Number(request.limit) || 10);
-    const response = await api.get("/inventory/product-inventory/purchases", { params: { page, limit, search: request.search || undefined, supplier_id: request.supplier_id || undefined } });
+    // date_from/date_to are what this endpoint reads for the purchase date;
+    // without them the Date Range filter would be collected and then dropped.
+    const response = await api.get("/inventory/product-inventory/purchases", {
+      params: {
+        page, limit,
+        search: request.search || undefined,
+        supplier_id: request.supplier_id || undefined,
+        date_from: request.date_from || undefined,
+        date_to: request.date_to || undefined,
+      },
+    });
     const data = record(response.data.data);
     const total = number(data.total);
     return { rows: rows(data.data).map(camel), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }, stats: { totalPurchases: total } };

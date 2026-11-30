@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/ui/AppTypography";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AttendanceActivity } from "@/types/attendance";
 import { formatAttendanceTime } from "../utils/attendanceStatus";
 
@@ -11,7 +11,7 @@ export const formatAttendanceDuration = (seconds: number) => {
 };
 
 export function AttendanceActivityDetails({ activity, finalCheckout, showShift = true }: { activity?: AttendanceActivity; finalCheckout?: string | null; showShift?: boolean }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const [expanded, setExpanded] = useState(false);
   if (!activity) return null;
   return <View style={{ gap: 6, marginTop: 12 }}>

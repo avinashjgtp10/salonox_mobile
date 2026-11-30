@@ -87,8 +87,8 @@ export function ClientSummaryCard({
   // Which detail popover is open (like the web client card's (i) hover).
   const [detail, setDetail] = useState<"package" | "membership" | null>(null);
 
-  const stat = (label: string, value: string, tone?: "blue") => (
-    <View key={label} style={s.stat}>
+  const stat = (label: string, value: string, tone?: "blue", wide = false) => (
+    <View key={label} style={[s.stat, wide && s.statWide]}>
       <Text translate numberOfLines={1} style={s.label}>{label}</Text>
       <Text numberOfLines={2} style={[s.value, tone === "blue" && s.blue]}>{value}</Text>
     </View>
@@ -96,8 +96,8 @@ export function ClientSummaryCard({
 
   // A stat with an (i) button that opens its details overlay, for package /
   // membership — the mobile twin of the web card's hover popover.
-  const statWithInfo = (label: string, count: number, value: string, onInfo: () => void) => (
-    <View key={label} style={s.stat}>
+  const statWithInfo = (label: string, count: number, value: string, onInfo: () => void, wide = false) => (
+    <View key={label} style={[s.stat, wide && s.statWide]}>
       <View style={s.statLabelRow}>
         <Text translate numberOfLines={1} style={s.label}>{count > 1 ? `${label} (${count})` : label}</Text>
         {count > 0 ? (
@@ -125,7 +125,19 @@ export function ClientSummaryCard({
           <Text numberOfLines={1} style={s.name}>{clientName(name)}</Text>
           {phone ? <Text style={s.phone}>{maskPhone(phone)}{compact && membership && membership !== "N/A" ? ` \u00b7 ${membership}` : ""}</Text> : null}
         </View>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={onChange}><Text translate style={s.link}>Change</Text></Pressable>
+        {/* Edit opens the same "Edit client" form the footer link used to;
+            Change swaps the selected client. Both sit beside the name so they
+            are reachable while the card is collapsed. */}
+        <View style={s.headerActions}>
+          {onEditDates ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit client details" hitSlop={8} onPress={onEditDates} style={s.headerIcon}>
+              <Ionicons name="create-outline" size={18} color={c.plum} />
+            </Pressable>
+          ) : null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Change client" hitSlop={8} onPress={onChange} style={s.headerIcon}>
+            <Ionicons name="swap-horizontal" size={18} color={c.plum} />
+          </Pressable>
+        </View>
       </View>
 
       {(!compact || expanded) && <><View style={s.grid}>
@@ -136,16 +148,16 @@ export function ClientSummaryCard({
         {stat("Visits", show(String(metrics?.totalVisits ?? 0)))}
         {stat("Last Visit", show(formatAppDate(metrics?.lastVisit ?? null)))}
         {stat("Cancelled", show(String(stats?.cancellations ?? 0)))}
+        {stat("Total Revenue", show(formatCurrency(metrics?.totalSpend ?? 0)), "blue")}
       </View>
 
       <View style={s.grid}>
-        {stat("Total Revenue", show(formatCurrency(metrics?.totalSpend ?? 0)), "blue")}
         {pending
-          ? stat("Package", "…", "blue")
-          : statWithInfo("Package", activePackageRecords.length, activePackageRecords.length ? activePackageRecords.map((pkg) => pkg.packageName).join(", ") : "N/A", () => setDetail("package"))}
+          ? stat("Package", "…", "blue", true)
+          : statWithInfo("Package", activePackageRecords.length, activePackageRecords.length ? activePackageRecords.map((pkg) => pkg.packageName).join(", ") : "N/A", () => setDetail("package"), true)}
         {pending
-          ? stat("Membership", "…", "blue")
-          : statWithInfo("Membership", membershipCount, activeMemberships.length ? membershipLabel : "N/A", () => setDetail("membership"))}
+          ? stat("Membership", "…", "blue", true)
+          : statWithInfo("Membership", membershipCount, activeMemberships.length ? membershipLabel : "N/A", () => setDetail("membership"), true)}
       </View>
 
       {error ? (
@@ -155,19 +167,13 @@ export function ClientSummaryCard({
         </Pressable>
       ) : null}
 
-      {onEditDates || handleViewHistory ? (
-        <View style={s.footer}>
-          {onEditDates ? (
-            <Pressable accessibilityRole="button" onPress={onEditDates} style={s.footerLink}>
-              <Ionicons name="calendar-outline" size={16} color={c.plum} />
-              <Text translate style={s.link}>Edit DOB & Anniversary</Text>
-            </Pressable>
-          ) : <View />}
-          {handleViewHistory ? (
-            <Pressable accessibilityRole="button" onPress={handleViewHistory} style={s.historyButton}>
-              <Text translate style={s.historyText}>View History</Text>
-            </Pressable>
-          ) : null}
+      {/* Editing moved to the icon beside the client's name, so this row now
+          carries View History alone. */}
+      {handleViewHistory ? (
+        <View style={[s.footer, { justifyContent: "flex-end" }]}>
+          <Pressable accessibilityRole="button" onPress={handleViewHistory} style={s.historyButton}>
+            <Text translate style={s.historyText}>View History</Text>
+          </Pressable>
         </View>
       ) : null}
       </>}
@@ -239,13 +245,17 @@ const s = themedStyles((p) => ({
   link: { color: c.plum, fontSize: 13, fontWeight: "700" },
   grid: { borderColor: c.line, borderTopWidth: 1, flexDirection: "row", flexWrap: "wrap", paddingTop: 12, rowGap: 12 },
   stat: { gap: 4, paddingRight: 8, width: "33.33%" },
+  // Package and Membership hold long names, so with Total Revenue moved up to
+  // the row above they take half the width each instead of a third.
+  statWide: { width: "50%" },
   label: { color: c.label, fontSize: 11, fontWeight: "700", letterSpacing: 0.3, textTransform: "uppercase" },
   value: { color: c.fg, fontSize: 14, fontWeight: "700" },
   blue: { color: c.blue },
   errorRow: { alignItems: "center", flexDirection: "row", gap: 6 },
   error: { color: "#E5484D", fontSize: 12 },
   footer: { alignItems: "center", borderColor: c.line, borderTopWidth: 1, flexDirection: "row", justifyContent: "space-between", paddingTop: 12 },
-  footerLink: { alignItems: "center", flexDirection: "row", gap: 6 },
+  headerActions: { alignItems: "center", flexDirection: "row", gap: 4 },
+  headerIcon: { alignItems: "center", borderColor: c.line, borderRadius: 10, borderWidth: 1, height: 34, justifyContent: "center", width: 34 },
   historyButton: { backgroundColor: c.ink, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
   historyText: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
   statLabelRow: { alignItems: "center", flexDirection: "row", gap: 4 },

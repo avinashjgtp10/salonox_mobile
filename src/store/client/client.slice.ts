@@ -157,7 +157,17 @@ const mergeClients = (existingClients: ClientListItem[], incomingClients: Client
 const clientSlice = createSlice({
   name: "client",
   initialState,
-  reducers: {},
+  reducers: {
+    /**
+     * Clears the last save failure. These errors only reset when another save
+     * starts, so without this a failed create/update stayed in the store and
+     * the message reappeared the next time the client form was opened.
+     */
+    clientSaveErrorsCleared(state) {
+      state.createError = null;
+      state.updateError = null;
+    },
+  },
   extraReducers: (builder) => {
     builder
       .addCase(createClientThunk.pending, (state) => {
@@ -574,5 +584,7 @@ export const selectClientNotes = (clientId?: string) => (state: RootState) =>
   (clientId ? state.client.notes[clientId] : undefined) ?? null;
 export const selectClientNotesLoading = (state: RootState) => state.client.notesLoading;
 export const selectClientNotesError = (state: RootState) => state.client.notesError;
+
+export const { clientSaveErrorsCleared } = clientSlice.actions;
 
 export default clientSlice.reducer;

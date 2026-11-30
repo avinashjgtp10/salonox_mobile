@@ -133,8 +133,6 @@ export const validateTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(
 
 export const validateDate = (value: string) => isValidIsoDate(value);
 
-export const isPastDate = (value: string) => validateDate(value) && value < todayIsoDate();
-
 export const getDefaultTimeSlots = (date: string): StaffAvailabilitySlot[] => {
   if (!validateDate(date)) {
     return [];

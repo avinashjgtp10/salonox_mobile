@@ -1,4 +1,4 @@
-import type { ThemeColors } from '@/constants/theme';
+import type { ThemeColors } from "@/theme/colors";
 import { createAppointmentDetailsStyles } from './appointmentDetails.styles';
 import { createBookingFormStyles } from './bookingForm.styles';
 import { createCalendarAppointmentsStyles } from './calendarAppointments.styles';

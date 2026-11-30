@@ -1,8 +1,8 @@
 
 import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
 
-import type { AppColorScheme, ThemeColors } from '@/constants/theme';
-import { DashboardRadius } from '@/constants/theme';
+import type { AppColorScheme, ThemeColors } from "@/theme/colors";
+import { Radius } from "@/theme/metrics";
 import { fontForWeight } from '@/theme/typography';
 
 export function buildPaperTheme(scheme: AppColorScheme, colors: ThemeColors): MD3Theme {
@@ -15,7 +15,7 @@ export function buildPaperTheme(scheme: AppColorScheme, colors: ThemeColors): MD
       variant,
       { ...font, fontFamily: fontForWeight(font.fontWeight), fontWeight: 'normal' },
     ])) as MD3Theme['fonts'],
-    roundness: DashboardRadius.lg / 2,
+    roundness: Radius.lg / 2,
     colors: {
       ...base.colors,
       primary: colors.primaryText,

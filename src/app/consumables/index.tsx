@@ -13,7 +13,8 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import {
   ConsumableFilterSheet,
   type ConsumableFilterValue,
@@ -22,7 +23,7 @@ import { fetchConsumablesThunk } from "@/middleware/consumable/consumable.thunk"
 import { selectConsumableState } from "@/store/consumable/consumable.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ConsumableListItem } from "@/types/consumable";
 import { canViewConsumableInventory } from "@/utils/permissions";
 import { formatCurrency as money } from "@/utils/currency";
@@ -37,7 +38,7 @@ const DEFAULT_FILTERS: ConsumableFilterValue = {
 export default function ConsumablesScreen() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
@@ -244,7 +245,7 @@ export default function ConsumablesScreen() {
 function KpiCard({ label, value, warning }: { label: string; value: string; warning?: boolean }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -260,7 +261,7 @@ function KpiCard({ label, value, warning }: { label: string; value: string; warn
 function ConsumableCard({ item }: { item: ConsumableListItem }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const outOfStock = item.status ? item.status === "out_of_stock" : item.amount <= 0;
   const lowStock = item.status ? item.status === "low_stock" : !outOfStock && item.amount <= item.qtyAlert;
@@ -303,7 +304,7 @@ function ConsumableCard({ item }: { item: ConsumableListItem }) {
 function LoadingCards() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

@@ -12,11 +12,7 @@ import { KeyboardInsetView } from "@/components/ui/KeyboardInsetView";
 import { Portal } from "@/components/ui/Portal";
 import { KeyboardAwareForm, type KeyboardAwareFormHandle } from "@/components/ui/KeyboardAwareForm";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  DashboardTypography as Typography,
-} from "@/constants/theme";
+import { Radius, Spacing, Typography } from "@/theme/metrics";
 
 type BottomSheetProps = {
   pearlStyle?: boolean;
@@ -61,7 +57,7 @@ export function BottomSheet({
   const [availableHeight, setAvailableHeight] = useState<number | null>(null);
   const centeredPadding = centered ? Math.max(insets.top, 16) + Math.max(insets.bottom, 16) : 0;
   const sheetMaxHeight = Math.min(Math.round(screenHeight * 0.9), Math.max(0, (availableHeight ?? screenHeight) - centeredPadding));
-  const scrollMaxHeight = Math.round(screenHeight * 0.72);
+  const scrollMaxHeight = Math.max(160, Math.min(Math.round(screenHeight * 0.72), sheetMaxHeight));
   const progress = useSharedValue(0);
   const [isPresented, setIsPresented] = useState(visible);
 
@@ -146,6 +142,10 @@ export function BottomSheet({
         pointerEvents="auto"
         style={[
           styles.overlay,
+          // Pearl screens are light and low-contrast, so the standard scrim
+          // barely registers behind a popup; dim harder so the sheet reads as
+          // a modal layer over the screen rather than part of it.
+          pearlStyle && styles.overlayPearl,
           renderInline && styles.overlayInline,
           renderInline && stacked && styles.overlayInlineStacked,
           backdropStyle,
@@ -181,6 +181,9 @@ const createStyles = (Colors: ThemeColors, bottomInset: number) => StyleSheet.cr
   overlay: {
     backgroundColor: "rgba(20, 18, 16, 0.42)",
     flex: 1,
+  },
+  overlayPearl: {
+    backgroundColor: "rgba(3, 7, 18, 0.72)",
   },
   overlayInline: {
     ...StyleSheet.absoluteFillObject,

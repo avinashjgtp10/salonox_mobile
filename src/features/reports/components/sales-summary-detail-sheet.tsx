@@ -17,7 +17,7 @@ import { Alert, Clipboard, StyleSheet, TouchableOpacity, View } from "react-nati
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { formatReportValue } from "@/features/reports/report-data";
 import { getApiErrorMessage } from "@/services/api";
 import { reportService, type SalesSummaryDetailResponse } from "@/services/report.service";
@@ -293,6 +293,9 @@ export const SalesSummaryDetailSheet = memo(function SalesSummaryDetailSheet({
 
           <Section title="Totals">
             <InfoRow label="Subtotal" value={money(sale.subtotal)} />
+            {payment && (payment.membershipDiscountUsed ?? 0) > 0 ? (
+              <InfoRow label="Membership loyalty" value={money(payment.membershipDiscountUsed ?? 0)} />
+            ) : null}
             <InfoRow label="Manual discount" value={money(sale.manualDiscountAmount || sale.discountAmount)} />
             {sale.couponDiscountAmount > 0 ? (
               <InfoRow label={sale.couponCode ? `Coupon (${sale.couponCode})` : "Coupon"} value={money(sale.couponDiscountAmount)} />
@@ -315,7 +318,7 @@ export const SalesSummaryDetailSheet = memo(function SalesSummaryDetailSheet({
                 <InfoRow label="Paid" value={money(payment.paidAmount)} />
                 <InfoRow label="Due" value={money(payment.dueAmount)} />
                 <InfoRow label="E-Wallet" value={money(payment.ewalletUsed)} />
-                <InfoRow label="Membership" value={money(payment.membershipWalletUsed)} />
+                <InfoRow label="Membership wallet used" value={money(payment.membershipWalletUsed)} />
                 <InfoRow label="Rewards" value={money(payment.rewardPointsValue)} />
                 <InfoRow label="Referral credit" value={money(payment.referralCreditUsed)} />
               </>

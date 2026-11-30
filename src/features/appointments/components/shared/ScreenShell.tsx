@@ -8,7 +8,7 @@ import { AppLayout } from "@/constants/layout";
 import { AppointmentSnackbar } from "@/features/appointments/components/shared/AppointmentSnackbar";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { getResponsiveHeaderTitleSize, getResponsiveHorizontalPadding, getResponsiveTopPadding } from "@/features/appointments/utils/appointmentScreenHelpers";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { Ionicons } from "@expo/vector-icons";
 import type { Href } from "expo-router";
 import { router } from "expo-router";
@@ -46,7 +46,7 @@ export function ScreenShell({
   topSurfaceColor?: string;
   pearlBackground?: boolean;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { width } = useWindowDimensions();
   const contentStyle = useMemo(

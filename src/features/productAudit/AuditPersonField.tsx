@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
-import { usePearlColors as useThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { productAuditService } from "@/services/productAudit.service";
 import { getApiErrorMessage } from "@/services/api";
 import type { AuditPerson } from "@/types/productAudit";
@@ -13,7 +13,7 @@ export function AuditPersonField({ label, value, onChange, currentUser, excludeI
   label: string; value: AuditPerson | null; onChange: (person: AuditPerson) => void;
   currentUser: AuditPerson; excludeId?: string; disabled?: boolean;
 }) {
-  const c = useThemeColors();
+  const c = usePearlColors();
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<AuditPerson[]>([]);
   const [loading, setLoading] = useState(false);

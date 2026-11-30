@@ -180,7 +180,25 @@ const ATTENDANCE_REPORT_COLUMNS = [
 
 // Reports whose table is a fixed set of columns, rather than the preferred
 // list plus a column for every other key the API happens to return.
-const EXACT_COLUMN_REPORTS = new Set<string>(["attendance-report", "commission-report", "staff-leave-report", "tip-report"]);
+const EXACT_COLUMN_REPORTS = new Set<string>(["attendance-report", "commission-report", "product-retail", "purchase-history", "staff-leave-report", "tip-report"]);
+
+// Product Retail Report is specified as these twelve columns only. The API
+// also returns the client's phone, unit price, tax/taxable amounts and the due
+// amount per line; none of them belong in this table.
+const PRODUCT_RETAIL_REPORT_COLUMNS = [
+  { key: "date", label: "Date" },
+  { key: "invoiceNo", label: "Invoice No." },
+  { key: "clientName", label: "Client" },
+  { key: "staffName", label: "Staff" },
+  { key: "productName", label: "Product Name" },
+  { key: "categoryName", label: "Category" },
+  { key: "brandName", label: "Brand" },
+  { key: "quantity", label: "Quantity" },
+  { key: "total", label: "Total" },
+  { key: "paidAmount", label: "Paid Amount" },
+  { key: "paymentMethod", label: "Payment Method" },
+  { key: "status", label: "Status" },
+] as const;
 
 // Staff Leave Report. The web grid shows Staff/Type/From/To/Days/Reason only,
 // but /staff/leaves/report also returns each record's status and created_at,
@@ -220,7 +238,7 @@ const baseReportConfigs: ReportConfig[] = [
   available({ slug: "product-retail", title: "Product Retail", subtitle: "Products sold directly to clients.", group: "Sales", icon: "bag-handle-outline", endpoint: "/api/report/product-retail", filters: ["start_date", "end_date", "product_id", "search"], paginated: true, primaryFields: ["productName", "clientName", "quantity", "total"], emptyMessage: "No product sales found", searchPlaceholder: "Product, client or invoice", websiteLayout: true }),
   available({ slug: "service-sale", title: "Service Sale", subtitle: "Every service sold, with revenue and staff/client detail.", group: "Sales", icon: "cut-outline", endpoint: "/api/report/service-sale", filters: ["start_date", "end_date", "staff_id", "search"], paginated: true, primaryFields: ["serviceName", "staffName", "clientName", "price"], emptyMessage: "No service sales found" }),
   available({ slug: "gst-report", title: "GST Report", subtitle: "Tax collected per invoice.", group: "Sales", icon: "document-text-outline", endpoint: "/api/report/gst", filters: ["start_date", "end_date", "staff_id", "search"], paginated: true, primaryFields: ["invoiceNo", "clientName", "taxableAmount", "taxAmount"], emptyMessage: "No GST records found" }),
-  available({ slug: "product-margin", title: "Product Margin", subtitle: "Profit margin per product.", group: "Sales", icon: "trending-up-outline", endpoint: "/api/report/product-margin", filters: ["start_date", "end_date"], paginated: true, primaryFields: ["productName", "quantity", "profit", "marginPct"], emptyMessage: "No product margins found" }),
+  available({ slug: "product-margin", title: "Product Margin", subtitle: "Profit margin per product.", group: "Sales", icon: "trending-up-outline", endpoint: "/api/report/product-margin", filters: ["start_date", "end_date"], paginated: false, primaryFields: ["productName", "quantity", "profit", "marginPct"], emptyMessage: "No product margins found" }),
   available({ slug: "reward", title: "Reward", subtitle: "Reward points available and redeemed to date, per client.", group: "Sales", icon: "gift-outline", endpoint: "/api/report/reward-points", filters: ["search"], paginated: true, primaryFields: ["clientName", "pointsAvailable", "pointsEarned", "pointsRedeemed"], emptyMessage: "No reward points found" }),
   available({ slug: "ewallet", title: "E-Wallet", subtitle: "Client e-wallet balances.", group: "Sales", icon: "wallet-outline", endpoint: "/api/report/ewallet", filters: ["start_date", "end_date", "search"], paginated: true, primaryFields: ["clientName", "phone", "balance", "email"], emptyMessage: "No wallet balances found" }),
 
@@ -262,8 +280,8 @@ const baseReportConfigs: ReportConfig[] = [
   available({ slug: "reply-rate", title: "Reply Rate Report", subtitle: "Replies within 24 hours of campaign delivery.", group: "Marketing", icon: "chatbubbles-outline", endpoint: "/api/report/reply-rate", filters: ["start_date", "end_date", "campaign_id", "search"], paginated: true, primaryFields: ["name", "sent", "replied", "replyRate"], emptyMessage: "No reply-rate campaigns found" }),
 ];
 
-const DATE_FROM_REPORTS = new Set<ReportSlug>(["product-inventory", "wa-marketing-campaign", "open-rate", "reply-rate", "slow-moving-products", "fast-moving-products", "brand-performance", "purchase-vs-sales", "stock-movement", "birthday-campaign"]);
-const NO_DATE_REPORTS = new Set<ReportSlug>(["all-clients", "reward", "supplier-report", "purchase-history", "new-client-follow-up", "cancellation-recovery", "birthday-report", "anniversary-report"]);
+const DATE_FROM_REPORTS = new Set<ReportSlug>(["product-inventory", "wa-marketing-campaign", "open-rate", "reply-rate", "slow-moving-products", "fast-moving-products", "brand-performance", "purchase-vs-sales", "stock-movement", "birthday-campaign", "purchase-history"]);
+const NO_DATE_REPORTS = new Set<ReportSlug>(["all-clients", "reward", "supplier-report", "new-client-follow-up", "cancellation-recovery", "birthday-report", "anniversary-report"]);
 
 export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): ReportConfig => {
   const existing = baseReportConfigs.find((config) => config.slug === web.slug);
@@ -272,7 +290,10 @@ export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): Repo
   const definitions = REPORT_FILTER_FIELDS[web.slug] ?? [];
   const dates: ReportFilterKey[] = NO_DATE_REPORTS.has(web.slug) ? []
     : DATE_FROM_REPORTS.has(web.slug) ? ["date_from", "date_to"]
-    : web.slug === "consumable-analytics" ? ["from", "to"]
+    // POST /api/report/online-appointment reads from/to, like the other
+    // appointment reports. Without this the screen sent start_date/end_date,
+    // which that endpoint ignores - so picking a date changed nothing.
+    : web.slug === "consumable-analytics" || web.slug === "online-appointment" ? ["from", "to"]
     : web.slug === "membership-opportunity" ? ["last_visit_from", "last_visit_to"]
     : existing?.filters.filter((key) => ["start_date", "end_date", "from", "to", "date"].includes(key)) ?? ["start_date", "end_date"];
   return {
@@ -285,6 +306,7 @@ export const REPORT_CONFIGS: ReportConfig[] = WEB_REPORT_CATALOG.map((web): Repo
       : web.slug === "commission-report" ? COMMISSION_REPORT_COLUMNS
       : web.slug === "attendance-report" ? ATTENDANCE_REPORT_COLUMNS
       : web.slug === "staff-leave-report" ? STAFF_LEAVE_REPORT_COLUMNS
+      : web.slug === "product-retail" ? PRODUCT_RETAIL_REPORT_COLUMNS
       : web.columns,
     exactColumns: EXACT_COLUMN_REPORTS.has(web.slug),
     filters: [...dates, "search", ...definitions.map((field) => field.key)],
@@ -349,7 +371,7 @@ export const createDefaultReportFilters = (slug: ReportSlug): ReportFilters => {
   }
 
   if (slug === "daily-sheet") return { date: date(today), page: 1, limit: 10 };
-  if (slug === "appointment-detail" || slug === "upcoming-appointments") {
+  if (slug === "appointment-detail" || slug === "upcoming-appointments" || slug === "online-appointment") {
     return { from: monthStart, to: monthEnd, page: 1, limit: 10 };
   }
   if (slug === "ewallet") {

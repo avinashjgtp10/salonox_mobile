@@ -76,6 +76,7 @@ import {
 import { selectCurrentUser } from "@/store/user/user.slice";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
 import { canSettleCommission } from "@/utils/userProfile";
+import { isStaffAccount } from "@/utils/staffExperience";
 import type {
   CommissionDateRange,
   SalonCommissionRecord,
@@ -123,7 +124,11 @@ export default function SalonCommissionsScreen() {
   const currentStaff = useAppSelector(selectCurrentStaff);
   const userRole = currentUser?.role ?? "";
   const hasSettlePermission = canSettleCommission(userRole);
-  const isStaffUser = currentStaff && !hasSettlePermission;
+  // Settling is owner/admin only, but a staff member with view_commissions
+  // opens this screen from the menu to read their own commissions (the list is
+  // scoped to them below). Judged from the role, not the loaded staff record,
+  // so the screen doesn't bounce them out while that record is still loading.
+  const canViewCommissions = hasSettlePermission || isStaffAccount(currentUser);
 
   const records = useAppSelector(selectSalonCommissionRecords);
   const listError = useAppSelector(selectSalonCommissionEarnedError);
@@ -181,7 +186,7 @@ export default function SalonCommissionsScreen() {
   ).slice(0, 7);
 
   const loadCommissions = useCallback(() => {
-    if (!hasSettlePermission || !range) {
+    if (!canViewCommissions || !range) {
       return Promise.resolve();
     }
 
@@ -189,7 +194,7 @@ export default function SalonCommissionsScreen() {
       dispatch(fetchSalonCommissionSummaryThunk(range)),
       dispatch(fetchSalonCommissionEarnedThunk(range)),
     ]);
-  }, [dispatch, hasSettlePermission, range]);
+  }, [dispatch, canViewCommissions, range]);
 
   useFocusEffect(
     useCallback(() => {
@@ -238,10 +243,12 @@ export default function SalonCommissionsScreen() {
   };
 
   const filteredRecords = useMemo(() => {
-    const staffScoped =
-      isStaffUser && currentStaff
-        ? records.filter((record) => record.staffId === currentStaff.id)
-        : records;
+    // Anyone who can't settle sees only their own rows. Scoped on the settle
+    // permission rather than on the loaded staff record, so another staff
+    // member's commissions can't flash on screen while that record loads.
+    const staffScoped = hasSettlePermission
+      ? records
+      : records.filter((record) => currentStaff && record.staffId === currentStaff.id);
 
     const statusMatched =
       statusFilter === "All"
@@ -261,12 +268,12 @@ export default function SalonCommissionsScreen() {
     return statusMatched.filter((record) =>
       record.staffName.toLowerCase().includes(query),
     );
-  }, [records, isStaffUser, currentStaff, statusFilter, deferredSearch]);
+  }, [records, hasSettlePermission, currentStaff, statusFilter, deferredSearch]);
 
   const [refreshing, setRefreshing] = useState(false);
 
   const handleRefresh = async () => {
-    if (refreshing || !hasSettlePermission) {
+    if (refreshing || !canViewCommissions) {
       return;
     }
 
@@ -615,7 +622,7 @@ export default function SalonCommissionsScreen() {
     </View>
   );
 
-  if (!hasSettlePermission) return <Redirect href="/more" />;
+  if (!canViewCommissions) return <Redirect href="/more" />;
   return (
     <PearlBackground>
       <SafeAreaView edges={["top"]} style={ui.screen}>

@@ -5,11 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
@@ -35,7 +31,7 @@ import {
   selectLeavesLoading,
 } from "@/store/staff/staffLeaves.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { LeaveEntry } from "@/types/staffLeaves";
 import { isValidStaffId } from "@/utils/staffIds";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
@@ -75,7 +71,7 @@ type LeaveRowProps = {
 };
 
 function LeaveRow({ canManage, leave, onDelete, onEdit, staffId }: LeaveRowProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const deleting = useAppSelector((state) => selectLeaveDeleting(state, staffId, leave.id));
   const palette = getStatusPalette(leave.status, Colors);
@@ -121,7 +117,7 @@ function LeaveRow({ canManage, leave, onDelete, onEdit, staffId }: LeaveRowProps
 }
 
 export function StaffLeaveSection({ staffId }: StaffLeaveSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();

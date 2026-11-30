@@ -8,11 +8,7 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { SkeletonBlock } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardSpacing as Spacing,
-  DashboardTypography as Typography,
-
-} from "@/constants/theme";
+import { Spacing, Typography } from "@/theme/metrics";
 import {
   formatReportValue,
   humanizeReportKey,

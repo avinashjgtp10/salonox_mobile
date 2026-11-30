@@ -11,14 +11,15 @@ import Animated, { FadeInUp, LinearTransition } from "react-native-reanimated";
 
 import { Badge } from "@/components/ui/Badge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
 import { getMembershipTypeLabel, membershipBenefitSummary } from "@/features/membership/membershipMeta";
 import { formatCurrency } from "@/features/quickSale/utils/money";
 import { clientMembershipService } from "@/services/clientMembership.service";
 import { membershipService } from "@/services/membership.service";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ClientMembershipAssignment } from "@/types/clientMembership";
 import type { Membership } from "@/types/membership";
 
@@ -37,7 +38,7 @@ type MembershipCatalogTabProps = {
 function MembershipCardComponent({ item, onPress, selected }: { item: Membership; onPress: () => void; selected: boolean }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -74,7 +75,7 @@ const MembershipCard = memo(MembershipCardComponent);
 export function MembershipCatalogTab({ clientId, onSelect, salonId, search, selectedIds , pearlStyle = false }: MembershipCatalogTabProps) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const debouncedSearch = useDebouncedValue(search, 300);
   const [items, setItems] = useState<Membership[]>([]);

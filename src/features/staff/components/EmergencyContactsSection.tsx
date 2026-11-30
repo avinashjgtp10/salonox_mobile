@@ -5,11 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
@@ -19,7 +15,7 @@ import { useAppToast } from "@/hooks/useAppToast";
 import { selectEmergencyContactDeleting } from "@/store/staff/staff.slice";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { StaffEmergencyContactListItem } from "@/types/staff";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
 import { PHONE_INPUT_MAX_LENGTH, sanitizePhoneDigits } from "@/utils/validation";
@@ -38,7 +34,7 @@ type ContactRowProps = {
 };
 
 function ContactRow({ canDelete, contact, onDelete, onEdit, staffId }: ContactRowProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const deleting = useAppSelector((state) =>
     selectEmergencyContactDeleting(state, staffId, contact.id),
@@ -89,7 +85,7 @@ function ContactRow({ canDelete, contact, onDelete, onEdit, staffId }: ContactRo
 }
 
 export function EmergencyContactsSection({ readOnly = false, staffId }: EmergencyContactsSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const controller = useStaffEmergencyContacts(staffId);
   const toast = useAppToast();

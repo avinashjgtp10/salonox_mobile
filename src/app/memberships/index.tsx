@@ -14,7 +14,8 @@ import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, TouchableOpac
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { deleteMembershipThunk, fetchMembershipsThunk } from "@/middleware/membership/membership.thunk";
@@ -32,7 +33,7 @@ import {
   selectMembershipsTotal,
 } from "@/store/membership/membership.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import {
   getMembershipAppliesToLabel,
   getMembershipMeta,
@@ -65,7 +66,7 @@ const filterMemberships = (items: Membership[], filter: FilterKey) => {
 function SkeletonCard() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.card}>
@@ -82,7 +83,7 @@ function SkeletonCard() {
 function EmptyState({ filter, onCreate }: { filter: FilterKey; onCreate: () => void }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.emptyCard}>
@@ -156,7 +157,7 @@ function MembershipCard({
 }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const status = getStatus(membership);
   const isLoyalty = getMembershipPricingType(membership) === "loyalty";
@@ -230,7 +231,7 @@ function MembershipCard({
 function Metric({ label, value }: { label: string; value: string }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.metricBox}>
@@ -243,7 +244,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 function MenuAction({ danger, icon, label, onPress }: { danger?: boolean; icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <TouchableOpacity activeOpacity={0.84} onPress={onPress} style={styles.menuAction}>
@@ -256,7 +257,7 @@ function MenuAction({ danger, icon, label, onPress }: { danger?: boolean; icon: 
 function MembershipsScreenContent() {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
@@ -424,7 +425,7 @@ function MembershipsScreenContent() {
 function SummaryCard({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
   "use no memo";
   useRegionalPreferences();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.summaryCard}>

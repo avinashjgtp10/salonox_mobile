@@ -52,6 +52,16 @@ export const normalizeReportRequest = (slug: ReportSlug, filters: ReportFilters)
   }
   for (const key of ["has_membership", "has_package"]) { if (request[key] === "true" || request[key] === "false") request[key] = request[key] === "true"; }
 
+  // Product Margin ranks by quantity sold, but its endpoint only ever orders
+  // by profit and takes no sort option - so the whole report is fetched in one
+  // go (is_export drops the server's LIMIT) and ranked in getReportRows.
+  // Sorting a single server page would order ten rows, not the report.
+  if (slug === "product-margin") {
+    request.is_export = true;
+    delete request.page;
+    delete request.limit;
+  }
+
   if (slug === "new-client-follow-up" && request.new_within_days === undefined) request.new_within_days = 7;
   if (slug === "cancellation-recovery" && request.cancelled_within_days === undefined) request.cancelled_within_days = 30;
   if (slug === "rebooking-rate" && request.rebooking_days === undefined) request.rebooking_days = 45;

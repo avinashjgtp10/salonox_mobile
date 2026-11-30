@@ -5,11 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -27,7 +23,7 @@ import {
   selectStaffScheduleSaveError,
   selectStaffScheduleSaving,
 } from "@/store/staff/staffSchedule.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { ScheduleDayEntry } from "@/types/staffSchedule";
 import { isValidStaffId } from "@/utils/staffIds";
 
@@ -135,7 +131,7 @@ const toBackendTime = (value: string | null) => {
 };
 
 export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
@@ -454,7 +450,7 @@ function TimeDropdownField({
   selectedValue: string | null;
   value: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   const anchorRef = useRef<View>(null);

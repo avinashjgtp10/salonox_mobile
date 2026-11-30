@@ -27,10 +27,10 @@ import {
   isValidPassword,
   PASSWORD_REQUIREMENT_MESSAGE,
 } from "@/utils/validation";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export default function StaffInviteAcceptScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const params = useLocalSearchParams<{ token?: string }>();
   const token = params.token ?? "";
   const dispatch = useAppDispatch();

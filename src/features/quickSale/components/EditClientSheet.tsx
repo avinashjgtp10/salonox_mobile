@@ -11,7 +11,7 @@ import {
   type ClientSheetFormErrors,
   type ClientSheetFormValues,
 } from "@/features/clients/components/ClientSheetForm";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { useAppToast } from "@/hooks/useAppToast";
 import { getApiErrorMessage } from "@/services/api";

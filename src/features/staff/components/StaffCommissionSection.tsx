@@ -1,10 +1,13 @@
 import { useRegionalPreferences } from "@/localization/preferences";
 import { Text } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import { DashboardRadius as Radius } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
+import { DateRangeField } from "@/components/ui/DateRangeField";
+import { staffCommissionsService } from "@/services/staffCommissions.service";
+import type { CommissionHistoryEntry } from "@/types/staffCommissions";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { fetchCommissionHistoryThunk } from "@/middleware/staff/staffCommissions.thunk";
@@ -52,6 +55,13 @@ export function StaffCommissionSection({
   const dispatch = useAppDispatch();
   const currentMonth = toMonthKey(new Date());
   const [month, setMonth] = useState(currentMonth);
+  // A custom date range takes over from the month stepper once one is picked;
+  // clearing it hands the section back to whichever month is selected.
+  const [range, setRange] = useState<{ startDate: string; endDate: string } | null>(null);
+  const [rangeEntries, setRangeEntries] = useState<CommissionHistoryEntry[]>([]);
+  const [rangeLoading, setRangeLoading] = useState(false);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const rangeRequest = useRef(0);
   const historyArgs = { month, staffId: staffId ?? undefined };
 
   const history = useAppSelector((state) =>
@@ -66,10 +76,39 @@ export function StaffCommissionSection({
   const historyError = useAppSelector((state) =>
     selectCommissionHistoryError(state, historyArgs),
   );
-  const monthTotal = history.reduce((sum, entry) => sum + entry.amount, 0);
+  const loadRange = useCallback(async (start: string, end: string) => {
+    if (!staffId || !isValidStaffId(staffId)) return;
+    const request = ++rangeRequest.current;
+    setRangeLoading(true);
+    setRangeError(null);
+    try {
+      const rows = await staffCommissionsService.getCommissionHistoryForRange(staffId, start, end);
+      if (request === rangeRequest.current) setRangeEntries(rows);
+    } catch {
+      if (request === rangeRequest.current) {
+        setRangeEntries([]);
+        setRangeError("Unable to load commission history for this date range.");
+      }
+    } finally {
+      if (request === rangeRequest.current) setRangeLoading(false);
+    }
+  }, [staffId]);
+
+  // Everything below reads these, so the month and the date range render
+  // through exactly the same list, totals and empty/error states.
+  const entries = range ? rangeEntries : history;
+  const total = entries.reduce((sum, entry) => sum + entry.amount, 0);
+  const loading = range ? rangeLoading : historyLoading;
+  const loaded = range ? !rangeLoading && !rangeError : historyLoaded;
+  const error = range ? rangeError : historyError;
+  const periodLabel = range
+    ? `${formatAppDate(new Date(range.startDate))} – ${formatAppDate(new Date(range.endDate))}`
+    : formatMonthLabel(month);
+  const monthTotal = total;
 
   useEffect(() => {
     if (
+      !range &&
       staffId &&
       isValidStaffId(staffId) &&
       !historyLoaded &&
@@ -77,11 +116,23 @@ export function StaffCommissionSection({
     ) {
       void dispatch(fetchCommissionHistoryThunk({ month, staffId }));
     }
-  }, [dispatch, staffId, month, historyLoaded, historyLoading]);
+  }, [dispatch, staffId, month, range, historyLoaded, historyLoading]);
 
   return (
     <StaffSectionCard pearlStyle={pearlStyle} title="Commission history">
-      <View style={styles.monthBar}>
+      <DateRangeField
+        startDate={range?.startDate ?? null}
+        endDate={range?.endDate ?? null}
+        maximumDate={new Date()}
+        disabled={loading}
+        onChange={(startDate, endDate) => {
+          setRange({ startDate, endDate });
+          void loadRange(startDate, endDate);
+        }}
+        onClear={() => { rangeRequest.current += 1; setRange(null); setRangeEntries([]); setRangeError(null); }}
+      />
+      {/* Hidden while a custom range is applied - the two would disagree. */}
+      {range ? null : <View style={styles.monthBar}>
         <TouchableOpacity
           accessibilityLabel="Previous month"
           accessibilityRole="button"
@@ -93,7 +144,7 @@ export function StaffCommissionSection({
         </TouchableOpacity>
         <View style={styles.monthCenter}>
           <Text style={styles.monthLabel}>{formatMonthLabel(month)}</Text>
-          {historyLoaded && history.length > 0 ? (
+          {loaded && entries.length > 0 ? (
             <Text style={styles.monthTotal}>
               Total {formatCurrency(monthTotal)}
             </Text>
@@ -113,20 +164,24 @@ export function StaffCommissionSection({
         >
           <Ionicons color={Colors.heading} name="chevron-forward" size={18} />
         </TouchableOpacity>
-      </View>
-      {historyError ? (
+      </View>}
+      {range && loaded && entries.length > 0 ? (
+        <Text style={styles.monthTotal}>Total {formatCurrency(total)}</Text>
+      ) : null}
+      {error ? (
         <StaffStateView
           actionLabel="Retry"
-          description={historyError}
-          onAction={() =>
-            staffId &&
-            void dispatch(fetchCommissionHistoryThunk({ month, staffId }))
-          }
+          description={error}
+          onAction={() => {
+            if (!staffId) return;
+            if (range) return void loadRange(range.startDate, range.endDate);
+            void dispatch(fetchCommissionHistoryThunk({ month, staffId }));
+          }}
           title="Unable to load commission history"
           variant="error"
         />
       ) : null}
-      {!historyError && historyLoading && !historyLoaded ? (
+      {!error && loading && !loaded ? (
         <StaffStateView
           description="Fetching commission history."
           loading
@@ -135,7 +190,7 @@ export function StaffCommissionSection({
       ) : null}
       {!historyError && historyLoaded && history.length === 0 ? (
         <StaffStateView
-          description={`No commissions earned in ${formatMonthLabel(month)}.`}
+          description={`No commissions earned in ${periodLabel}.`}
           title="No commission history"
         />
       ) : null}

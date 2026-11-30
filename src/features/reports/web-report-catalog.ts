@@ -45,7 +45,11 @@ export const WEB_REPORT_CATALOG = [
       },
       {
         "key": "membershipWalletUsed",
-        "label": "Membership"
+        "label": "Membership Wallet Used"
+      },
+      {
+        "key": "membershipLoyaltyUsed",
+        "label": "Membership Loyalty"
       },
       {
         "key": "packageUsed",
@@ -1889,6 +1893,14 @@ export const WEB_REPORT_CATALOG = [
       {
         "key": "read",
         "label": "Read"
+      },
+      {
+        "key": "deliveryRate",
+        "label": "Delivery Rate"
+      },
+      {
+        "key": "readRate",
+        "label": "Read Rate"
       },
       {
         "key": "failed",

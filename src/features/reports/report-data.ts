@@ -12,6 +12,16 @@ const asRows = (value: unknown): ReportRow[] =>
     ? value.filter((item): item is ReportRow => item !== null && typeof item === "object")
     : [];
 
+export const withWaCampaignRates = (rows: ReportRow[]): ReportRow[] => rows.map((row) => {
+  const sent = Number(row.sent);
+  const delivered = Number(row.delivered);
+  const read = Number(row.read);
+  const rate = (count: number) => sent > 0 && Number.isFinite(sent) && Number.isFinite(count)
+    ? Math.round(count / sent * 1000) / 10
+    : 0;
+  return { ...row, deliveryRate: rate(delivered), readRate: rate(read) };
+});
+
 // The client rating report's serviceRatings column arrives as a list of
 // objects, one per service the client rated. The table and the CSV both show
 // plain text, so it is rendered the way the web report's "Services Rated"
@@ -35,11 +45,20 @@ export const serviceRatingsLabel = (value: unknown): string => {
 export const getReportRows = (slug: ReportSlug, data: ReportData | null): ReportRow[] => {
   if (!data) return [];
   const rows = asRows(data.rows);
+  if (slug === "wa-marketing-campaign") return withWaCampaignRates(rows);
   // Flattened here rather than only at render time: reportColumns drops any
   // key whose values are objects, which is why this column never appeared.
   // Marketing Feedback & Ratings is the same report on the same endpoint,
   // listed under Marketing, so it needs the same row treatment.
   if (slug === "client-rating" || slug === "marketing-feedback") return rows.map((row) => ({ ...row, serviceRatings: serviceRatingsLabel(row.serviceRatings) }));
+  // Highest quantity sold first. The endpoint orders by profit and offers no
+  // sort option, so the ranking is applied here, over the whole report (see
+  // report-request: this one is fetched unpaginated). Profit breaks ties.
+  if (slug === "product-margin") {
+    return [...rows].sort((left, right) =>
+      Number(right.quantity ?? 0) - Number(left.quantity ?? 0)
+      || Number(right.profit ?? 0) - Number(left.profit ?? 0));
+  }
   if (slug !== "client-source") return rows;
   const total = rows.reduce((sum, row) => sum + Number(row.clients || 0), 0);
   return rows.map(row => {
@@ -109,13 +128,13 @@ export const humanizeReportKey = (key: string) =>
   key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (letter) => letter.toUpperCase());
 
 const currencyKey = /(amount|revenue|price|sale|spend|cost|profit|balance|payout|earned|value|tax|total|paid|due|commission|pay|avgticket)$/i;
-const percentKey = /(pct|percent)$/i;
+const percentKey = /(pct|percent|deliveryRate|readRate)$/i;
 // Money fields whose names don't end in one of the words above. Each is shown
 // with formatAmount (₹, 2 decimals) in the matching web report.
 const MONEY_KEYS = new Set([
   "amountDeducted", "avgBill", "avgSpendPerClient", "baseSalary", "billAverage", "bonus",
   "pending", "cashExpense", "collected", "deductions", "ewalletUsed", "inStoreCash", "membershipWalletUsed",
-  "packageUsed", "paidOut", "referralCreditUsed", "revenueGenerated", "salaryAdvance", "tips",
+  "packageUsed", "paidOut", "referralCreditUsed", "revenueGenerated", "salaryAdvance", "tips", "membershipLoyaltyUsed",
   "totalAmountCollected", "totalBilled", "totalCashExpense", "totalCollected", "totalDiscount",
   "totalDiscountGiven", "totalEwallet", "totalGst", "totalLoyaltyGiven", "totalMembership",
   "totalNetPayroll", "totalPackage", "totalPending", "totalReceived", "totalReferral",
@@ -209,10 +228,4 @@ export const formatReportValue = (key: string, value: unknown, multilineDate = f
     return "—";
   }
   return String(value);
-};
-
-export const getReportRowKey = (row: ReportRow, index: number) => {
-  const candidate = row.id ?? row.saleId ?? row.clientId ?? row.productId
-    ?? row.staffId ?? row.appointmentId ?? row.invoiceNo;
-  return candidate ? `${String(candidate)}-${index}` : `report-row-${index}`;
 };

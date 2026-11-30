@@ -4,12 +4,9 @@ import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -28,7 +25,7 @@ export function ProfileCard({
   subtitle: string;
   title: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -51,7 +48,7 @@ export function ProfileCard({
 }
 
 export function ProfileSubsection({ children, title }: { children: ReactNode; title: string }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -64,7 +61,7 @@ export function ProfileSubsection({ children, title }: { children: ReactNode; ti
 }
 
 export function FieldGrid({ children }: { children: ReactNode }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return <View style={styles.fieldGrid}>{children}</View>;
@@ -83,7 +80,7 @@ export function FieldBox({
   label: string;
   value: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (

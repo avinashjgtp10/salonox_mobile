@@ -2,7 +2,7 @@ import { pearlBookingFields } from "@/features/appointments/styles/pearlBookingF
 import { Text } from "@/components/ui/AppTypography";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { todayIsoDate, validateDate } from "@/features/appointments/utils/appointmentDateTime";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { formatAppDate } from "@/utils/dateTime";
 import { Ionicons } from "@expo/vector-icons";
 import { AppDatePickerModal } from "@/components/ui/AppDatePickerModal";
@@ -18,7 +18,7 @@ export function AppointmentDateField({
   onChange: (value: string) => void;
   value: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => pearlBookingFields(createStyles(Colors)), [Colors]);
   const [visible, setVisible] = useState(false);
   // No minimumDate: any past or future date can be booked, so the picker must

@@ -13,15 +13,16 @@ import { AppBackButton, AppBackButtonPlaceholder } from "@/components/ui/AppBack
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { useAppToast } from "@/hooks/useAppToast";
 import { deleteBrandThunk, fetchBrandsThunk } from "@/middleware/product/product.thunk";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { Brand } from "@/types/product";
 
 export default function BrandsScreen() {
-  const Colors = useThemeColors(); const styles = useMemo(() => createStyles(Colors), [Colors]);
+  const Colors = usePearlColors(); const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch(); const toast = useAppToast(); const insets = useSafeAreaInsets(); const state = useAppSelector((root) => root.product); const [query, setQuery] = useState("");
   useEffect(() => { void dispatch(fetchBrandsThunk(undefined)); }, [dispatch]);
   const brands = useMemo(() => state.brands.filter((brand) => brand.name.toLowerCase().includes(query.trim().toLowerCase())), [query, state.brands]);
