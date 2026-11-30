@@ -24,7 +24,6 @@ import {
   staffUi,
 } from "../components/StaffPearl";
 import { formatCurrency } from "@/utils/currency";
-import { maskPhone } from "@/utils/maskPhone";
 import { useAppToast } from "@/hooks/useAppToast";
 import { STAFF_MODULE_SECTIONS } from "../constants/staffModule.constants";
 export default function StaffProfileScreen() {
@@ -59,12 +58,7 @@ export default function StaffProfileScreen() {
       }}
     >
       <Text translate style={[staffUi.muted, { width: "28%" }]}>{label}</Text>
-      {/* One line always: a long value (email, a shift range) shrinks to fit
-          instead of wrapping onto the next row or running past the card. */}
       <Text
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
         style={[staffUi.rowTitle, { flex: 1, minWidth: 0, textAlign: "right" }]}
       >
         {value || "—"}
@@ -261,8 +255,15 @@ export default function StaffProfileScreen() {
               {tab === "Details" ? (
                 <>
                   <View style={staffUi.formCard}>
-                    {row("Phone", maskPhone(member.phone))}
+                    {row("Full name", member.name)}
+                    {row("Mobile number", [member.phoneCountryCode, member.phone].filter(value => value && value !== "-").join(" "))}
                     {row("Email", member.email)}
+                    {row("Gender", member.gender)}
+                    {row("Date of birth", member.birthdayDay && member.birthdayMonth
+                      ? `${String(member.birthdayDay).padStart(2, "0")}/${String(member.birthdayMonth).padStart(2, "0")}`
+                      : "Not added")}
+                    {row("Staff ID", member.employeeCode ?? "")}
+                    {row("Designation", member.designation ?? "")}
                     {row("Joined", member.joiningDate)}
                     {/* Shift comes from the schedule configured on the web app,
                         not the staff list payload, so it can differ per day. */}
@@ -275,13 +276,19 @@ export default function StaffProfileScreen() {
                         : row("Shift", member.workingHours?.trim() && member.workingHours !== "-"
                             ? member.workingHours
                             : "Not scheduled")}
-                    {row(
-                      "Address",
-                      member.address ??
-                        details.addresses[0]?.addressLine ??
-                        "Not added",
-                    )}
+                    {row("Address", member.address || details.addresses[0]?.addressLine || "Not added")}
+                    {row("Notes", member.notes)}
                   </View>
+                  {details.addresses.length ? (
+                    <View style={staffUi.formCard}>
+                      {details.addresses.map(address => (
+                        <View key={address.id}>
+                          {row(address.type, [address.addressLine, address.city, address.state, address.postalCode, address.country]
+                            .filter(value => value && value !== "-").join(", "))}
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                   <Text translate style={staffUi.heading}>Emergency contact</Text>
                   <View style={staffUi.formCard}>
                     {details.emergencyContactListState?.loading ? (
@@ -292,6 +299,9 @@ export default function StaffProfileScreen() {
                         <View key={c.id}>
                           <Text style={staffUi.rowTitle}>{c.fullName}</Text>
                           <Text style={staffUi.muted}>{c.phone}</Text>
+                          {c.email ? <Text style={staffUi.muted}>{c.email}</Text> : null}
+                          {c.relationship ? <Text style={staffUi.muted}>{c.relationship}</Text> : null}
+                          {c.address ? <Text style={staffUi.muted}>{c.address}</Text> : null}
                         </View>
                       ))
                     ) : (
