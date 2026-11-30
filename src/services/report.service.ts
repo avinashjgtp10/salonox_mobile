@@ -238,7 +238,22 @@ export const reportService = {
       request,
     );
 
-    return unwrap<GenericReportResponse>(response);
+    const report = unwrap<GenericReportResponse>(response);
+    if (endpoint !== REPORT.SALES_SUMMARY || !Array.isArray(report.rows)) return report;
+    const rows = await Promise.all(report.rows.map(async (row) => {
+      const item = row as Record<string, unknown>;
+      if (!item.id || toReportNumber(item.membershipWalletUsed) <= 0) return row;
+      const detailResponse = await api.get<ApiResponse<unknown>>(
+        `${getReportApiOrigin()}${REPORT.SALES_SUMMARY_DETAIL(String(item.id))}`,
+      );
+      const detail = unwrap<SalesSummaryDetailResponse>(detailResponse);
+      return detail.payment ? {
+        ...item,
+        membershipWalletUsed: detail.payment.membershipWalletUsed,
+        membershipLoyaltyUsed: detail.payment.membershipDiscountUsed ?? 0,
+      } : row;
+    }));
+    return { ...report, rows };
   },
 
   async getSalesSummaryDetail(saleId: string): Promise<SalesSummaryDetailResponse> {
