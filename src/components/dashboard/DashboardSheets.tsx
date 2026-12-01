@@ -23,7 +23,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectClearingAllNotifications, selectNotifications, selectNotificationsListLoading } from "@/store/notification/notification.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
 import type { NotificationItem } from "@/types/notification";
-import { resolveNotificationRoute } from "@/utils/notificationRouting";
+import { resolveNotificationCardRoute } from "@/utils/notificationRouting";
 import { hasInventoryPermission } from "@/utils/permissions";
 import { getUserBusinessName, getUserFullName, getUserInitials } from "@/utils/userProfile";
 import { ApiError, getApiErrorMessage } from "@/services/api";
@@ -63,10 +63,15 @@ export function NotificationsSheet({ visible, onClose }: { visible: boolean; onC
     if (visible) void dispatch(fetchNotificationsThunk({ refresh: true }));
   }, [dispatch, visible]);
 
-  const openOne = (item: NotificationItem) => {
-    void dispatch(removeLocalNotificationThunk(item.id));
-    onClose();
-    afterClose(() => router.push(resolveNotificationRoute(item)));
+  const openOne = async (item: NotificationItem) => {
+    try {
+      const route = await resolveNotificationCardRoute(item);
+      void dispatch(removeLocalNotificationThunk(item.id));
+      onClose();
+      afterClose(() => router.push(route));
+    } catch (error) {
+      toast.showError(error instanceof Error ? error.message : "Could not open invoice.");
+    }
   };
 
   const markAllRead = () => {
