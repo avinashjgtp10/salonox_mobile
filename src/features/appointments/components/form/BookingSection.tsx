@@ -1,6 +1,6 @@
 import { Text } from "@/components/ui/AppTypography";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { useMemo } from "react";
 import { View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
@@ -21,7 +21,7 @@ export function BookingSection({
   icon?: keyof typeof Ionicons.glyphMap;
   subtitle?: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -31,8 +31,8 @@ export function BookingSection({
           <View style={styles.bookingSectionHeading}>
             {icon ? <View style={styles.bookingSectionIcon}><Ionicons name={icon} size={19} color={Colors.primaryText} /></View> : null}
             <View style={styles.bookingSectionCopy}>
-              <Text style={styles.bookingSectionTitle}>{title}</Text>
-              {subtitle ? <Text style={styles.bookingSectionSubtitle}>{subtitle}</Text> : null}
+              <Text translate style={styles.bookingSectionTitle}>{title}</Text>
+              {subtitle ? <Text translate style={styles.bookingSectionSubtitle}>{subtitle}</Text> : null}
             </View>
           </View>
           {action}

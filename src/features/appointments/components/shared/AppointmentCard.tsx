@@ -1,6 +1,7 @@
+import { useRegionalPreferences } from "@/localization/preferences";
 import { Text } from "@/components/ui/AppTypography";
 import { useClientPrivacy } from "@/hooks/useClientPrivacy";
-import { getAppointmentBillLabel } from "@/utils/clientPrivacy";
+import { getAppointmentInvoiceLabel } from "@/utils/clientPrivacy";
 import { ClientAvatar } from "@/features/appointments/components/shared/ClientAvatar";
 import { MetaPill } from "@/features/appointments/components/shared/MetaPill";
 import { StatusBadge } from "@/features/appointments/components/shared/StatusBadge";
@@ -8,7 +9,7 @@ import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { formatTimeLabel } from "@/features/appointments/utils/appointmentDateTime";
 import { formatCurrency } from "@/features/appointments/utils/appointmentForm";
 import { getJobCardItems, getJobCardStatus } from "@/features/appointments/utils/jobCard";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentListItem } from "@/types/appointment";
 import type { Href } from "expo-router";
 import { router } from "expo-router";
@@ -30,8 +31,10 @@ export function AppointmentCard({
   showJobCard?: boolean;
   showPaymentStatus?: boolean;
 }) {
-  const { staffMode, clientName } = useClientPrivacy();
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const { staffMode, clientName, billLabel } = useClientPrivacy();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const route = detailRoute?.(appointment.id) ?? (`/appointments/${appointment.id}` as Href);
   const jobCardItems = showJobCard ? getJobCardItems(appointment) : [];
@@ -51,10 +54,10 @@ export function AppointmentCard({
             <ClientAvatar name={clientName(appointment.clientName)} />
             <View style={styles.clientCopy}>
               <Text numberOfLines={1} style={styles.cardTitle}>
-                {staffMode ? getAppointmentBillLabel(appointment) : appointment.clientName}
+                {staffMode ? billLabel(appointment) : appointment.clientName}
               </Text>
               <Text numberOfLines={1} style={styles.cardSubtitle}>
-                {staffMode ? `${clientName(appointment.clientName)} · ${appointment.serviceName}` : appointment.serviceName}
+                {staffMode && getAppointmentInvoiceLabel(appointment) ? `${clientName(appointment.clientName)} · ${appointment.serviceName}` : appointment.serviceName}
               </Text>
             </View>
           </View>

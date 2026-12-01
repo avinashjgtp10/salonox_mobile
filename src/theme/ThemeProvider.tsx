@@ -11,8 +11,11 @@ import {
   type PropsWithChildren,
 } from "react";
 
-import { getDashboardColors, type AppColorScheme, type ThemeColors } from "@/constants/theme";
+import { getDashboardColors, type AppColorScheme, type ThemeColors } from "@/theme/colors";
 import { themeStorage } from "@/services/themeStorage";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { setStatusBarStyle } from "expo-status-bar";
+import { setActivePearlPalette } from "@/components/auth/pearl/themedStyles";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -27,6 +30,7 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export function ThemeProvider({ children }: PropsWithChildren) {
+  const { language } = useRegionalPreferences();
   const [mode, setModeState] = useState<ThemeMode>("light");
   const [systemScheme, setSystemScheme] = useState<AppColorScheme>(
     () => Appearance.getColorScheme() ?? "light",
@@ -64,12 +68,16 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
   const scheme: AppColorScheme = mode === "system" ? systemScheme : mode;
   const colors = useMemo(() => getDashboardColors(scheme), [scheme]);
+  setActivePearlPalette(scheme);
 
   useEffect(() => {
     if (Platform.OS === "android") {
+      // Only the icon/button style: under edge-to-edge the navigation bar is
+      // transparent and setBackgroundColorAsync is a no-op that warns.
       NavigationBar.setStyle(scheme === "dark" ? "light" : "dark");
-      NavigationBar.setBackgroundColorAsync(colors.bg).catch(() => {});
     }
+
+    setStatusBarStyle(scheme === "dark" ? "light" : "dark");
 
     SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
   }, [colors.bg, scheme]);
@@ -86,7 +94,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 
   return (
     <ThemeContext.Provider value={value}>
-      <View style={[styles.fill, { backgroundColor: colors.bg }]}>{children}</View>
+      <View style={[styles.fill, { backgroundColor: colors.bg, direction: language === "ar" ? "rtl" : "ltr" }]}>{children}</View>
     </ThemeContext.Provider>
   );
 }

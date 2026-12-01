@@ -26,14 +26,6 @@ export type AppointmentBackendStatus =
   | "no_show"
   | "deleted";
 
-export type AppointmentPaymentMethod =
-  | "Cash"
-  | "Card"
-  | "UPI"
-  | "Wallet"
-  | "Bank Transfer"
-  | "Other";
-
 export type AppointmentApiClient = {
   email?: string | null;
   first_name?: string | null;
@@ -230,6 +222,8 @@ export type AppointmentListItem = {
   cancelledAt: string | null;
   cancellationReason: string;
   clientEmail: string;
+  /** Salon-scoped client code (web: client_code); shown to staff in place of the invoice number. */
+  clientCode: string | null;
   clientId: string;
   clientName: string;
   createdAt: string | null;
@@ -311,6 +305,13 @@ export type CreateAppointmentRequest = {
   }[];
   payment_method?: string;
   price?: number;
+  /**
+   * Where the booking came from. "quick_sale" tells the backend this was
+   * booked and checked out in one step, so it suppresses its "New Appointment
+   * Booked" push and only the checkout's "Payment Complete" one is sent —
+   * same as the web app.
+   */
+  source?: "calendar" | "quick_sale";
   product_items?: {
     category_id?: string;
     name: string;

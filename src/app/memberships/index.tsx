@@ -1,3 +1,6 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
@@ -11,7 +14,8 @@ import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, TouchableOpac
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { deleteMembershipThunk, fetchMembershipsThunk } from "@/middleware/membership/membership.thunk";
@@ -29,7 +33,13 @@ import {
   selectMembershipsTotal,
 } from "@/store/membership/membership.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
+import {
+  getMembershipAppliesToLabel,
+  getMembershipMeta,
+  getMembershipPricingType,
+  getMembershipTypeLabel,
+} from "@/features/membership/membershipMeta";
 import type { Membership } from "@/types/membership";
 import { formatAppDate } from "@/utils/dateTime";
 import { formatCurrency as formatMoney } from "@/utils/currency";
@@ -54,7 +64,9 @@ const filterMemberships = (items: Membership[], filter: FilterKey) => {
 };
 
 function SkeletonCard() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.card}>
@@ -69,33 +81,69 @@ function SkeletonCard() {
 }
 
 function EmptyState({ filter, onCreate }: { filter: FilterKey; onCreate: () => void }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.emptyCard}>
       <View style={styles.emptyIcon}>
         <Ionicons name="diamond-outline" size={30} color={Colors.primaryText} />
       </View>
-      <Text style={styles.emptyTitle}>No memberships found</Text>
-      <Text style={styles.emptyText}>
+      <Text translate style={styles.emptyTitle}>No memberships found</Text>
+      <Text translate style={styles.emptyText}>
         {filter === "All"
           ? "Create polished salon plans with benefits, validity, and online redemption."
           : "No plans match this status yet."}
       </Text>
       {filter === "All" ? (
         <TouchableOpacity activeOpacity={0.88} onPress={onCreate} style={styles.emptyButton}>
-          <Text style={styles.emptyButtonText}>Create Membership</Text>
+          <Text translate style={styles.emptyButtonText}>Create Membership</Text>
         </TouchableOpacity>
       ) : null}
     </View>
   );
 }
 
+/**
+ * The plan's benefit, one line per entry — a loyalty ladder lists every tier,
+ * the other two types describe the single benefit they grant.
+ */
+const getBenefitLines = (membership: Membership) => {
+  const type = getMembershipPricingType(membership);
+
+  if (type === "loyalty") {
+    return (membership.loyaltyTiers ?? []).map(
+      (tier) => `${tier.thresholdValue} visits → ${tier.discountPercent}% off`,
+    );
+  }
+
+  if (type === "percentage") {
+    const percent = membership.discountPercent ?? 0;
+
+    return membership.benefitType === "validity"
+      ? [`${percent}% off every eligible bill until expiry`]
+      : [
+          `${percent}% off every eligible bill`,
+          `${formatMoney(membership.discountBalance ?? membership.price)} discount balance`,
+        ];
+  }
+
+  const meta = getMembershipMeta(membership);
+  const bonus = meta.bonusCredit ?? 0;
+
+  return [
+    `${formatMoney(membership.price + bonus)} wallet value`,
+    ...(bonus > 0 ? [`includes ${formatMoney(bonus)} bonus credit`] : []),
+  ];
+};
+
 function MembershipCard({
   expanded,
   isDeleting,
   membership,
   onDelete,
+  onEdit,
   onToggleExpanded,
   onView,
 }: {
@@ -103,13 +151,17 @@ function MembershipCard({
   isDeleting: boolean;
   membership: Membership;
   onDelete: () => void;
+  onEdit: () => void;
   onToggleExpanded: () => void;
   onView: () => void;
 }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const status = getStatus(membership);
-  const benefits = membership.includedServices.map((service) => service.serviceName);
+  const isLoyalty = getMembershipPricingType(membership) === "loyalty";
+  const benefits = getBenefitLines(membership);
   const visibleBenefits = expanded ? benefits : benefits.slice(0, 2);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -121,7 +173,7 @@ function MembershipCard({
         </View>
         <View style={styles.cardTitleWrap}>
           <Text numberOfLines={1} style={styles.cardTitle}>{membership.name}</Text>
-          <Text style={styles.cardSubtitle}>{membership.sessionType} membership</Text>
+          <Text style={styles.cardSubtitle}>{`${getMembershipTypeLabel(membership)} · ${getMembershipAppliesToLabel(membership)}`}</Text>
         </View>
         <TouchableOpacity activeOpacity={0.82} onPress={() => setMenuOpen(true)} style={styles.iconMenu}>
           {isDeleting ? <ActivityIndicator color={Colors.error} size="small" /> : <Ionicons name="ellipsis-horizontal" size={18} color={Colors.text2} />}
@@ -129,14 +181,15 @@ function MembershipCard({
       </View>
 
       <View style={styles.metricGrid}>
-        <Metric label="Price" value={formatMoney(membership.price)} />
-        <Metric label="Validity" value={membership.validFor} />
+        {/* A loyalty plan is free and evergreen — it has neither a fee nor an expiry. */}
+        <Metric label={isLoyalty ? "Joining" : "Price"} value={isLoyalty ? "Free" : formatMoney(membership.price)} />
+        <Metric label="Validity" value={isLoyalty ? "No expiry" : membership.validFor} />
         <Metric label="Clients" value="Not tracked" />
         <Metric label="Updated" value={formatDate(membership.updatedAt)} />
       </View>
 
       <View style={styles.benefitsWrap}>
-        <Text style={styles.sectionMini}>Included Benefits</Text>
+        <Text translate style={styles.sectionMini}>Benefits</Text>
         {visibleBenefits.length > 0 ? (
           visibleBenefits.map((benefit) => (
             <View key={benefit} style={styles.benefitRow}>
@@ -145,7 +198,7 @@ function MembershipCard({
             </View>
           ))
         ) : (
-          <Text style={styles.mutedText}>No benefits added yet</Text>
+          <Text translate style={styles.mutedText}>No benefits added yet</Text>
         )}
         {benefits.length > 2 ? (
           <TouchableOpacity activeOpacity={0.8} onPress={onToggleExpanded} style={styles.viewMoreButton}>
@@ -166,6 +219,7 @@ function MembershipCard({
           <Pressable style={styles.menuSheet}>
             <Text style={styles.menuTitle}>{membership.name}</Text>
             <MenuAction icon="eye-outline" label="View" onPress={() => { setMenuOpen(false); onView(); }} />
+            <MenuAction icon="create-outline" label="Edit" onPress={() => { setMenuOpen(false); onEdit(); }} />
             <MenuAction danger icon="trash-outline" label="Delete" onPress={() => { setMenuOpen(false); onDelete(); }} />
           </Pressable>
         </Pressable>
@@ -175,29 +229,35 @@ function MembershipCard({
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.metricBox}>
       <Text numberOfLines={1} style={styles.metricValue}>{value}</Text>
-      <Text style={styles.metricLabel}>{label}</Text>
+      <Text translate style={styles.metricLabel}>{label}</Text>
     </View>
   );
 }
 
 function MenuAction({ danger, icon, label, onPress }: { danger?: boolean; icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <TouchableOpacity activeOpacity={0.84} onPress={onPress} style={styles.menuAction}>
       <Ionicons name={icon} size={18} color={danger ? Colors.error : Colors.primaryText} />
-      <Text style={[styles.menuActionText, danger && { color: Colors.error }]}>{label}</Text>
+      <Text translate style={[styles.menuActionText, danger && { color: Colors.error }]}>{label}</Text>
     </TouchableOpacity>
   );
 }
 
 function MembershipsScreenContent() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
@@ -263,14 +323,12 @@ function MembershipsScreenContent() {
         keyExtractor={(item) => item.id}
         onEndReached={loadMore}
         onEndReachedThreshold={0.35}
-        refreshControl={<RefreshControl colors={[Colors.primary]} tintColor={Colors.primary} refreshing={refreshing} onRefresh={refresh} />}
+        refreshControl={<RefreshControl colors={[pearl.accent]} tintColor={pearl.accent} refreshing={refreshing} onRefresh={refresh} />}
         ListHeaderComponent={
           <View>
             <View style={styles.headerRow}>
-              <TouchableOpacity activeOpacity={0.84} hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace("/more" as Href))} style={styles.headerButton}>
-                <Ionicons name="arrow-back" size={18} color={Colors.primaryText} />
-              </TouchableOpacity>
-              <Text style={styles.title}>Memberships</Text>
+              <AppBackButton activeOpacity={0.84} hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace("/more" as Href))} />
+              <Text translate style={styles.title}>Memberships</Text>
               <View style={styles.headerButtonGhost} />
             </View>
             <TourView tourId="search" style={styles.searchWrap}>
@@ -306,10 +364,10 @@ function MembershipsScreenContent() {
           ) : error && items.length === 0 ? (
             <View style={styles.emptyCard}>
               <Ionicons name="cloud-offline-outline" size={32} color={Colors.error} />
-              <Text style={styles.emptyTitle}>Unable to load memberships</Text>
-              <Text style={styles.emptyText}>{error}</Text>
+              <Text translate style={styles.emptyTitle}>Unable to load memberships</Text>
+              <Text translate style={styles.emptyText}>{error}</Text>
               <TouchableOpacity activeOpacity={0.84} onPress={refresh} style={styles.emptyButton}>
-                <Text style={styles.emptyButtonText}>Retry</Text>
+                <Text translate style={styles.emptyButtonText}>Retry</Text>
               </TouchableOpacity>
             </View>
           ) : isEmpty || visibleItems.length === 0 ? (
@@ -338,6 +396,7 @@ function MembershipsScreenContent() {
             isDeleting={deletingIds.includes(item.id)}
             membership={item}
             onDelete={() => setDeleteTarget(item)}
+            onEdit={() => router.push(`/memberships/${item.id}/edit` as Href)}
             onToggleExpanded={() => setExpandedIds((ids) => (ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id]))}
             onView={() => router.push(`/memberships/${item.id}` as Href)}
           />
@@ -364,13 +423,15 @@ function MembershipsScreenContent() {
 }
 
 function SummaryCard({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.summaryCard}>
       <View style={styles.summaryIcon}><Ionicons name={icon} size={16} color={Colors.primaryText} /></View>
       <Text numberOfLines={1} style={styles.summaryValue}>{value}</Text>
-      <Text numberOfLines={1} style={styles.summaryLabel}>{label}</Text>
+      <Text translate numberOfLines={1} style={styles.summaryLabel}>{label}</Text>
     </View>
   );
 }

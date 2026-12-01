@@ -1,3 +1,5 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
@@ -10,7 +12,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { useAppForeground } from "@/hooks/useAppForeground";
 import { appAlert } from "@/services/appAlert";
@@ -37,9 +40,9 @@ import {
   selectCurrentStaffLoading,
 } from "@/store/staff/staff.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { NotificationItem } from "@/types/notification";
-import { resolveNotificationRoute } from "@/utils/notificationRouting";
+import { resolveNotificationCardRoute } from "@/utils/notificationRouting";
 
 const getNotificationIconMap = (
   Colors: ThemeColors,
@@ -82,7 +85,7 @@ const getResponsiveTitleSize = (width = 393) =>
   width < 360 ? AppLayout.headerTitleFontSize - 2 : AppLayout.headerTitleFontSize;
 
 function NotificationSkeleton() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(Colors, width), [Colors, width]);
 
@@ -108,7 +111,7 @@ function NotificationRow({
   onPress: () => void;
   showDetailMeta?: boolean;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const iconConfig = getNotificationIcon(notification.type, Colors);
 
@@ -123,7 +126,7 @@ function NotificationRow({
       </View>
       <View style={styles.copy}>
         <View style={styles.titleRow}>
-          <Text numberOfLines={1} style={styles.title}>
+          <Text translate numberOfLines={1} style={styles.title}>
             {notification.title}
           </Text>
           {!notification.isRead ? <View style={styles.unreadDot} /> : null}
@@ -140,12 +143,12 @@ function NotificationRow({
               <Text style={styles.metaPillText}>{notification.type || "general"}</Text>
             </View>
             <View style={styles.metaPill}>
-              <Text style={styles.metaPillText}>{notification.isRead ? "Read" : "Unread"}</Text>
+              <Text translate style={styles.metaPillText}>{notification.isRead ? "Read" : "Unread"}</Text>
             </View>
           </View>
         ) : null}
       </View>
-      {isMarking ? <ActivityIndicator color={Colors.primaryText} size="small" /> : null}
+      {isMarking ? <ActivityIndicator color={pearl.accentDeep} size="small" /> : null}
     </TouchableOpacity>
   );
 }
@@ -163,7 +166,7 @@ export default function NotificationsScreen({
   routeScope?: "owner" | "staff";
   showDetailMeta?: boolean;
 } = {}) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const notifications = useAppSelector(selectNotifications);
@@ -177,11 +180,13 @@ export default function NotificationsScreen({
   const currentStaff = useAppSelector(selectCurrentStaff);
   const currentStaffError = useAppSelector(selectCurrentStaffError);
   const currentStaffLoading = useAppSelector(selectCurrentStaffLoading);
+  const { isAuthenticated, user } = useAuth();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [filter, setFilter] = useState<"all" | "unread">("unread");
   const staffIdentityReady = !requireStaffIdentity || Boolean(currentStaff?.id);
+  const staffProfilePending = requireStaffIdentity && isAuthenticated && Boolean(user?.id) && !currentStaff?.id && !currentStaffError;
   const blockingError =
-    requireStaffIdentity && !currentStaff?.id && !currentStaffLoading
+    requireStaffIdentity && !currentStaff?.id && !currentStaffLoading && !staffProfilePending
       ? currentStaffError ?? "Staff profile is not available for this session."
       : error;
 
@@ -233,13 +238,17 @@ export default function NotificationsScreen({
     router.replace(backFallback);
   };
 
-  const handlePressNotification = (notification: NotificationItem) => {
+  const handlePressNotification = async (notification: NotificationItem) => {
     if (!notification.isRead) {
       void dispatch(markNotificationReadThunk(notification.id));
     }
 
     if (enableDeepLinks) {
-      router.push(resolveNotificationRoute(notification, routeScope));
+      try {
+        router.push(await resolveNotificationCardRoute(notification, routeScope));
+      } catch (error) {
+        appAlert.alert("Could not open invoice", error instanceof Error ? error.message : "Please try again.");
+      }
     }
   };
 
@@ -263,10 +272,8 @@ export default function NotificationsScreen({
       <AppStatusBar />
 
       <View style={styles.header}>
-        <TouchableOpacity activeOpacity={0.84} hitSlop={12} onPress={handleBack} style={styles.iconButton}>
-          <Ionicons name="arrow-back" size={18} color={Colors.primaryText} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{routeScope === "staff" ? "My Appointment Activity" : "Notifications"}</Text>
+        <AppBackButton activeOpacity={0.84} hitSlop={12} onPress={handleBack} />
+        <Text translate style={styles.headerTitle}>{routeScope === "staff" ? "My Appointment Activity" : "Notifications"}</Text>
         <View style={styles.headerActions}>
           <TouchableOpacity
             activeOpacity={0.84}
@@ -275,9 +282,9 @@ export default function NotificationsScreen({
             style={[styles.markAllButton, (unreadCount === 0 || markingAllRead) && styles.markAllButtonDisabled]}
           >
             {markingAllRead ? (
-              <ActivityIndicator color={Colors.primaryText} size="small" />
+              <ActivityIndicator color={pearl.accentDeep} size="small" />
             ) : (
-              <Text style={styles.markAllButtonText}>Mark all read</Text>
+              <Text translate style={styles.markAllButtonText}>Mark all read</Text>
             )}
           </TouchableOpacity>
           <TouchableOpacity
@@ -289,7 +296,7 @@ export default function NotificationsScreen({
             style={[styles.markAllButton, (notifications.length === 0 || clearingAll) && styles.markAllButtonDisabled]}
           >
             {clearingAll ? <ActivityIndicator color={Colors.error} size="small" /> : (
-              <Text style={styles.clearAllButtonText}>Clear all</Text>
+              <Text translate style={styles.clearAllButtonText}>Clear all</Text>
             )}
           </TouchableOpacity>
         </View>
@@ -306,7 +313,7 @@ export default function NotificationsScreen({
         />
       </View>
 
-      {(loading || (requireStaffIdentity && currentStaffLoading)) && notifications.length === 0 ? (
+      {(loading || currentStaffLoading || staffProfilePending) && notifications.length === 0 ? (
         <View style={styles.listContent}>
           {Array.from({ length: 5 }).map((_, index) => (
             <NotificationSkeleton key={`notification-skeleton-${index}`} />
@@ -333,10 +340,10 @@ export default function NotificationsScreen({
           }
           refreshControl={
             <RefreshControl
-              colors={[Colors.primary]}
+              colors={[pearl.accent]}
               onRefresh={() => refresh({ refresh: true })}
               refreshing={refreshing}
-              tintColor={Colors.primary}
+              tintColor={pearl.accent}
             />
           }
           renderItem={({ item }) => (
@@ -511,3 +518,4 @@ const createStyles = (Colors: ThemeColors, width = 393) => StyleSheet.create({
     width: "45%",
   },
 });
+import { useAuth } from "@/context/AuthContext";

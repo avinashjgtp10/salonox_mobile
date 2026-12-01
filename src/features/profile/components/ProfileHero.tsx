@@ -6,13 +6,10 @@ import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { formatValue } from "@/features/profile/utils/profileFormat";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { UserProfile } from "@/types/profile";
 
 type ProfileHeroProps = {
@@ -24,7 +21,7 @@ type ProfileHeroProps = {
 };
 
 export function ProfileHero({ avatarUri, initials, isUploadingAvatar, onChangePhoto, profile }: ProfileHeroProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -64,7 +61,7 @@ export function ProfileHero({ avatarUri, initials, isUploadingAvatar, onChangePh
         {profile.isVerified ? (
           <View style={styles.verifiedBadge}>
             <Ionicons name="checkmark-circle" size={12} color={Colors.success} />
-            <Text style={styles.verifiedBadgeText}>Verified</Text>
+            <Text translate style={styles.verifiedBadgeText}>Verified</Text>
           </View>
         ) : null}
       </View>

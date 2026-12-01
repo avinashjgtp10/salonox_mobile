@@ -1,3 +1,4 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,13 +8,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { ProfileHeader } from "@/features/profile/components/ProfileHeader";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 type ProfileStateViewProps =
   | { kind: "loading" }
@@ -21,7 +19,7 @@ type ProfileStateViewProps =
   | { kind: "empty"; onRetry: () => void };
 
 export function ProfileStateView(props: ProfileStateViewProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -31,7 +29,7 @@ export function ProfileStateView(props: ProfileStateViewProps) {
         <ProfileHeader />
         {props.kind === "loading" ? (
           <View style={styles.centeredContent}>
-            <ActivityIndicator size="large" color={Colors.primaryText} />
+            <ActivityIndicator size="large" color={pearl.accentDeep} />
           </View>
         ) : (
           <View style={styles.card}>
@@ -44,7 +42,7 @@ export function ProfileStateView(props: ProfileStateViewProps) {
                 <Ionicons name="person-outline" size={26} color={Colors.primaryText} />
               </View>
             )}
-            <Text style={styles.title}>
+            <Text translate style={styles.title}>
               {props.kind === "error" ? "Unable to load profile" : "Profile not available"}
             </Text>
             <Text style={styles.subtitle}>
@@ -53,7 +51,7 @@ export function ProfileStateView(props: ProfileStateViewProps) {
                 : "We couldn't find profile details for your account."}
             </Text>
             <TouchableOpacity activeOpacity={0.85} onPress={props.onRetry} style={styles.button}>
-              <Text style={styles.buttonText}>{props.kind === "error" ? "Retry" : "Reload"}</Text>
+              <Text translate style={styles.buttonText}>{props.kind === "error" ? "Retry" : "Reload"}</Text>
             </TouchableOpacity>
           </View>
         )}

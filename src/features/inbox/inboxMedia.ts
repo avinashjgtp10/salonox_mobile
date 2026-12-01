@@ -1,7 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Linking } from "react-native";
-import { getFreshAccessToken } from "@/services/api";
+import { api, getFreshAccessToken } from "@/services/api";
 
 const EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
@@ -17,6 +17,22 @@ const FALLBACK_TYPES: Record<string, string> = { image: "image/jpeg", video: "vi
 export async function inboxMediaHeaders(): Promise<Record<string, string> | undefined> {
   const token = await getFreshAccessToken();
   return token ? { Authorization: `Bearer ${token}` } : undefined;
+}
+
+/** Match web's ProtectedMedia: use the API client (including session refresh),
+ * then render downloaded bytes instead of making another native HTTP request.
+ * Do not cache failures: the backend also reports transient Meta errors as 404.
+ */
+export async function loadInboxImage(source: { uri: string; authenticated: boolean }): Promise<string> {
+  if (!source.authenticated) return source.uri;
+  const response = await api.get<Blob>(source.uri, { responseType: "blob" });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string"
+      ? resolve(reader.result) : reject(new Error("Could not read image"));
+    reader.onerror = () => reject(new Error("Could not read image"));
+    reader.readAsDataURL(response.data);
+  });
 }
 
 /** Downloads an authed inbox attachment and hands it to the system preview/share

@@ -29,15 +29,23 @@ export type AppointmentItemKind = "product" | "membership" | "package";
 export type AppointmentSelectedService = ServiceListItem & {
   catalogServiceId?: string;
   itemKind?: AppointmentItemKind;
+  /** Product pack size shown separately from quantity, e.g. "500 ml". */
+  unitSize?: string;
   // Original API row for an item loaded in edit mode — sent back unchanged so
   // server-only fields (package service breakdowns etc.) survive the update.
   rawItem?: Record<string, unknown>;
   consumables?: ConsumableUsageItem[];
   discount?: number;
   isPackageService?: boolean;
+  // Set once the row's Price / Discount is edited by hand. An edit-mode line
+  // is otherwise sent back from `rawItem` untouched, which would drop the edit.
+  isPricingEdited?: boolean;
   quantity?: number;
   staffId?: string | null;
   staffName?: string | null;
   startTime?: string | null;
+  // True once the user picks this row's time by hand; auto-sequencing then keeps
+  // it and schedules the following rows after it.
+  isManualTime?: boolean;
   total?: number;
 };

@@ -1,3 +1,4 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
@@ -26,10 +27,10 @@ import {
   isValidPassword,
   PASSWORD_REQUIREMENT_MESSAGE,
 } from "@/utils/validation";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export default function StaffInviteAcceptScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const params = useLocalSearchParams<{ token?: string }>();
   const token = params.token ?? "";
   const dispatch = useAppDispatch();
@@ -133,7 +134,7 @@ export default function StaffInviteAcceptScreen() {
         title="Verifying Invite"
       >
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={Colors.primaryText} size="large" />
+          <ActivityIndicator color={pearl.accentDeep} size="large" />
         </View>
       </PasswordRecoveryScaffold>
     );

@@ -5,11 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
@@ -35,7 +31,7 @@ import {
   selectBlockedTimesLoading,
 } from "@/store/staff/staffBlockedTimes.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { BlockedTimeEntry } from "@/types/staffBlockedTimes";
 import { isValidStaffId } from "@/utils/staffIds";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
@@ -60,7 +56,7 @@ type BlockedTimeRowProps = {
 };
 
 function BlockedTimeRow({ blockedTime, canManage, onDelete, onEdit, staffId }: BlockedTimeRowProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const deleting = useAppSelector((state) =>
     selectBlockedTimeDeleting(state, staffId, blockedTime.id),
@@ -82,7 +78,7 @@ function BlockedTimeRow({ blockedTime, canManage, onDelete, onEdit, staffId }: B
           onPress={() => onEdit(blockedTime)}
           style={styles.editButton}
         >
-          <Text style={styles.editButtonText}>Edit</Text>
+          <Text translate style={styles.editButtonText}>Edit</Text>
         </TouchableOpacity>
         <TouchableOpacity
           activeOpacity={0.84}
@@ -93,7 +89,7 @@ function BlockedTimeRow({ blockedTime, canManage, onDelete, onEdit, staffId }: B
           {deleting ? (
             <ActivityIndicator color={Colors.error} size="small" />
           ) : (
-            <Text style={styles.deleteButtonText}>Delete</Text>
+            <Text translate style={styles.deleteButtonText}>Delete</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -102,7 +98,7 @@ function BlockedTimeRow({ blockedTime, canManage, onDelete, onEdit, staffId }: B
 }
 
 export function StaffBlockedTimeSection({ staffId }: StaffBlockedTimeSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
@@ -254,7 +250,7 @@ export function StaffBlockedTimeSection({ staffId }: StaffBlockedTimeSectionProp
       action={
         <TouchableOpacity activeOpacity={0.84} onPress={openCreateForm} style={styles.addButton}>
           <Ionicons name="add" size={16} color="#FFFFFF" />
-          <Text style={styles.addButtonText}>Add</Text>
+          <Text translate style={styles.addButtonText}>Add</Text>
         </TouchableOpacity>
       }
       title="Blocked Times"
@@ -318,8 +314,8 @@ export function StaffBlockedTimeSection({ staffId }: StaffBlockedTimeSectionProp
         />
 
 
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        {!isValid ? <Text style={styles.hintText}>Enter valid times on the same date, with end after start.</Text> : null}
+        {error ? <Text translate style={styles.errorText}>{error}</Text> : null}
+        {!isValid ? <Text translate style={styles.hintText}>Enter valid times on the same date, with end after start.</Text> : null}
 
         <View style={styles.footer}>
           <TouchableOpacity
@@ -328,7 +324,7 @@ export function StaffBlockedTimeSection({ staffId }: StaffBlockedTimeSectionProp
             onPress={closeForm}
             style={styles.cancelButton}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text translate style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.84}
@@ -339,7 +335,7 @@ export function StaffBlockedTimeSection({ staffId }: StaffBlockedTimeSectionProp
             {saving ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
-              <Text style={styles.saveButtonText}>{editingEntry ? "Update" : "Save"}</Text>
+              <Text translate style={styles.saveButtonText}>{editingEntry ? "Update" : "Save"}</Text>
             )}
           </TouchableOpacity>
         </View>

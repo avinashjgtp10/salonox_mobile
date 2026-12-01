@@ -1,433 +1,534 @@
-import { RefreshViewport } from "@/components/ui/RefreshViewport";
-import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
-import { Text } from "@/components/ui/AppTypography";
-import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Switch, TextInput, TouchableOpacity, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AppSwitch } from "@/components/ui/AppSwitch";
+import { ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-import { AppBackButton } from "@/components/ui/AppBackButton";
+import { useLocalSearchParams } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { Text, TextInput } from "@/components/ui/AppTypography";
+import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
-import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { matchesTeamSearch, type StaffMember } from "@/data/teamData";
-import { getApiErrorMessage } from "@/services/api";
-import { staffCalendarAccessService } from "@/services/staffCalendarAccess.service";
-import { staffProductAuditAccessService } from "@/services/staffProductAuditAccess.service";
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { staffService } from "@/services/staff.service";
-import { useThemeColors } from "@/theme/ThemeProvider";
-
-const CALENDAR_ACCESS_HELPER_TEXT =
-  "Lets staff book and bill Quick Sales from their Calendar in the SalonOX app. Changes save right away and don't affect the web app.";
-const PRODUCT_AUDIT_ACCESS_HELPER_TEXT =
-  "Lets staff create and perform Product Audits, including adding new products from the scanner, in the SalonOX app. Approving stays with you. Changes save right away and don't affect the web app.";
-
-type AccessKind = "calendar" | "productAudit";
-const SAVE_ACCESS: Record<AccessKind, (staffId: string, enabled: boolean) => Promise<boolean>> = {
-  calendar: staffCalendarAccessService.setStaffCalendarAccess,
-  productAudit: staffProductAuditAccessService.setStaffProductAuditAccess,
-};
-const rowKey = (kind: AccessKind, staffId: string) => `${kind}:${staffId}`;
-
-const loadAllStaff = async () => {
-  const members: StaffMember[] = [];
-  for (let page = 1; ; page++) {
-    const result = await staffService.getStaff({ page, limit: 100 });
-    members.push(...result.staffMembers);
-    if (!result.pagination.hasMore || result.staffMembers.length === 0) break;
-  }
-  return members;
-};
-
-// Owner screen (Quick Actions → Staff Permissions): every staff member's
-// mobile-only permissions in one place: Calendar & Quick Sale access and
-// Product Audit access.
+import {
+  staffPermissionsService,
+  type StaffPermission,
+  type StaffPermissionView,
+} from "@/services/staffPermissions.service";
+import { getApiErrorMessage } from "@/services/api";
+import { matchesTeamSearch, type StaffMember } from "@/data/teamData";
+import {
+  StaffAvatar,
+  StaffButton,
+  StaffHeader,
+  staffUi,
+} from "../components/StaffPearl";
+import {
+  cascadeOnKeys,
+  cascadeOffKeys,
+  lockedByMaster,
+} from "../utils/permissionCascade";
+import {
+  sortModuleNames,
+  sortGroupNames,
+} from "../utils/permissionModuleOrder";
 export function StaffPermissionsScreen() {
-  const Colors = useThemeColors();
-  const styles = useMemo(() => createStyles(Colors), [Colors]);
-  const [staff, setStaff] = useState<StaffMember[]>([]);
-  const [access, setAccess] = useState<Record<string, boolean>>({});
-  const [auditAccess, setAuditAccess] = useState<Record<string, boolean>>({});
-  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-
-  const load = useCallback(async (mode: "initial" | "refresh") => {
-    if (mode === "refresh") setRefreshing(true);
-    else setLoading(true);
-    setError(null);
-
+  const params = useLocalSearchParams<{ staffId?: string }>();
+  const [staff, setStaff] = useState<StaffMember[]>([]),
+    [catalog, setCatalog] = useState<StaffPermission[]>([]),
+    [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<string | null>(
+      params.staffId ?? null,
+    ),
+    [view, setView] = useState<StaffPermissionView | null>(null),
+    [loading, setLoading] = useState(true),
+    [loadingPermissions, setLoadingPermissions] = useState(false),
+    [saving, setSaving] = useState(false),
+    [error, setError] = useState("");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Optimistic values for the switches currently being saved. The Switch is a
+  // controlled component reading `effective`, which only ever held server
+  // state — so a tap animated the switch across, the immediate re-render snapped
+  // it back to its old value, and the server response flipped it again once the
+  // request landed. That three-step flicker is what reads as the toggle
+  // "dancing". Holding the intended value here until the response arrives keeps
+  // the switch where the user put it.
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [changingRole, setChangingRole] = useState(false);
+  const [managerIds, setManagerIds] = useState<string[]>([]);
+  const request = useRef(0);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  useEffect(() => {
+    if (params.staffId) setSelected(params.staffId);
+  }, [params.staffId]);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
     try {
-      const [members, accessByStaffId, auditAccessByStaffId] = await Promise.all([
-        loadAllStaff(),
-        staffCalendarAccessService.listStaffCalendarAccess(),
-        staffProductAuditAccessService.listStaffProductAuditAccess(),
+      const [permissions, members] = await Promise.all([
+        staffPermissionsService.catalog(),
+        (async () => {
+          const all: StaffMember[] = [];
+          for (let page = 1; ; page++) {
+            const result = await staffService.getStaff({ page, limit: 100 });
+            all.push(...result.staffMembers);
+            if (!result.pagination.hasMore || !result.staffMembers.length)
+              break;
+          }
+          return all;
+        })(),
       ]);
+      setCatalog(permissions);
       setStaff(members);
-      setAccess(accessByStaffId);
-      setAuditAccess(auditAccessByStaffId);
-      setRowErrors({});
-    } catch (loadError) {
-      setError(getApiErrorMessage(loadError));
+      // Not fatal: without it the Manager pill stays tappable and the backend
+      // still rejects a second Manager with its own message.
+      setManagerIds(await staffPermissionsService.managerIds().catch(() => []));
+    } catch (e) {
+      setError(getApiErrorMessage(e));
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
-
   useEffect(() => {
-    void load("initial");
+    void load();
   }, [load]);
-
-  const toggleAccess = useCallback(async (kind: AccessKind, staffId: string, enabled: boolean) => {
-    const setValues = kind === "calendar" ? setAccess : setAuditAccess;
-    const key = rowKey(kind, staffId);
-    setValues((current) => ({ ...current, [staffId]: enabled }));
-    setSavingIds((current) => new Set(current).add(key));
-    setRowErrors((current) => {
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
-
-    try {
-      const saved = await SAVE_ACCESS[kind](staffId, enabled);
-      setValues((current) => ({ ...current, [staffId]: saved }));
-    } catch (saveError) {
-      setValues((current) => ({ ...current, [staffId]: !enabled }));
-      setRowErrors((current) => ({ ...current, [key]: getApiErrorMessage(saveError) }));
-    } finally {
-      setSavingIds((current) => {
-        const next = new Set(current);
-        next.delete(key);
-        return next;
+  useEffect(() => {
+    const generation = ++request.current;
+    setView(null);
+    setExpanded({});
+    setPending({});
+    if (!selected) return;
+    setLoadingPermissions(true);
+    setError("");
+    staffPermissionsService
+      .get(selected)
+      .then((result) => {
+        if (generation === request.current) setView(result);
+      })
+      .catch((e) => {
+        if (generation === request.current) setError(getApiErrorMessage(e));
+      })
+      .finally(() => {
+        if (generation === request.current) setLoadingPermissions(false);
       });
-    }
-  }, []);
-
-  const visibleStaff = useMemo(
-    () => (search.trim() ? staff.filter((member) => matchesTeamSearch(member, search)) : staff),
-    [search, staff],
+    return () => {
+      request.current = generation + 1;
+    };
+  }, [selected]);
+  const effective = useMemo(
+    () => ({
+      ...Object.fromEntries(
+        view?.permissions.map((p) => [p.key, p.effective]) ?? [],
+      ),
+      ...pending,
+    }),
+    [view, pending],
   );
-  const enabledCount = staff.filter((member) => access[member.id]).length;
-  const auditEnabledCount = staff.filter((member) => auditAccess[member.id]).length;
-
+  const saveOverrides = async (overrides: Record<string, boolean>) => {
+    if (!selected || !view || saving || !Object.keys(overrides).length) return;
+    const staffId = selected;
+    setSaving(true);
+    setError("");
+    // Show the new values straight away; the response replaces them, and a
+    // failure drops them so the switches fall back to the server's answer.
+    setPending((current) => ({ ...current, ...overrides }));
+    try {
+      const result = await staffPermissionsService.save(staffId, overrides);
+      if (selectedRef.current === staffId) {
+        setView(result);
+        setPending({});
+      }
+    } catch (e) {
+      if (selectedRef.current === staffId) {
+        setError(getApiErrorMessage(e));
+        setPending({});
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+  /** Every key `permissions` turns on/off with itself, as one save payload. */
+  const bulkOverrides = (permissions: StaffPermission[], enabled: boolean) => {
+    const overrides: Record<string, boolean> = {};
+    for (const permission of permissions) {
+      overrides[permission.key] = enabled;
+      const related = enabled
+        ? cascadeOnKeys(catalog, permission.key)
+        : cascadeOffKeys(catalog, permission.key);
+      for (const key of related) overrides[key] = enabled;
+    }
+    return overrides;
+  };
+  const changeRole = async (roleName: "Staff" | "Manager") => {
+    if (!selected || saving || changingRole || view?.role?.name === roleName) return;
+    const staffId = selected;
+    setChangingRole(true);
+    setError("");
+    try {
+      const result = await staffPermissionsService.assignNamedRole(staffId, roleName);
+      const owners = await staffPermissionsService.managerIds().catch(() => null);
+      if (selectedRef.current === staffId) {
+        setView(result);
+        setPending({});
+        // Keeps the Manager pill correct for every other staff member in the
+        // list now that this one has taken or released the role.
+        if (owners) setManagerIds(owners);
+      }
+    } catch (e) {
+      if (selectedRef.current === staffId) setError(getApiErrorMessage(e));
+    } finally {
+      setChangingRole(false);
+    }
+  };
+  const save = (key: string, enabled: boolean) => {
+    const keys = enabled
+      ? cascadeOnKeys(catalog, key)
+      : cascadeOffKeys(catalog, key);
+    keys.add(key);
+    return saveOverrides(
+      Object.fromEntries([...keys].map((k) => [k, enabled])),
+    );
+  };
+  // Master switch, like the web role editor's: every permission on or off in a
+  // single call. Running the cascade per key also pulls in prerequisites that
+  // this screen hides from the catalog (view_sales and friends), so nothing is
+  // left granted-but-unreachable.
+  const allOn =
+    catalog.length > 0 && catalog.every((p) => effective[p.key] === true);
+  const modules = sortModuleNames(
+    [...new Set(catalog.map((p) => p.module))],
+    (name) => name,
+  );
+  const member = staff.find((m) => m.id === selected);
+  const rows = (permissions: StaffPermission[]) =>
+    permissions.map((p) => {
+      const locked = lockedByMaster(p.key, (key) => effective[key] === true);
+      return (
+        <View
+          key={p.key}
+          style={[
+            staffUi.menuRow,
+            { borderBottomWidth: 0, opacity: locked?.length ? 0.6 : 1 },
+          ]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={staffUi.rowTitle}>{p.name}</Text>
+            {p.description ? (
+              <Text style={staffUi.muted}>{p.description}</Text>
+            ) : null}
+            {locked ? (
+              <Text style={staffUi.muted}>
+                Enable{" "}
+                {catalog.find((item) => item.key === locked)?.name ?? locked}{" "}
+                first
+              </Text>
+            ) : null}
+          </View>
+          <AppSwitch
+            accessibilityLabel={p.name}
+            disabled={saving || !!locked}
+            value={effective[p.key] === true}
+            onValueChange={(value) => void save(p.key, value)}
+          />
+        </View>
+      );
+    });
+  const toggle = (key: string) =>
+    setExpanded((value) => ({ ...value, [key]: !value[key] }));
   return (
-    <SafeAreaView edges={["top"]} style={styles.safeArea}>
-      <AppStatusBar />
-      <View style={styles.header}>
-        <AppBackButton fallbackHref="/dashboard" />
-        <View style={styles.headerCopy}>
-          <Text accessibilityRole="header" style={styles.title}>Staff Permissions</Text>
-          <Text style={styles.subtitle}>Control what each staff member can do in the app</Text>
-        </View>
-      </View>
-
-      <RefreshViewport><ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl colors={[Colors.primary]} onRefresh={() => void load("refresh")} refreshing={refreshing} tintColor={Colors.primary} />}
-      >
-        <View style={styles.infoCard}>
-          <View style={styles.infoIcon}>
-            <Ionicons color={Colors.primaryText} name="calendar-outline" size={20} />
-          </View>
-          <View style={styles.infoCopy}>
-            <Text style={styles.infoTitle}>Calendar &amp; Quick Sale access</Text>
-            <Text style={styles.infoText}>{CALENDAR_ACCESS_HELPER_TEXT}</Text>
-            {!loading && !error ? (
-              <Text style={styles.infoCount}>{enabledCount} of {staff.length} staff enabled</Text>
-            ) : null}
-          </View>
-        </View>
-
-        <View style={styles.infoCard}>
-          <View style={styles.infoIcon}>
-            <Ionicons color={Colors.primaryText} name="clipboard-outline" size={20} />
-          </View>
-          <View style={styles.infoCopy}>
-            <Text style={styles.infoTitle}>Product Audit access</Text>
-            <Text style={styles.infoText}>{PRODUCT_AUDIT_ACCESS_HELPER_TEXT}</Text>
-            {!loading && !error ? (
-              <Text style={styles.infoCount}>{auditEnabledCount} of {staff.length} staff enabled</Text>
-            ) : null}
-          </View>
-        </View>
-
-        <View style={styles.searchField}>
-          <Ionicons color={Colors.hint} name="search-outline" size={17} />
+    <PearlBackground>
+      <SafeAreaView edges={["top", "bottom"]} style={staffUi.screen}>
+        <AppStatusBar />
+        <ScrollView
+          contentContainerStyle={staffUi.content}
+          keyboardShouldPersistTaps="handled"
+        >
+          <StaffHeader title="Permissions" subtitle="Changes save instantly" />
           <TextInput
+            accessibilityLabel="Search staff"
+            value={search}
             onChangeText={setSearch}
             placeholder="Search staff"
-            placeholderTextColor={Colors.hint}
-            style={styles.searchInput}
-            value={search}
+            placeholderTextColor={pearl.placeholder}
+            style={staffUi.input}
           />
-          {search ? (
-            <TouchableOpacity accessibilityLabel="Clear search" onPress={() => setSearch("")}>
-              <Ionicons color={Colors.hint} name="close-circle" size={18} />
-            </TouchableOpacity>
+          {loading ? <ActivityIndicator /> : null}
+          {error ? (
+            <View style={staffUi.formCard}>
+              <Text translate accessibilityRole="alert" style={staffUi.error}>
+                {error}
+              </Text>
+              <StaffButton
+                secondary
+                label="Retry"
+                onPress={() => {
+                  if (selected) {
+                    setSelected(null);
+                    setTimeout(() => setSelected(selected), 0);
+                  } else void load();
+                }}
+              />
+            </View>
           ) : null}
-        </View>
-
-        {loading ? (
-          <ActivityIndicator color={Colors.primaryText} size="large" style={styles.loader} />
-        ) : error ? (
-          <View style={styles.stateCard}>
-            <Ionicons color={Colors.error} name="cloud-offline-outline" size={28} />
-            <Text style={styles.stateTitle}>Unable to load staff permissions</Text>
-            <Text style={styles.stateText}>{error}</Text>
-            <TouchableOpacity activeOpacity={0.86} onPress={() => void load("initial")} style={styles.retryButton}>
-              <Text style={styles.retryText}>Retry</Text>
-            </TouchableOpacity>
-          </View>
-        ) : visibleStaff.length === 0 ? (
-          <View style={styles.stateCard}>
-            <Ionicons color={Colors.hint} name="people-outline" size={28} />
-            <Text style={styles.stateTitle}>{staff.length ? "No staff match your search" : "No staff yet"}</Text>
-          </View>
-        ) : (
-          visibleStaff.map((member) => {
-            const saving = savingIds.has(rowKey("calendar", member.id));
-            const auditSaving = savingIds.has(rowKey("productAudit", member.id));
-            const rowError = rowErrors[rowKey("calendar", member.id)] ?? rowErrors[rowKey("productAudit", member.id)];
-            const inactive = member.status === "Inactive";
-            const note = inactive ? "Inactive — the switch applies once they're reactivated." : null;
-
-            return (
-              <View key={member.id} style={styles.staffCard}>
-                <View style={styles.staffRow}>
-                  <View style={[styles.avatar, { backgroundColor: member.avatarBg || Colors.bg2 }]}>
-                    <Text style={[styles.avatarText, { color: member.avatarColor || Colors.primaryText }]}>{member.initials}</Text>
+          {!loading && !staff.length ? (
+            <Text translate style={staffUi.muted}>No staff yet.</Text>
+          ) : null}
+          {staff
+            .filter((m) => matchesTeamSearch(m, search))
+            .map((m) => (
+              <View key={m.id} style={staffUi.card}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: selected === m.id }}
+                  disabled={saving}
+                  onPress={() => setSelected(selected === m.id ? null : m.id)}
+                  style={[staffUi.menuRow, { borderBottomWidth: 0 }]}
+                >
+                  <StaffAvatar initials={m.initials} uri={m.avatarUrl} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={staffUi.rowTitle}>{m.name}</Text>
+                    <Text style={staffUi.muted}>
+                      {selected === m.id && view?.role
+                        ? view.role.name
+                        : m.permissionLevel?.toLowerCase() === "manager"
+                          ? "Manager"
+                          : "Staff"}
+                    </Text>
                   </View>
-                  <View style={styles.staffCopy}>
-                    <Text numberOfLines={1} style={styles.staffName}>{member.name}</Text>
-                    <Text numberOfLines={1} style={styles.staffRole}>{member.designation || member.role || "Staff"}</Text>
+                  <Ionicons
+                    name={selected === m.id ? "chevron-up" : "chevron-down"}
+                    color={pearl.muted}
+                    size={18}
+                  />
+                </TouchableOpacity>
+                {selected === m.id ? (
+                  <View style={{ gap: 10, padding: 12 }}>
+                    {loadingPermissions ? <ActivityIndicator /> : null}
+                    {view ? (
+                      <>
+                        <Text style={staffUi.label}>
+                          Assigned role: {view.role?.name ?? "No role assigned"}
+                        </Text>
+                        {/* Role switcher, same two roles the web's Role:
+                            dropdown offers. Switching reassigns the staff
+                            member's role; their individual overrides stay and
+                            keep overriding whatever the new role grants. */}
+                        <View style={{ flexDirection: "row", gap: 8 }}>
+                          {(["Staff", "Manager"] as const).map((roleName) => {
+                            const active = view.role?.name === roleName;
+                            // One Manager per salon: blocked when somebody else
+                            // already holds it.
+                            const takenByOther =
+                              roleName === "Manager" &&
+                              managerIds.some((id) => id !== m.id);
+                            return (
+                              <TouchableOpacity
+                                accessibilityRole="button"
+                                accessibilityState={{
+                                  disabled: takenByOther,
+                                  selected: active,
+                                }}
+                                disabled={saving || changingRole || active || takenByOther}
+                                key={roleName}
+                                onPress={() => void changeRole(roleName)}
+                                style={{
+                                  backgroundColor: active ? pearl.accent : "transparent",
+                                  borderColor: active ? pearl.accent : pearl.divider,
+                                  borderRadius: 999,
+                                  borderWidth: 1,
+                                  opacity: changingRole || takenByOther ? 0.5 : 1,
+                                  paddingHorizontal: 16,
+                                  paddingVertical: 7,
+                                }}
+                              >
+                                <Text
+                                  translate
+                                  style={{
+                                    color: active ? "#FFFFFF" : pearl.muted,
+                                    fontWeight: "600",
+                                  }}
+                                >
+                                  {roleName}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                        {managerIds.length > 0 && !managerIds.includes(m.id) ? (
+                          <Text translate style={staffUi.muted}>
+                            Only one Manager is allowed per salon. Change the
+                            current Manager first.
+                          </Text>
+                        ) : null}
+                        {/* Above the module list, not below it: at the bottom
+                            of ~390 rows the save status was off screen while
+                            the switch the user just tapped was in view. */}
+                        {saving || changingRole ? (
+                          <View
+                            accessibilityRole="progressbar"
+                            style={{
+                              alignItems: "center",
+                              flexDirection: "row",
+                              gap: 8,
+                            }}
+                          >
+                            <ActivityIndicator />
+                            <Text style={staffUi.muted}>
+                              {changingRole
+                                ? `Updating role for ${member?.name}…`
+                                : `Saving permissions for ${member?.name}…`}
+                            </Text>
+                          </View>
+                        ) : null}
+                        <View
+                          style={[staffUi.menuRow, { borderBottomWidth: 0 }]}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text translate style={staffUi.rowTitle}>
+                              All permissions
+                            </Text>
+                            <Text translate style={staffUi.muted}>
+                              Turn every permission for this staff member on or
+                              off at once.
+                            </Text>
+                          </View>
+                          <AppSwitch
+                            accessibilityLabel="Toggle all permissions"
+                            disabled={saving || catalog.length === 0}
+                            value={allOn}
+                            onValueChange={(value) =>
+                              void saveOverrides(bulkOverrides(catalog, value))
+                            }
+                          />
+                        </View>
+                        {modules.map((module) => {
+                          const permissions = catalog.filter(
+                            (p) => p.module === module,
+                          );
+                          const groups = sortGroupNames(
+                            module,
+                            [...new Set(permissions.map((p) => p.group_name))],
+                            (name) => name,
+                          );
+                          return (
+                            <View key={module} style={staffUi.card}>
+                              {/* The expander and the module switch are
+                                  siblings, not nested: with the Switch inside
+                                  the TouchableOpacity, a tap on or near the
+                                  switch bubbled up and expanded/collapsed the
+                                  module instead of toggling it. */}
+                              <View
+                                style={[
+                                  staffUi.menuRow,
+                                  { borderBottomWidth: 0 },
+                                ]}
+                              >
+                                <TouchableOpacity
+                                  accessibilityRole="button"
+                                  accessibilityState={{
+                                    expanded: !!expanded[module],
+                                  }}
+                                  onPress={() => toggle(module)}
+                                  style={{
+                                    alignItems: "center",
+                                    flex: 1,
+                                    flexDirection: "row",
+                                    gap: 8,
+                                  }}
+                                >
+                                <Text style={[staffUi.rowTitle, { flex: 1 }]}>
+                                  {module}
+                                </Text>
+                                <Text style={staffUi.muted}>
+                                  {
+                                    permissions.filter((p) => effective[p.key])
+                                      .length
+                                  }{" "}
+                                  / {permissions.length}
+                                </Text>
+                                <Ionicons
+                                  name={
+                                    expanded[module]
+                                      ? "chevron-up"
+                                      : "chevron-down"
+                                  }
+                                  size={16}
+                                  color={pearl.muted}
+                                />
+                                </TouchableOpacity>
+                                <AppSwitch
+                                  accessibilityLabel={
+                                    "Toggle all " + module + " permissions"
+                                  }
+                                  disabled={saving || !permissions.length}
+                                  value={
+                                    permissions.length > 0 &&
+                                    permissions.every(
+                                      (p) => effective[p.key] === true,
+                                    )
+                                  }
+                                  onValueChange={(value) =>
+                                    void saveOverrides(
+                                      bulkOverrides(permissions, value),
+                                    )
+                                  }
+                                />
+                              </View>
+                              {expanded[module]
+                                ? groups.length > 1
+                                  ? groups.map((group) => {
+                                      const groupKey = module + ":" + group;
+                                      return (
+                                        <View key={groupKey}>
+                                          <TouchableOpacity
+                                            onPress={() => toggle(groupKey)}
+                                            style={[
+                                              staffUi.menuRow,
+                                              { borderBottomWidth: 0 },
+                                            ]}
+                                          >
+                                            <Text
+                                              style={[
+                                                staffUi.label,
+                                                { flex: 1, marginBottom: 0 },
+                                              ]}
+                                            >
+                                              {group ?? "General"}
+                                            </Text>
+                                            <Ionicons
+                                              name={
+                                                expanded[groupKey]
+                                                  ? "chevron-up"
+                                                  : "chevron-down"
+                                              }
+                                              size={15}
+                                              color={pearl.muted}
+                                            />
+                                          </TouchableOpacity>
+                                          {expanded[groupKey]
+                                            ? rows(
+                                                permissions.filter(
+                                                  (p) => p.group_name === group,
+                                                ),
+                                              )
+                                            : null}
+                                        </View>
+                                      );
+                                    })
+                                  : rows(permissions)
+                                : null}
+                            </View>
+                          );
+                        })}
+                      </>
+                    ) : null}
                   </View>
-                </View>
-                <View style={styles.permissionRow}>
-                  <Text style={[styles.permissionLabel, styles.permissionRowLabel]}>Calendar &amp; Quick Sale</Text>
-                  {saving ? <ActivityIndicator color={Colors.primaryText} size="small" /> : null}
-                  <Switch
-                    accessibilityLabel={`Calendar and Quick Sale access for ${member.name}`}
-                    disabled={saving}
-                    onValueChange={(value) => void toggleAccess("calendar", member.id, value)}
-                    thumbColor="#FFFFFF"
-                    trackColor={{ false: Colors.border, true: Colors.primary }}
-                    value={access[member.id] === true}
-                  />
-                </View>
-                <View style={styles.permissionRow}>
-                  <Text style={[styles.permissionLabel, styles.permissionRowLabel]}>Product Audit</Text>
-                  {auditSaving ? <ActivityIndicator color={Colors.primaryText} size="small" /> : null}
-                  <Switch
-                    accessibilityLabel={`Product Audit access for ${member.name}`}
-                    disabled={auditSaving}
-                    onValueChange={(value) => void toggleAccess("productAudit", member.id, value)}
-                    thumbColor="#FFFFFF"
-                    trackColor={{ false: Colors.border, true: Colors.primary }}
-                    value={auditAccess[member.id] === true}
-                  />
-                </View>
-                {note ? <Text style={styles.note}>{note}</Text> : null}
-                {rowError ? <Text style={styles.rowError}>{rowError}</Text> : null}
+                ) : null}
               </View>
-            );
-          })
-        )}
-      </ScrollView></RefreshViewport>
-    </SafeAreaView>
+            ))}
+        </ScrollView>
+      </SafeAreaView>
+    </PearlBackground>
   );
 }
-
-const createStyles = (Colors: ThemeColors) => StyleSheet.create({
-  safeArea: {
-    backgroundColor: Colors.bg,
-    flex: 1,
-  },
-  header: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: Spacing.md,
-    paddingHorizontal: AppLayout.contentHorizontalPadding,
-    paddingVertical: Spacing.md,
-  },
-  headerCopy: {
-    flex: 1,
-  },
-  title: {
-    color: Colors.heading,
-    fontSize: AppLayout.headerTitleFontSize,
-    fontWeight: AppLayout.screenTitleFontWeight,
-  },
-  subtitle: {
-    color: Colors.text2,
-    fontSize: AppLayout.headerSubtitleFontSize,
-    lineHeight: 20,
-    marginTop: AppLayout.headerSubtitleMarginTop,
-  },
-  content: {
-    gap: Spacing.md,
-    paddingBottom: AppLayout.contentBottomPadding,
-    paddingHorizontal: AppLayout.contentHorizontalPadding,
-  },
-  infoCard: {
-    backgroundColor: Colors.card,
-    borderColor: Colors.border,
-    borderRadius: AppRadius.card,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: Spacing.md,
-    padding: AppLayout.cardPadding,
-  },
-  infoIcon: {
-    alignItems: "center",
-    backgroundColor: Colors.backgroundSelected,
-    borderRadius: AppRadius.control,
-    height: 40,
-    justifyContent: "center",
-    width: 40,
-  },
-  infoCopy: {
-    flex: 1,
-  },
-  infoTitle: {
-    color: Colors.heading,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  infoText: {
-    color: Colors.text2,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  infoCount: {
-    color: Colors.primaryText,
-    fontSize: 12,
-    fontWeight: "800",
-    marginTop: Spacing.sm,
-  },
-  searchField: {
-    alignItems: "center",
-    backgroundColor: Colors.card,
-    borderColor: Colors.border,
-    borderRadius: AppRadius.control,
-    borderWidth: 1,
-    flexDirection: "row",
-    gap: Spacing.sm,
-    minHeight: 46,
-    paddingHorizontal: Spacing.md,
-  },
-  searchInput: {
-    color: Colors.heading,
-    flex: 1,
-    fontSize: 14,
-    paddingVertical: 10,
-  },
-  loader: {
-    marginTop: Spacing.xl,
-  },
-  stateCard: {
-    alignItems: "center",
-    backgroundColor: Colors.card,
-    borderColor: Colors.border,
-    borderRadius: AppRadius.card,
-    borderWidth: 1,
-    gap: Spacing.sm,
-    padding: Spacing.xl,
-  },
-  stateTitle: {
-    color: Colors.heading,
-    fontSize: 15,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  stateText: {
-    color: Colors.text2,
-    fontSize: 12,
-    lineHeight: 18,
-    textAlign: "center",
-  },
-  retryButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: AppRadius.pill,
-    marginTop: Spacing.sm,
-    paddingHorizontal: Spacing.xl,
-    paddingVertical: 10,
-  },
-  retryText: {
-    color: Colors.onPrimary,
-    fontSize: 13,
-    fontWeight: "800",
-  },
-  staffCard: {
-    backgroundColor: Colors.card,
-    borderColor: Colors.border,
-    borderRadius: AppRadius.card,
-    borderWidth: 1,
-    padding: AppLayout.cardPadding,
-  },
-  staffRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: Spacing.md,
-  },
-  avatar: {
-    alignItems: "center",
-    borderRadius: 22,
-    height: 44,
-    justifyContent: "center",
-    width: 44,
-  },
-  avatarText: {
-    fontSize: 15,
-    fontWeight: "800",
-  },
-  staffCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  staffName: {
-    color: Colors.heading,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  staffRole: {
-    color: Colors.text2,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  permissionRow: {
-    alignItems: "center",
-    flexDirection: "row",
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
-  permissionRowLabel: {
-    flex: 1,
-    marginTop: 0,
-  },
-  permissionLabel: {
-    color: Colors.text2,
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: Spacing.sm,
-  },
-  note: {
-    color: Colors.warning,
-    fontSize: 11,
-    fontWeight: "700",
-    lineHeight: 16,
-    marginTop: 4,
-  },
-  rowError: {
-    color: Colors.error,
-    fontSize: 11,
-    fontWeight: "700",
-    marginTop: 4,
-  },
-});

@@ -3,7 +3,10 @@ import { Text, TextInput } from "@/components/ui/AppTypography";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { attendanceService, type AttendanceTimeEdit } from "@/services/attendance.service";
+import { formatAppDateTime } from "@/utils/dateTime";
+import { formatAttendanceTime } from "../utils/attendanceStatus";
+import { Radius, Spacing } from "@/theme/metrics";
 import type { StaffMember } from "@/data/teamData";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffTextField } from "@/features/staff/components/StaffTextField";
@@ -16,7 +19,7 @@ import {
   statusKeyToManualStatus,
 } from "@/features/attendance/utils/attendanceStatus";
 import type { AttendanceRejectValue } from "@/middleware/attendance/attendance.thunk";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { attendanceTimeToIso } from "@/features/attendance/utils/attendanceRules";
 import type { AttendanceRecord, ManualAttendanceStatus } from "@/types/attendance";
 
@@ -24,8 +27,15 @@ type EditAttendanceModalProps = {
   attendanceDate: string;
   onClose: () => void;
   record: AttendanceRecord | null;
-  staffMember: StaffMember | null;
+  // Only the id and name are read, so the staff app can pass its own identity
+  // without building a full StaffMember.
+  staffMember: Pick<StaffMember, "id" | "name"> | null;
   visible: boolean;
+  /** A staff member correcting their own punches: times only, no status picker.
+   *  Leaving `status` out of the request is deliberate — the API recalculates it
+   *  from the saved times, so staff can't mark themselves Present. */
+  selfEdit?: boolean;
+  onSaved?: () => void;
 };
 
 type TimeValue = { hour: string; minute: string; period: "AM" | "PM" };
@@ -47,6 +57,12 @@ const toTimeValue = (value: string | null | undefined): TimeValue | null => {
 
   return { hour: match[1], minute: match[2], period: match[3] as "AM" | "PM" };
 };
+
+function sameClock(value: TimeValue, stored: string | null) {
+  const previous = toTimeValue(stored);
+  return previous && Number(previous.hour) === Number(value.hour) &&
+    Number(previous.minute) === Number(value.minute) && previous.period === value.period;
+}
 
 const isTimeValueComplete = (value: TimeValue) => value.hour.trim() !== "" && value.minute.trim() !== "";
 
@@ -105,12 +121,12 @@ function TimeField({
   onChange: (value: TimeValue) => void;
   value: TimeValue;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.timeFieldGroup}>
-      <Text style={styles.label}>{label}</Text>
+      <Text translate style={styles.label}>{label}</Text>
       <View style={styles.timeRow}>
         <TextInput
           keyboardType="number-pad"
@@ -121,7 +137,7 @@ function TimeField({
           style={styles.timeInput}
           value={value.hour}
         />
-        <Text style={styles.timeSeparator}>:</Text>
+        <Text translate style={styles.timeSeparator}>:</Text>
         <TextInput
           keyboardType="number-pad"
           maxLength={2}
@@ -154,7 +170,7 @@ function TimeField({
             onPress={() => onChange(EMPTY_TIME)}
             style={styles.clearButton}
           >
-            <Text style={styles.clearButtonText}>Clear</Text>
+            <Text translate style={styles.clearButtonText}>Clear</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -168,12 +184,16 @@ export function EditAttendanceModal({
   record,
   staffMember,
   visible,
+  selfEdit = false,
+  onSaved,
 }: EditAttendanceModalProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { markAttendance, markingStaffIds, updateAttendance, updatingAttendanceIds } =
     useAttendanceActions();
-  const isMarkMode = !record;
+  // Marking a day from scratch stays an owner/admin action, so a staff member
+  // editing their own attendance always has a record to edit.
+  const isMarkMode = !record && !selfEdit;
   const isSaving = isMarkMode
     ? markingStaffIds.includes(staffMember?.id ?? "")
     : updatingAttendanceIds.includes(record?.id ?? "");
@@ -181,6 +201,17 @@ export function EditAttendanceModal({
   const [status, setStatus] = useState<ManualAttendanceStatus>("present");
   const [checkInTime, setCheckInTime] = useState<TimeValue>(EMPTY_TIME);
   const [checkOutTime, setCheckOutTime] = useState<TimeValue>(EMPTY_TIME);
+  const [history, setHistory] = useState<AttendanceTimeEdit[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  useEffect(() => {
+    if (!visible || selfEdit || !record?.id) return;
+    let active = true;
+    setHistory(null);
+    setHistoryFailed(false);
+    attendanceService.getEditHistory(record.id).then(rows => { if (active) setHistory(rows); })
+      .catch(() => { if (active) setHistoryFailed(true); });
+    return () => { active = false; };
+  }, [visible, selfEdit, record?.id]);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -197,7 +228,7 @@ export function EditAttendanceModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, record?.id, staffMember?.id]);
 
-  if (!staffMember) {
+  if (!staffMember || (selfEdit && !record)) {
     return null;
   }
 
@@ -207,7 +238,12 @@ export function EditAttendanceModal({
     try {
       if (isMarkMode) {
         await markAttendance(staffMember.id, status, note.trim() || undefined, attendanceDate);
+        onSaved?.();
         onClose();
+        return;
+      }
+
+      if (!record) {
         return;
       }
 
@@ -243,11 +279,14 @@ export function EditAttendanceModal({
       }
 
       await updateAttendance(record.id, {
-        status,
-        ...(checkInDate ? { checkInTime: checkInDate.toISOString() } : {}),
-        ...(checkOutDate ? { checkOutTime: checkOutDate.toISOString() } : {}),
+        // Omitted on a self-edit so the API recalculates the status from the
+        // corrected punches instead of taking it from the staff member.
+        ...(!selfEdit && status !== statusKeyToManualStatus(record.statusKey) ? { status } : {}),
+        ...(checkInDate && !sameClock(checkInTime, record.checkInTime) ? { checkInTime: checkInDate.toISOString() } : {}),
+        ...(checkOutDate && !sameClock(checkOutTime, record.checkOutTime) ? { checkOutTime: checkOutDate.toISOString() } : {}),
         notes: note.trim() || undefined,
       }, attendanceDate);
+      onSaved?.();
       onClose();
     } catch (thunkError) {
       const rejectValue = thunkError as Partial<AttendanceRejectValue> | undefined;
@@ -266,7 +305,7 @@ export function EditAttendanceModal({
             onPress={onClose}
             style={[styles.cancelButton, isSaving && styles.buttonDisabled]}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text translate style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.84}
@@ -277,33 +316,37 @@ export function EditAttendanceModal({
             {isSaving ? (
               <ActivityIndicator color="#FFFFFF" size="small" />
             ) : (
-              <Text style={styles.saveButtonText}>Save</Text>
+              <Text translate style={styles.saveButtonText}>Save</Text>
             )}
           </TouchableOpacity>
         </>
       }
       onClose={onClose}
-      subtitle={staffMember.name}
+      subtitle={staffMember.name + " | " + attendanceDate}
       title={isMarkMode ? "Mark Attendance" : "Edit Attendance"}
       visible={visible}
     >
-      <Text style={styles.label}>Status</Text>
-      <View style={styles.statusGrid}>
-        {MANUAL_STATUS_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option.value}
-            activeOpacity={0.84}
-            onPress={() => setStatus(option.value)}
-            style={[styles.statusChip, status === option.value && styles.statusChipActive]}
-          >
-            <Text
-              style={[styles.statusChipText, status === option.value && styles.statusChipTextActive]}
-            >
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {!selfEdit ? (
+        <>
+          <Text translate style={styles.label}>Status</Text>
+          <View style={styles.statusGrid}>
+            {MANUAL_STATUS_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                activeOpacity={0.84}
+                onPress={() => setStatus(option.value)}
+                style={[styles.statusChip, status === option.value && styles.statusChipActive]}
+              >
+                <Text translate
+                  style={[styles.statusChipText, status === option.value && styles.statusChipTextActive]}
+                >
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      ) : null}
 
       {!isMarkMode ? (
         <>
@@ -312,6 +355,15 @@ export function EditAttendanceModal({
         </>
       ) : null}
 
+      {!selfEdit && record && <View style={{ gap: 6 }}>
+        <Text translate style={styles.label}>Edit history</Text>
+        {historyFailed ? <Text translate>Could not load edit history.</Text> : !history ? <Text translate>Loading...</Text> :
+          history.length ? history.map(entry => <View key={entry.id}>
+            <Text>{entry.editor} | {formatAppDateTime(entry.edited_at)}</Text>
+            {entry.old_in !== entry.new_in && <Text>Check-in: {formatAttendanceTime(entry.old_in)} to {formatAttendanceTime(entry.new_in)}</Text>}
+            {entry.old_out !== entry.new_out && <Text>Check-out: {formatAttendanceTime(entry.old_out)} to {formatAttendanceTime(entry.new_out)}</Text>}
+          </View>) : <Text translate>No time edits recorded.</Text>}
+      </View>}
       <StaffTextField
         label="Note (optional)"
         multiline
@@ -320,7 +372,7 @@ export function EditAttendanceModal({
         value={note}
       />
 
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? <Text translate style={styles.errorText}>{error}</Text> : null}
     </StaffBottomSheet>
   );
 }

@@ -31,6 +31,9 @@ export type StaffModuleSection = {
 
 export type StaffRoleLevel = "Staff" | "Manager";
 
+export type StaffPayType = "Fixed salary" | "Hourly";
+export const STAFF_PAY_TYPE_OPTIONS: StaffPayType[] = ["Fixed salary", "Hourly"];
+
 export type StaffProfileFormValues = {
   address: string;
   avatarUrl: string;
@@ -41,8 +44,10 @@ export type StaffProfileFormValues = {
   fixedSalary: string;
   fullName: string;
   gender: string;
-  holidays: string;
   hourlyRate: string;
+  payType: StaffPayType | "";
+  startTime: string;
+  endTime: string;
   isLoginEnabled: boolean;
   joiningDate: string;
   notes: string;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/ui/AppTypography";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AttendanceActivity } from "@/types/attendance";
 import { formatAttendanceTime } from "../utils/attendanceStatus";
 
@@ -11,7 +11,7 @@ export const formatAttendanceDuration = (seconds: number) => {
 };
 
 export function AttendanceActivityDetails({ activity, finalCheckout, showShift = true }: { activity?: AttendanceActivity; finalCheckout?: string | null; showShift?: boolean }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const [expanded, setExpanded] = useState(false);
   if (!activity) return null;
   return <View style={{ gap: 6, marginTop: 12 }}>
@@ -23,7 +23,7 @@ export function AttendanceActivityDetails({ activity, finalCheckout, showShift =
       On Break since {formatAttendanceTime(activity.active_break.actual_start)} · Expected return {formatAttendanceTime(activity.active_break.planned_end)}
     </Text> : null}
     <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={{ paddingVertical: 8 }}>
-      <Text style={{ color: Colors.primaryText, fontWeight: "700" }}>{expanded ? "Hide activity" : "View attendance activity"}</Text>
+      <Text translate style={{ color: Colors.primaryText, fontWeight: "700" }}>{expanded ? "Hide activity" : "View attendance activity"}</Text>
     </TouchableOpacity>
     {expanded ? <View style={{ borderLeftWidth: 2, borderColor: Colors.border, paddingLeft: 12, gap: 10 }}>
       {activity.sessions.map((session, index) => <View key={`${session.type}:${session.start_time}`}>

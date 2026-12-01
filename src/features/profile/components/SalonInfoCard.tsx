@@ -1,10 +1,12 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import {
   FieldBox,
   FieldGrid,
@@ -12,9 +14,10 @@ import {
   ProfileSubsection,
 } from "@/features/profile/components/ProfileSections";
 import { formatEmpty, formatValue } from "@/features/profile/utils/profileFormat";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { UserProfile } from "@/types/profile";
 import type { SalonListItem } from "@/types/salon";
+import { useTaxName } from "@/hooks/useTaxName";
 
 type SalonInfoCardProps = {
   isLoading: boolean;
@@ -24,7 +27,8 @@ type SalonInfoCardProps = {
 };
 
 export function SalonInfoCard({ isLoading, onEdit, profile, salon }: SalonInfoCardProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
+  const taxName = useTaxName();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   const salonName = salon?.businessName || salon?.name || profile.businessName;
@@ -48,7 +52,7 @@ export function SalonInfoCard({ isLoading, onEdit, profile, salon }: SalonInfoCa
       iconTone="purple"
       rightAction={
         <TouchableOpacity activeOpacity={0.84} onPress={onEdit} style={styles.editButton}>
-          <Text style={styles.editButtonText}>Edit</Text>
+          <Text translate style={styles.editButtonText}>Edit</Text>
         </TouchableOpacity>
       }
       subtitle="Your salon's business details and location"
@@ -56,8 +60,8 @@ export function SalonInfoCard({ isLoading, onEdit, profile, salon }: SalonInfoCa
     >
       {isLoading && !salon ? (
         <View style={styles.loadingRow}>
-          <ActivityIndicator color={Colors.primaryText} size="small" />
-          <Text style={styles.loadingText}>Loading salon information...</Text>
+          <ActivityIndicator color={pearl.accentDeep} size="small" />
+          <Text translate style={styles.loadingText}>Loading salon information...</Text>
         </View>
       ) : null}
       <ProfileSubsection title="BASIC DETAILS">
@@ -71,7 +75,7 @@ export function SalonInfoCard({ isLoading, onEdit, profile, salon }: SalonInfoCa
 
       <ProfileSubsection title="BUSINESS & TAX">
         <FieldGrid>
-          <FieldBox empty={gstin.isEmpty} icon="pricetag-outline" label="GST NUMBER" value={gstin.text} />
+          <FieldBox empty={gstin.isEmpty} icon="pricetag-outline" label={`${taxName} NUMBER`} value={gstin.text} />
           <FieldBox empty={businessRegNo.isEmpty} icon="card-outline" label="BUSINESS REG. NO. (PAN)" value={businessRegNo.text} />
           <FieldBox empty={businessType.isEmpty} icon="business-outline" label="BUSINESS TYPE" value={businessType.text} />
           <FieldBox empty={businessCategory.isEmpty} icon="ticket-outline" label="BUSINESS CATEGORY" value={businessCategory.text} />

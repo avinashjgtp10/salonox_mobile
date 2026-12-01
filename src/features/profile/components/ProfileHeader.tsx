@@ -1,12 +1,12 @@
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { Text } from "@/components/ui/AppTypography";
-import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 import { useMemo, type ReactNode } from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import type { ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import type { ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 const goBack = () => {
   if (router.canGoBack()) {
@@ -17,15 +17,13 @@ const goBack = () => {
 };
 
 export function ProfileHeader({ rightAction }: { rightAction?: ReactNode }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.row}>
-      <TouchableOpacity activeOpacity={0.8} hitSlop={AppLayout.headerActionHitSlop} onPress={goBack} style={styles.button}>
-        <Ionicons name="arrow-back" size={18} color={Colors.primaryText} />
-      </TouchableOpacity>
-      <Text style={styles.title}>Profile</Text>
+      <AppBackButton activeOpacity={0.8} hitSlop={AppLayout.headerActionHitSlop} onPress={goBack} />
+      <Text translate style={styles.title}>Profile</Text>
       {rightAction ?? <View style={styles.buttonGhost} />}
     </View>
   );

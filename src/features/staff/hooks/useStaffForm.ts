@@ -1,10 +1,19 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
+import { usePermissions } from "@/hooks/usePermissions";
+import { staffShiftService, type ScheduledShift } from "@/services/staffShift.service";
 import { useAppToast } from "@/hooks/useAppToast";
-import { createStaffThunk, updateStaffThunk, fetchStaffThunk } from "@/middleware/staff/staff.thunk";
+import {
+  createStaffThunk,
+  updateStaffThunk,
+  fetchStaffThunk,
+} from "@/middleware/staff/staff.thunk";
 import { getApiErrorMessage } from "@/services/api";
+import { staffPermissionsService } from "@/services/staffPermissions.service";
 import { staffService } from "@/services/staff.service";
+import { updateStaffScheduleThunk } from "@/middleware/staff/staffSchedule.thunk";
+import { getWorkingHoursUpdate } from "@/features/staff/utils/staffWorkingHours";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { OWNER_CALENDAR_ROUTE } from "@/utils/routeResolver";
 import {
@@ -14,7 +23,10 @@ import {
   selectStaffUpdateError,
   selectStaffUpdating,
 } from "@/store/staff/staff.slice";
-import type { StaffProfileFormValues, StaffRoleLevel } from "@/features/staff/types/staffFeature.types";
+import type {
+  StaffProfileFormValues,
+  StaffRoleLevel,
+} from "@/features/staff/types/staffFeature.types";
 import {
   mapStaffFormToRequest,
   mapStaffWagesToRequest,
@@ -31,10 +43,14 @@ const EMPTY_STAFF_FORM: StaffProfileFormValues = {
   dob: "",
   email: "",
   fixedSalary: "",
+  hourlyRate: "",
   fullName: "",
   gender: "",
-  holidays: "",
-  hourlyRate: "",
+  payType: "",
+  startTime: "",
+  endTime: "",
+  // App login is optional: a staff member can be created with no credentials
+  // at all (the backend accepts a staff row with no email). The admin opts in.
   isLoginEnabled: false,
   joiningDate: "",
   notes: "",
@@ -70,23 +86,48 @@ export const useStaffForm = (staffId?: string | null) => {
   const { fromCalendar } = useLocalSearchParams<{ fromCalendar?: string }>();
   const dispatch = useAppDispatch();
   const toast = useAppToast();
-  const staffMember = useAppSelector((state) => selectStaffById(state, staffId));
+  const { can } = usePermissions();
+  const canViewShifts = can("view_scheduled_shifts");
+  const canEditShifts = can("add_working_hours") || can("edit_working_hours");
+  const [baseline, setBaseline] = useState<{ staffId: string; rows: ScheduledShift[] } | null>(null);
+  const canSetShiftHours = canEditShifts && (!staffId || baseline?.staffId === staffId);
+  useEffect(() => {
+    if (!staffId || !(canViewShifts || canEditShifts)) return;
+    let active = true;
+    setBaseline(null);
+    staffShiftService.list(staffId).then((rows) => {
+      if (!active) return;
+      const weekly = rows.filter((row) => !row.date);
+      const first = weekly.find((row) => row.is_available && row.start_time && row.end_time);
+      setValues((current) => ({ ...current, startTime: first?.start_time?.slice(0, 5) ?? "", endTime: first?.end_time?.slice(0, 5) ?? "" }));
+      setBaseline({ staffId, rows: weekly });
+    }).catch(() => {
+      if (active) toast.showWarning("Could not load working hours. Reopen this form to retry.");
+    });
+    return () => { active = false; };
+  }, [staffId, canViewShifts, canEditShifts, toast]);
+  const staffMember = useAppSelector((state) =>
+    selectStaffById(state, staffId),
+  );
   const creating = useAppSelector(selectStaffCreating);
   const createError = useAppSelector(selectStaffCreateError);
   const updating = useAppSelector(selectStaffUpdating);
   const updateError = useAppSelector(selectStaffUpdateError);
-  const [values, setValues] = useState<StaffProfileFormValues>(EMPTY_STAFF_FORM);
-  const [touched, setTouched] = useState<Partial<Record<keyof StaffProfileFormValues, boolean>>>({});
-  const [duplicateEmailError, setDuplicateEmailError] = useState<string | null>(null);
+  const [values, setValues] =
+    useState<StaffProfileFormValues>(EMPTY_STAFF_FORM);
+  const [touched, setTouched] = useState<
+    Partial<Record<keyof StaffProfileFormValues, boolean>>
+  >({});
+  const [duplicateEmailError, setDuplicateEmailError] = useState<string | null>(
+    null,
+  );
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const isEditMode = Boolean(staffId);
-  const submitting = creating || updating;
+  const [finishing, setFinishing] = useState(false);
+  const submitting = creating || updating || finishing;
 
-  const validation = useMemo(
-    () => validateStaffForm(values),
-    [values],
-  );
+  const validation = useMemo(() => validateStaffForm(values), [values]);
 
   const visibleValidationErrors = useMemo(() => {
     const visibleErrors: Record<string, string> = {};
@@ -107,7 +148,7 @@ export const useStaffForm = (staffId?: string | null) => {
 
     const phone = toFormPhone(staffMember.phone, staffMember.phoneCountryCode);
 
-    setValues({
+    setValues((current) => ({
       address: staffMember.address ?? "",
       avatarUrl: staffMember.avatarUrl ?? "",
       confirmPassword: "",
@@ -115,10 +156,12 @@ export const useStaffForm = (staffId?: string | null) => {
       dob: toPlaceholderDob(staffMember.birthdayDay, staffMember.birthdayMonth),
       email: staffMember.email === "-" ? "" : staffMember.email,
       fixedSalary: "",
+      hourlyRate: "",
       fullName: staffMember.name,
       gender: staffMember.gender === "-" ? "" : staffMember.gender,
-      holidays: staffMember.holidays != null ? String(staffMember.holidays) : "",
-      hourlyRate: "",
+      payType: "",
+      startTime: current.startTime,
+      endTime: current.endTime,
       isLoginEnabled: false,
       joiningDate: toIsoJoiningDate(staffMember.joiningDate),
       notes: staffMember.notes,
@@ -127,8 +170,10 @@ export const useStaffForm = (staffId?: string | null) => {
       phoneCountry: toPhoneCountry(phone),
       roleLevel: toPermissionRoleLevel(staffMember.permissionLevel),
       workingHoursPerDay:
-        staffMember.workingHoursPerDay != null ? String(staffMember.workingHoursPerDay) : "",
-    });
+        staffMember.workingHoursPerDay != null
+          ? String(staffMember.workingHoursPerDay)
+          : "",
+    }));
     setTouched({});
   }, [staffMember]);
 
@@ -141,14 +186,22 @@ export const useStaffForm = (staffId?: string | null) => {
       [field]: value,
     }));
 
-    setTouched((currentTouched) => (currentTouched[field] ? currentTouched : { ...currentTouched, [field]: true }));
+    setTouched((currentTouched) =>
+      currentTouched[field]
+        ? currentTouched
+        : { ...currentTouched, [field]: true },
+    );
 
     if (field === "email" && duplicateEmailError) {
       setDuplicateEmailError(null);
     }
   };
 
-  const uploadAvatar = async (asset: { fileName?: string | null; mimeType?: string | null; uri: string }) => {
+  const uploadAvatar = async (asset: {
+    fileName?: string | null;
+    mimeType?: string | null;
+    uri: string;
+  }) => {
     setAvatarUploading(true);
     setAvatarError(null);
 
@@ -169,13 +222,14 @@ export const useStaffForm = (staffId?: string | null) => {
     setAvatarError(null);
   };
 
-  const submit = async () => {
+  const submit = async (permissionOverrides: Record<string, boolean> = {}) => {
+    if (submitting) return false;
     if (!validation.isValid) {
       setTouched((currentTouched) => ({
         ...currentTouched,
-        ...(Object.fromEntries(Object.keys(validation.errors).map((field) => [field, true])) as Partial<
-          Record<keyof StaffProfileFormValues, boolean>
-        >),
+        ...(Object.fromEntries(
+          Object.keys(validation.errors).map((field) => [field, true]),
+        ) as Partial<Record<keyof StaffProfileFormValues, boolean>>),
       }));
 
       return false;
@@ -183,28 +237,42 @@ export const useStaffForm = (staffId?: string | null) => {
 
     setDuplicateEmailError(null);
 
+    setFinishing(true);
     const payload = mapStaffFormToRequest(values);
     const wages = mapStaffWagesToRequest(values);
     const action =
       isEditMode && staffId
-        ? await dispatch(updateStaffThunk({ staffId, updates: payload, wages }))
-        : await dispatch(createStaffThunk({ staff: payload, wages }));
+        ? await dispatch(updateStaffThunk({ staffId, updates: payload }))
+        : await dispatch(createStaffThunk({ staff: payload }));
     const succeeded =
-      createStaffThunk.fulfilled.match(action) || updateStaffThunk.fulfilled.match(action);
+      createStaffThunk.fulfilled.match(action) ||
+      updateStaffThunk.fulfilled.match(action);
 
-    if (!succeeded && (createStaffThunk.rejected.match(action) || updateStaffThunk.rejected.match(action))) {
+    if (
+      !succeeded &&
+      (createStaffThunk.rejected.match(action) ||
+        updateStaffThunk.rejected.match(action))
+    ) {
       if (action.payload?.status === 409) {
         setDuplicateEmailError(action.payload.message);
       }
 
+      setFinishing(false);
       return false;
     }
 
     if (succeeded) {
-      if (createStaffThunk.fulfilled.match(action) && action.payload.activationWarning) {
+      if (
+        createStaffThunk.fulfilled.match(action) &&
+        action.payload.activationWarning
+      ) {
         toast.showWarning(action.payload.activationWarning);
       } else {
-        toast.showSuccess(isEditMode ? "Staff updated successfully." : "Staff created successfully.");
+        toast.showSuccess(
+          isEditMode
+            ? "Staff updated successfully."
+            : "Staff created successfully.",
+        );
       }
 
       void dispatch(
@@ -219,6 +287,39 @@ export const useStaffForm = (staffId?: string | null) => {
           ? action.payload.staffMember.id
           : staffId;
 
+      if (nextStaffId && wages) {
+        try {
+          await staffService.setStaffWages(nextStaffId, wages);
+        } catch (error) {
+          toast.showWarning("Staff saved, but pay settings could not be saved: " + getApiErrorMessage(error));
+        }
+      }
+
+      if (nextStaffId && values.roleLevel) {
+        try {
+          await staffPermissionsService.assignNamedRole(
+            nextStaffId,
+            values.roleLevel,
+          );
+          if (Object.keys(permissionOverrides).length) await staffPermissionsService.save(nextStaffId, permissionOverrides);
+        } catch (error) {
+          toast.showWarning(
+            "Staff saved, but permissions could not be fully saved: " +
+              getApiErrorMessage(error),
+          );
+        }
+      }
+      const updates = canSetShiftHours && getWorkingHoursUpdate(
+        isEditMode ? baseline?.rows ?? [] : [], values.startTime, values.endTime,
+      );
+      if (nextStaffId && updates) {
+        try {
+          await dispatch(updateStaffScheduleThunk({ staffId: nextStaffId, updates })).unwrap();
+        } catch (error) {
+          toast.showWarning("Staff saved, but the working schedule could not be saved: " + getApiErrorMessage(error));
+        }
+      }
+
       if (!isEditMode && fromCalendar === "true") {
         router.replace(OWNER_CALENDAR_ROUTE);
       } else if (nextStaffId) {
@@ -228,10 +329,12 @@ export const useStaffForm = (staffId?: string | null) => {
       }
     }
 
+    setFinishing(false);
     return succeeded;
   };
 
   return {
+    canSetShiftHours,
     avatarError,
     avatarUploading,
     duplicateEmailError,

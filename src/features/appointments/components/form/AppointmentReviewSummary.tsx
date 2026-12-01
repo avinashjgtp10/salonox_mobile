@@ -1,9 +1,10 @@
+import { useRegionalPreferences } from "@/localization/preferences";
 import { Text } from "@/components/ui/AppTypography";
 import type { StaffMember } from "@/data/teamData";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { minutesToDisplayTime, parseClockToMinutes, validateDate, validateTime } from "@/features/appointments/utils/appointmentDateTime";
 import { formatCurrency } from "@/features/appointments/utils/appointmentForm";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ServiceListItem } from "@/types/service";
 import { formatAppDate } from "@/utils/dateTime";
 import { useMemo } from "react";
@@ -34,7 +35,9 @@ export function AppointmentReviewSummary({
   startTime: string;
   totalDuration: number;
 }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const serviceLabel = services.length > 0 ? services.map((service) => service.name).join(", ") : "-";
   const dateLabel = validateDate(date) ? formatAppDate(`${date}T00:00:00`) : "-";
@@ -63,7 +66,7 @@ export function AppointmentReviewSummary({
     <View style={styles.serviceBreakdownCard}>
       {reviewRows.map(([label, value]) => (
         <View key={label} style={styles.availabilityRow}>
-          <Text ellipsizeMode="tail" numberOfLines={1} style={styles.availabilityRowLabel}>{label}</Text>
+          <Text translate ellipsizeMode="tail" numberOfLines={1} style={styles.availabilityRowLabel}>{label}</Text>
           <Text ellipsizeMode="tail" numberOfLines={2} style={styles.availabilityRowValue}>{value}</Text>
         </View>
       ))}

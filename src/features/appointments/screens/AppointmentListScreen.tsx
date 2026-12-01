@@ -1,3 +1,5 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { Text } from "@/components/ui/AppTypography";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
@@ -12,7 +14,7 @@ import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { matchesAppointment, sortWithActiveFirst } from "@/features/appointments/utils/appointmentList";
 import { selectAppointments, selectAppointmentsError, selectAppointmentsIsLoading, selectAppointmentsLoadingMore, selectAppointmentsPagination, selectAppointmentsRefreshing } from "@/store/appointment/appointment.slice";
 import { useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { Ionicons } from "@expo/vector-icons";
 import type { Href } from "expo-router";
 import { router } from "expo-router";
@@ -21,7 +23,7 @@ import { FlatList, RefreshControl, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export function AppointmentListScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const appointments = useAppSelector(selectAppointments);
   const error = useAppSelector(selectAppointmentsError);
@@ -51,15 +53,8 @@ export function AppointmentListScreen() {
         ListHeaderComponent={
           <View style={styles.listHeader}>
             <View style={styles.headerRow}>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                hitSlop={12}
-                onPress={() => router.replace("/bookings" as Href)}
-                style={styles.iconButton}
-              >
-                <Ionicons name="arrow-back" size={18} color={Colors.primaryText} />
-              </TouchableOpacity>
-              <Text style={styles.headerTitle}>Appointment List</Text>
+              <AppBackButton activeOpacity={0.8} hitSlop={12} onPress={() => router.replace("/bookings" as Href)} />
+              <Text translate style={styles.headerTitle}>Appointment List</Text>
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => router.push("/bookings/new" as Href)}
@@ -119,10 +114,10 @@ export function AppointmentListScreen() {
         onEndReachedThreshold={0.45}
         refreshControl={
           <RefreshControl
-            colors={[Colors.primary]}
+            colors={[pearl.accent]}
             onRefresh={() => void fetchAppointments({ date, refresh: true, search, status })}
             refreshing={refreshing}
-            tintColor={Colors.primary}
+            tintColor={pearl.accent}
           />
         }
         renderItem={({ item }) => <AppointmentCard appointment={item} />}

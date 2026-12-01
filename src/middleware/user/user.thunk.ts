@@ -5,7 +5,7 @@ import { USER } from "@/services/api/endpoints";
 import { salonService } from "@/services/salon.service";
 import type { RootState } from "@/store";
 import type { ApiResponse, AuthUser } from "@/types/auth";
-import { normalizeAuthUser, preserveMobileCalendarAccess, preserveSalonId } from "@/utils/authUser";
+import { normalizeAuthUser, preserveMobileCalendarAccess, preserveRole, preserveSalonId } from "@/utils/authUser";
 
 type FetchCurrentUserRejectValue = {
   message: string;
@@ -21,7 +21,7 @@ export const fetchCurrentUserThunk = createAsyncThunk<
     const currentUser = getState().user.user;
     const response = await api.get<ApiResponse<AuthUser>>(USER.PROFILE);
     const normalizedUser = normalizeAuthUser(response.data.data);
-    const mergedUser = preserveMobileCalendarAccess(preserveSalonId(normalizedUser, currentUser), currentUser);
+    const mergedUser = preserveRole(preserveMobileCalendarAccess(preserveSalonId(normalizedUser, currentUser), currentUser), currentUser);
 
     if (mergedUser.salonId) {
       return mergedUser;

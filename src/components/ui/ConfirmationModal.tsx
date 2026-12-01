@@ -3,13 +3,9 @@ import { Text } from "@/components/ui/AppTypography";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  DashboardTypography as Typography,
-  type ThemeColors,
-} from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing, Typography } from "@/theme/metrics";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 
 export type ConfirmationAction = {
   label: string;
@@ -18,6 +14,7 @@ export type ConfirmationAction = {
 };
 
 type ConfirmationModalProps = {
+  pearlStyle?: boolean;
   cancelLabel: string;
   cancelable?: boolean;
   confirmLabel: string;
@@ -33,6 +30,7 @@ type ConfirmationModalProps = {
 };
 
 export function ConfirmationModal({
+  pearlStyle = false,
   cancelLabel,
   cancelable = true,
   confirmLabel,
@@ -46,7 +44,10 @@ export function ConfirmationModal({
   title,
   visible,
 }: ConfirmationModalProps) {
-  const colors = useThemeColors();
+  const colors = usePearlColors(pearlStyle);
+  // pearlCard below used Colors.card, which in pearl mode IS the glass token -
+  // so the "solid" override changed nothing and alerts rendered see-through.
+  const pearlPalette = usePearlPalette();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
   const [isConfirming, setIsConfirming] = useState(false);
@@ -105,14 +106,16 @@ export function ConfirmationModal({
             accessibilityLabel={title}
             accessibilityRole="alert"
             onPress={() => undefined}
-            style={[styles.card, { width: Math.min(width - 40, 420) }]}
+            // Pearl surfaces are glass, which is right for a sheet but leaves a
+            // dialog unreadable over busy content: give this card a solid one.
+            style={[styles.card, pearlStyle && [styles.pearlCard, { backgroundColor: pearlPalette.dialog }], { width: Math.min(width - 40, 420) }]}
           >
             <View style={styles.copy}>
-              <Text accessibilityRole="header" style={styles.title}>
+              <Text translate accessibilityRole="header" style={styles.title}>
                 {title}
               </Text>
-              <Text style={styles.description}>{description}</Text>
-              {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+              <Text translate style={styles.description}>{description}</Text>
+              {error ? <Text translate accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
             </View>
 
             <View style={styles.actions}>
@@ -129,7 +132,7 @@ export function ConfirmationModal({
                     disabled && styles.disabledButton,
                   ]}
                 >
-                  <Text style={action.variant === "destructive" ? [styles.secondaryButtonText, styles.destructiveButtonText] : styles.primaryButtonText}>{action.label}</Text>
+                  <Text translate style={action.variant === "destructive" ? [styles.secondaryButtonText, styles.destructiveButtonText] : styles.primaryButtonText}>{action.label}</Text>
                 </TouchableOpacity>
               )) : <>
               <TouchableOpacity
@@ -194,6 +197,11 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     shadowOpacity: 0.34,
     shadowRadius: 34,
     elevation: 24,
+  },
+  pearlCard: {
+    // backgroundColor comes from the palette's opaque `dialog` token at the
+    // call site; Colors.card here is glass, which is what made it transparent.
+    borderColor: "rgba(255,255,255,0.9)",
   },
   copy: {
     gap: Spacing.md,

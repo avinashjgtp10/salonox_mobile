@@ -1,3 +1,7 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { maskPhone } from "@/utils/maskPhone";
 import { Text } from "@/components/ui/AppTypography";
@@ -9,7 +13,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, View } from
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { addRealtimeEntityChangedListener } from "@/services/realtimeEvents";
 import { assignClientMembershipThunk, fetchMembershipClientsThunk } from "@/middleware/clientMembership/clientMembership.thunk";
@@ -29,7 +33,13 @@ import {
   selectMembershipDetailsLoading,
 } from "@/store/membership/membership.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import {
+  getMembershipAppliesToLabel,
+  getMembershipMeta,
+  getMembershipPricingType,
+  getMembershipTypeLabel,
+} from "@/features/membership/membershipMeta";
 import type { ClientListItem } from "@/types/client";
 import type { Membership } from "@/types/membership";
 import { formatAppDate } from "@/utils/dateTime";
@@ -39,6 +49,24 @@ const formatDate = (value: string) => {
   return formatAppDate(value, "-");
 };
 const getStatus = (membership: Membership) => membership.enableOnlineSales || membership.enableOnlineRedemption ? "Active" : "Inactive";
+// Web parity - the membership card in ClientStatCard.tsx renders exactly these
+// two forms: tl("Unlimited") when totalSessions === 0, otherwise
+// msg.sessionsUsedTotal, which the en bundle defines as
+// "{{used}} used / {{total}} total".
+const membershipSessionsLabel = (assignment: {
+  remainingBenefits: number | null;
+  totalSessions: number | null;
+  unlimitedBenefits: boolean;
+  usedSessions: number | null;
+}) => {
+  if (assignment.unlimitedBenefits) return "Unlimited";
+  if (assignment.totalSessions !== null) {
+    return `${assignment.usedSessions ?? 0} used / ${assignment.totalSessions} total`;
+  }
+  // No session counts in the payload: keep the old remaining-count wording.
+  return `${assignment.remainingBenefits ?? "-"} left`;
+};
+
 const formatStatusLabel = (value: string) => value.replace(/[_-]+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -51,7 +79,6 @@ type BenefitDisplay = {
 
 type MembershipDisplay = {
   benefits: BenefitDisplay[];
-  bonusCredit?: string;
   description: string;
 };
 
@@ -176,35 +203,6 @@ const collectPrivilegeBenefits = (value: unknown, fallbackKey = "benefit"): Bene
   });
 };
 
-const parseBonusCreditAmount = (value: unknown): number | undefined => {
-  if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
-
-  if (typeof value === "string") {
-    const parsedValue = Number(value.replace(/[^\d.]/g, ""));
-    return Number.isFinite(parsedValue) && parsedValue > 0 ? parsedValue : undefined;
-  }
-
-  if (isRecord(value)) {
-    return parseBonusCreditAmount(value.amount ?? value.value ?? value.credit ?? value.total);
-  }
-
-  return undefined;
-};
-
-const findBonusCredit = (value: unknown): number | undefined => {
-  const parsedValue = parseJsonLike(value);
-  if (!isRecord(parsedValue)) return parseBonusCreditAmount(parsedValue);
-
-  for (const [key, item] of Object.entries(parsedValue)) {
-    if (isBonusCreditKey(key)) {
-      const amount = parseBonusCreditAmount(item);
-      if (amount !== undefined) return amount;
-    }
-  }
-
-  return undefined;
-};
-
 const buildMembershipDisplay = (membership: Membership | null): MembershipDisplay => {
   if (!membership) {
     return { benefits: [], description: DESCRIPTION_FALLBACK };
@@ -237,13 +235,51 @@ const buildMembershipDisplay = (membership: Membership | null): MembershipDispla
     benefits.push(benefit);
   });
 
-  const bonusCredit = membership.bonusCredit ?? sources.map(findBonusCredit).find((amount) => amount !== undefined);
-
   return {
     benefits,
-    ...(bonusCredit !== undefined ? { bonusCredit: formatMoney(bonusCredit) } : {}),
     description: getReadableDescription(membership.description),
   };
+};
+
+/**
+ * The plan's configuration as label/value rows for whichever of the three types
+ * it is — the same figures the form collects, read back.
+ */
+const buildBenefitRows = (membership: Membership) => {
+  const type = getMembershipPricingType(membership);
+
+  if (type === "loyalty") {
+    const tiers = membership.loyaltyTiers ?? [];
+
+    return tiers.length > 0
+      ? tiers.map((tier, index) => ({
+          label: `Tier ${index + 1}`,
+          value: `${tier.thresholdValue} visits → ${tier.discountPercent}% off`,
+        }))
+      : [{ label: "Tiers", value: "No tiers configured" }];
+  }
+
+  if (type === "percentage") {
+    const isValidityBased = membership.benefitType === "validity";
+
+    return [
+      { label: "Membership Fee", value: formatMoney(membership.price) },
+      { label: "Discount %", value: `${membership.discountPercent ?? 0}%` },
+      { label: "Benefit Type", value: isValidityBased ? "Validity Based" : "Discount Balance" },
+      // A validity plan has no pool at all — the discount simply runs to expiry.
+      ...(isValidityBased
+        ? []
+        : [{ label: "Total Discount Balance", value: formatMoney(membership.discountBalance ?? membership.price) }]),
+    ];
+  }
+
+  const bonusCredit = getMembershipMeta(membership).bonusCredit ?? 0;
+
+  return [
+    { label: "Membership Fee", value: formatMoney(membership.price) },
+    { label: "Bonus Credit", value: formatMoney(bonusCredit) },
+    { label: "Total Wallet Value", value: formatMoney(membership.price + bonusCredit) },
+  ];
 };
 
 const getAssignedClientsErrorMessage = (error: string | null) => {
@@ -255,7 +291,9 @@ const getAssignedClientsErrorMessage = (error: string | null) => {
 };
 
 export default function MembershipDetailsScreen() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -324,34 +362,36 @@ export default function MembershipDetailsScreen() {
 
   if (loading && !membership) {
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      <PearlBackground><SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
         <AppStatusBar />
-        <View style={styles.centered}><ActivityIndicator color={Colors.primaryText} size="large" /></View>
-      </SafeAreaView>
+        <View style={styles.centered}><ActivityIndicator color={pearl.accentDeep} size="large" /></View>
+      </SafeAreaView></PearlBackground>
     );
   }
 
   if (!membership) {
     return (
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      <PearlBackground><SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
         <AppStatusBar />
         <View style={styles.content}>
           <Header title="Membership Details" onBack={goBack} />
           <View style={styles.stateCard}>
             <Ionicons name={error ? "cloud-offline-outline" : "diamond-outline"} size={32} color={error ? Colors.error : Colors.primaryText} />
-            <Text style={styles.stateTitle}>{error ? "Unable to load membership" : "Membership not found"}</Text>
+            <Text translate style={styles.stateTitle}>{error ? "Unable to load membership" : "Membership not found"}</Text>
             <Text style={styles.stateText}>{error ?? "This membership could not be found."}</Text>
           </View>
         </View>
-      </SafeAreaView>
+      </SafeAreaView></PearlBackground>
     );
   }
 
   const status = getStatus(membership);
   const benefits = membershipDisplay.benefits;
+  const isLoyalty = getMembershipPricingType(membership) === "loyalty";
+  const benefitRows = buildBenefitRows(membership);
 
   return (
-    <SafeAreaView edges={["top"]} style={styles.safeArea}>
+    <PearlBackground><SafeAreaView edges={["top"]} style={styles.safeArea}>
       <AppStatusBar />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 112 }]} showsVerticalScrollIndicator={false}>
         <Header title="Membership Details" onBack={goBack} />
@@ -359,52 +399,55 @@ export default function MembershipDetailsScreen() {
         <View style={styles.hero}>
           <View style={styles.heroIcon}><Ionicons name="diamond-outline" size={30} color={Colors.primaryText} /></View>
           <Text style={styles.name}>{membership.name}</Text>
-          <Text style={styles.type}>{membership.sessionType} membership</Text>
+          <Text style={styles.type}>{`${getMembershipTypeLabel(membership)} membership`}</Text>
           <View style={[styles.statusBadge, status === "Active" ? styles.statusActive : styles.statusInactive]}>
             <Text style={[styles.statusText, status === "Active" ? styles.statusTextActive : styles.statusTextInactive]}>{status}</Text>
           </View>
           <View style={styles.heroStats}>
-            <Stat label="Price" value={formatMoney(membership.price)} />
-            <Stat label="Validity" value={membership.validFor} />
+            {/* A loyalty plan is free and evergreen: no fee, no expiry. */}
+            <Stat label={isLoyalty ? "Joining" : "Price"} value={isLoyalty ? "Free" : formatMoney(membership.price)} />
+            <Stat label="Validity" value={isLoyalty ? "No expiry" : membership.validFor} />
           </View>
         </View>
 
+        <Section title="Benefit Configuration">
+          {benefitRows.map((row) => (
+            <Detail key={row.label} label={row.label} value={row.value} />
+          ))}
+        </Section>
+
         <Section title="Overview">
           <Detail label="Description" value={membershipDisplay.description} />
-          <Detail label="Discount" value={membership.taxRate ? `${membership.taxRate}%` : "No discount configured"} />
+          <Detail label="Membership Type" value={getMembershipTypeLabel(membership)} />
+          <Detail label="Applies To" value={getMembershipAppliesToLabel(membership)} />
           <Detail label="Active Clients" value={String(assignedClients.filter((item) => item.status === "active").length)} />
           <Detail label="Created Date" value={formatDate(membership.createdAt)} />
           <Detail label="Last Updated" value={formatDate(membership.updatedAt)} />
         </Section>
 
+        {/* Only for plans that still carry included services or privileges —
+            the three current types configure their benefit above instead. */}
+        {benefits.length > 0 ? (
         <Section title="Included Benefits">
-          {membershipDisplay.bonusCredit ? (
-            <View style={styles.bonusCreditRow}>
-              <Ionicons name="wallet-outline" size={17} color={Colors.primaryText} />
-              <View style={styles.benefitCopy}>
-                <Text numberOfLines={1} style={styles.benefitTitle}>Bonus Credit</Text>
-                <Text numberOfLines={1} style={styles.benefitMeta}>{membershipDisplay.bonusCredit}</Text>
-              </View>
-            </View>
-          ) : null}
-          {benefits.length > 0 ? benefits.map((benefit) => (
+          {benefits.map((benefit) => (
             <View key={benefit.id} style={styles.benefitRow}>
               <Ionicons name="checkmark-circle-outline" size={17} color={Colors.primaryText} />
               <View style={styles.benefitCopy}>
-                <Text numberOfLines={1} ellipsizeMode="tail" style={styles.benefitTitle}>{benefit.label}</Text>
+                <Text translate numberOfLines={1} ellipsizeMode="tail" style={styles.benefitTitle}>{benefit.label}</Text>
                 {benefit.meta ? <Text numberOfLines={1} ellipsizeMode="tail" style={styles.benefitMeta}>{benefit.meta}</Text> : null}
               </View>
             </View>
-          )) : membershipDisplay.bonusCredit ? null : <Text style={styles.mutedText}>No benefits available.</Text>}
+          ))}
         </Section>
+        ) : null}
 
         <Section title="Assigned Clients">
           {assignedClientsLoading ? (
-            <ActivityIndicator color={Colors.primaryText} />
+            <ActivityIndicator color={pearl.accentDeep} />
           ) : assignedClientsErrorMessage ? (
             <Text style={styles.mutedText}>{assignedClientsErrorMessage}</Text>
           ) : assignedClients.length === 0 ? (
-            <Text style={styles.mutedText}>No assigned clients.</Text>
+            <Text translate style={styles.mutedText}>No assigned clients.</Text>
           ) : (
             assignedClients.map((assignment) => (
               <View key={assignment.id} style={styles.clientAssignmentRow}>
@@ -418,7 +461,7 @@ export default function MembershipDetailsScreen() {
                   </Text>
                 </View>
                 <Text style={styles.clientAssignmentBenefits}>
-                  {assignment.remainingBenefits ?? "-"} left
+                  {membershipSessionsLabel(assignment)}
                 </Text>
               </View>
             ))
@@ -431,7 +474,10 @@ export default function MembershipDetailsScreen() {
           {deletingIds.includes(membership.id) ? <ActivityIndicator color={Colors.error} /> : <Ionicons name="trash-outline" size={17} color={Colors.error} />}
         </TouchableOpacity>
         <TouchableOpacity activeOpacity={0.88} disabled={assignmentMutating} onPress={() => setClientPickerVisible(true)} style={styles.secondaryAction}>
-          {assignmentMutating ? <ActivityIndicator color={Colors.primaryText} size="small" /> : <Ionicons name="person-add-outline" size={17} color={Colors.primaryText} />}
+          {assignmentMutating ? <ActivityIndicator color={pearl.accentDeep} size="small" /> : <Ionicons name="person-add-outline" size={17} color={Colors.primaryText} />}
+        </TouchableOpacity>
+        <TouchableOpacity activeOpacity={0.88} onPress={() => router.push(`/memberships/${membership.id}/edit` as Href)} style={styles.secondaryAction}>
+          <Ionicons name="create-outline" size={17} color={Colors.primaryText} />
         </TouchableOpacity>
       </View>
 
@@ -454,38 +500,46 @@ export default function MembershipDetailsScreen() {
         saving={assignmentMutating}
         visible={clientPickerVisible}
       />
-    </SafeAreaView>
+    </SafeAreaView></PearlBackground>
   );
 }
 
 function Header({ onBack, title }: { onBack: () => void; title: string }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   return (
     <View style={styles.headerRow}>
-      <TouchableOpacity activeOpacity={0.84} hitSlop={12} onPress={onBack} style={styles.headerButton}><Ionicons name="arrow-back" size={18} color={Colors.primaryText} /></TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
+      <AppBackButton activeOpacity={0.84} hitSlop={12} onPress={onBack} />
+      <Text translate style={styles.headerTitle}>{title}</Text>
       <View style={styles.headerButtonGhost} />
     </View>
   );
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
-  return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text style={styles.statLabel}>{label}</Text></View>;
+  return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Text translate style={styles.statLabel}>{label}</Text></View>;
 }
 
 function Section({ children, title }: { children: React.ReactNode; title: string }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
-  return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{children}</View>;
+  return <View style={styles.section}><Text translate style={styles.sectionTitle}>{title}</Text>{children}</View>;
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
-  return <View style={styles.detailRow}><Text style={styles.detailLabel}>{label}</Text><Text style={styles.detailValue}>{value}</Text></View>;
+  return <View style={styles.detailRow}><Text translate style={styles.detailLabel}>{label}</Text><Text style={styles.detailValue}>{value}</Text></View>;
 }
 
 function ClientPickerModal({
@@ -501,7 +555,9 @@ function ClientPickerModal({
   saving: boolean;
   visible: boolean;
 }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -509,7 +565,7 @@ function ClientPickerModal({
       <Pressable onPress={onClose} style={styles.modalOverlay}>
         <Pressable style={styles.pickerSheet}>
           <View style={styles.pickerHeader}>
-            <Text style={styles.pickerTitle}>Assign to Client</Text>
+            <Text translate style={styles.pickerTitle}>Assign to Client</Text>
             <TouchableOpacity onPress={onClose} style={styles.pickerClose}>
               <Ionicons name="close" size={18} color={Colors.text2} />
             </TouchableOpacity>
@@ -530,10 +586,10 @@ function ClientPickerModal({
                   <Text numberOfLines={1} style={styles.clientOptionName}>{client.fullName}</Text>
                   <Text numberOfLines={1} style={styles.clientOptionMeta}>{maskPhone(client.phone, client.phoneCountryCode)}</Text>
                 </View>
-                {saving ? <ActivityIndicator color={Colors.primaryText} size="small" /> : null}
+                {saving ? <ActivityIndicator color={pearl.accentDeep} size="small" /> : null}
               </TouchableOpacity>
             ))}
-            {clients.length === 0 ? <Text style={styles.mutedText}>No clients available.</Text> : null}
+            {clients.length === 0 ? <Text translate style={styles.mutedText}>No clients available.</Text> : null}
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -542,7 +598,7 @@ function ClientPickerModal({
 }
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
-  safeArea: { backgroundColor: Colors.bg, flex: 1 },
+  safeArea: { flex: 1 },
   content: { paddingHorizontal: AppLayout.contentHorizontalPadding, paddingTop: Spacing.sm },
   centered: { alignItems: "center", flex: 1, justifyContent: "center" },
   headerRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", marginBottom: Spacing.lg },
@@ -568,7 +624,6 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   detailRow: { borderBottomColor: Colors.border, borderBottomWidth: 1, paddingVertical: 11 },
   detailLabel: { color: Colors.text2, fontSize: 12, fontWeight: "800" },
   detailValue: { color: Colors.heading, fontSize: 14, fontWeight: "800", marginTop: 4 },
-  bonusCreditRow: { alignItems: "center", backgroundColor: Colors.bg2, borderRadius: Radius.md, flexDirection: "row", marginBottom: Spacing.xs, paddingHorizontal: Spacing.sm, paddingVertical: 10 },
   benefitRow: { alignItems: "center", flexDirection: "row", paddingVertical: 9 },
   benefitCopy: { flex: 1, marginLeft: Spacing.sm, minWidth: 0 },
   benefitTitle: { color: Colors.heading, fontSize: 14, fontWeight: "800" },

@@ -7,7 +7,8 @@ export function useChatKeyboard() {
   const viewport = useRef<View>(null);
   const { bottom } = useSafeAreaInsets();
   const keyboardTop = useRef<number | null>(Keyboard.metrics()?.screenY ?? null);
-  const [inset, setInset] = useState(bottom);
+  const [inset, setInset] = useState(0);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const frame = useRef<number | null>(null);
   const generation = useRef(0);
 
@@ -22,7 +23,7 @@ export function useChatKeyboard() {
     frame.current = requestAnimationFrame(() => {
       const updateInset = (y: number, height: number) => {
         if (current !== generation.current || height <= 0) return;
-        setInset(chatKeyboardInset(y + height, keyboardTop.current, bottom));
+        setInset(chatKeyboardInset(y + height, keyboardTop.current));
       };
       if (Platform.OS === "android") {
         // With our edge-to-edge root, measureInWindow subtracts the status bar
@@ -33,11 +34,12 @@ export function useChatKeyboard() {
         viewport.current?.measureInWindow((_x, y, _width, height) => updateInset(y, height));
       }
     });
-  }, [bottom]);
+  }, []);
 
   useEffect(() => {
     const show = (event: KeyboardEvent) => {
       keyboardTop.current = event.endCoordinates.screenY;
+      setKeyboardOpen(true);
       if (Platform.OS === "ios") Keyboard.scheduleLayoutAnimation(event);
       measure();
     };
@@ -45,7 +47,8 @@ export function useChatKeyboard() {
       keyboardTop.current = null;
       cancelMeasurement();
       if (Platform.OS === "ios") Keyboard.scheduleLayoutAnimation(event);
-      setInset(bottom);
+      setInset(0);
+      setKeyboardOpen(false);
     };
     const subscriptions = [
       Keyboard.addListener("keyboardDidShow", show),
@@ -68,5 +71,7 @@ export function useChatKeyboard() {
     if (metrics) keyboardTop.current = metrics.screenY;
     measure();
   };
-  return { viewport, inset, onLayout: measure, onFocus };
+  // composerInset keeps the composer clear of the gesture bar while the
+  // keyboard is down; with the keyboard up, the keyboard covers that strip.
+  return { viewport, inset, composerInset: keyboardOpen ? 0 : bottom, keyboardOpen, onLayout: measure, onFocus };
 }

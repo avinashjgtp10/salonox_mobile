@@ -1,6 +1,8 @@
 export type ClientSortOrder = "asc" | "desc";
 
 export type ClientListQuery = {
+  gender?: "male" | "female" | "other";
+  source?: string;
   inactive?: boolean;
   limit: number;
   offset: number;
@@ -19,6 +21,16 @@ export type ClientApiMembership =
   | null;
 
 export type ClientApiItem = {
+  client_code?: string | number | null;
+  client_source?: string | null;
+  address?: string | null;
+  has_whatsapp?: boolean | null;
+  sms_notifications?: boolean | null;
+  email_notifications?: boolean | null;
+  whatsapp_notifications?: boolean | null;
+  sms_marketing?: boolean | null;
+  email_marketing?: boolean | null;
+  whatsapp_marketing?: boolean | null;
   anniversary?: string | null;
   birthday_day_month?: string | null;
   birthday_year?: number | string | null;
@@ -72,11 +84,23 @@ export type ClientListApiData =
     };
 
 export type ClientListItem = {
+  address?: string | null;
+  hasWhatsapp?: boolean;
+  smsNotifications?: boolean;
+  emailNotifications?: boolean;
+  whatsappNotifications?: boolean;
+  smsMarketing?: boolean;
+  emailMarketing?: boolean;
+  whatsappMarketing?: boolean;
   /** YYYY-MM-DD */
   anniversary?: string | null;
   /** MM-DD, stored separately from the year like the web app. */
   birthdayDayMonth?: string | null;
   birthdayYear?: number | null;
+  /** Salon-scoped human-readable code, auto-numbered on create (web: client_code). */
+  clientCode: string | null;
+  /** Where the client came from (web: client_source, e.g. "walk_in"). */
+  clientSource?: string | null;
   createdAt: string | null;
   createdDateLabel: string;
   email: string;
@@ -97,12 +121,22 @@ export type ClientListItem = {
 };
 
 export type CreateClientRequest = {
+  address?: string | null;
+  has_whatsapp?: boolean;
+  sms_notifications?: boolean;
+  email_notifications?: boolean;
+  whatsapp_notifications?: boolean;
+  sms_marketing?: boolean;
+  email_marketing?: boolean;
+  whatsapp_marketing?: boolean;
   /** YYYY-MM-DD, or null to clear. */
   anniversary?: string | null;
   /** MM-DD, or null to clear. */
   birthday_day_month?: string | null;
   birthday_year?: number | null;
-  email?: string;
+  /** Where the client came from, e.g. "walk_in". Free text server-side. */
+  client_source?: string | null;
+  email?: string | null;
   first_name: string;
   gender?: string;
   last_name?: string;
@@ -298,6 +332,7 @@ export type ClientHistoryReferrer = {
 
 export type ClientHistoryClientApi = ClientHistorySummaryApi & {
   id?: string | null;
+  client_code?: string | number | null;
   first_name?: string | null;
   last_name?: string | null;
   full_name?: string | null;
@@ -319,6 +354,8 @@ export type ClientHistoryClient = {
   fullName: string;
   email: string;
   phoneNumber: string;
+  /** Salon-scoped human-readable code (web: client_code). */
+  clientCode: string | null;
   phoneCountryCode: string | null;
   avatarUrl: string | null;
   isActive: boolean;
@@ -429,6 +466,10 @@ export type ClientMembershipRecord = {
   id: string;
   membershipName: string;
   status: string;
+  pricingType: "percentage" | "value" | null;
+  benefitType: "discount_balance" | "validity" | null;
+  discountPercent: number | null;
+  appliesTo: "services" | "products" | "both" | null;
   pricePaid: number;
   expiresAt: string | null;
   purchasedAt: string | null;
@@ -455,6 +496,35 @@ export type ClientNote = {
   id: string;
   note: string;
   staffName: string;
+  createdAt: string | null;
+};
+
+/** E-wallet (credit/debit), reward points or referral (earn/redeem/adjust) ledger row. */
+export type ClientLedgerEntry = {
+  id: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  sourceType: string | null;
+  note: string | null;
+  createdAt: string | null;
+};
+
+export type ClientCommunication = {
+  id: string;
+  label: string;
+  source: string;
+  status: string;
+  sentAt: string | null;
+};
+
+export type ClientReview = {
+  id: string;
+  rating: number;
+  staffName: string | null;
+  comments: string | null;
+  improvementTags: string[];
+  serviceRatings: { serviceName: string; staffName: string | null; rating: number }[];
   createdAt: string | null;
 };
 

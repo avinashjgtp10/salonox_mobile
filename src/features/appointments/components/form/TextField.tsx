@@ -1,6 +1,6 @@
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { useMemo } from "react";
 import { TouchableOpacity, View } from "react-native";
 
@@ -27,13 +27,13 @@ export function TextField({
   placeholder: string;
   value: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.inputGroup}>
       <View style={styles.inputLabelRow}>
-        <Text style={styles.inputLabel}>{label}</Text>
+        <Text translate style={styles.inputLabel}>{label}</Text>
         {actionLabel && onActionPress ? (
           <TouchableOpacity activeOpacity={0.8} onPress={onActionPress}>
             <Text style={styles.inputActionText}>{actionLabel}</Text>
@@ -55,7 +55,7 @@ export function TextField({
         ]}
         value={value}
       />
-      {error ? <Text style={styles.fieldError}>{error}</Text> : null}
+      {error ? <Text translate style={styles.fieldError}>{error}</Text> : null}
     </View>
   );
 }

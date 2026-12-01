@@ -1,5 +1,12 @@
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
+import { pearlType } from "@/components/auth/pearl/tokens";
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { NoteBox } from "@/components/pearl/Page";
+import { formatAppDate } from "@/utils/dateTime";
 import { Text } from "@/components/ui/AppTypography";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { EditClientSheet } from "@/features/quickSale/components/EditClientSheet";
+import { ClientPickerSheet } from "@/features/quickSale/components/ClientPickerSheet";
 import { StaffPickerSheet } from "@/features/quickSale/components/StaffPickerSheet";
 import { itemTimeLabel, localItemTime } from "@/features/quickSale/utils/itemTime";
 import { useState } from "react";
@@ -9,7 +16,6 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView";
 import { AppointmentDateField } from "@/features/appointments/components/form/AppointmentDateField";
 import { AppointmentReviewSummary } from "@/features/appointments/components/form/AppointmentReviewSummary";
-import { AppointmentStatusDropdown } from "@/features/appointments/components/form/AppointmentStatusDropdown";
 import { AppointmentClientSection } from "@/features/appointments/components/form/AppointmentClientSection";
 import { AppointmentItemsSection } from "@/features/appointments/components/form/AppointmentItemsSection";
 import { BookingSection } from "@/features/appointments/components/form/BookingSection";
@@ -18,7 +24,7 @@ import { ServiceCatalogPicker, type PickerTab } from "@/features/appointments/co
 import { TextField } from "@/features/appointments/components/form/TextField";
 import { TimeSlotSelector } from "@/features/appointments/components/form/TimeSlotSelector";
 import { AppointmentSnackbar } from "@/features/appointments/components/shared/AppointmentSnackbar";
-import { PAYMENT_METHODS } from "@/features/appointments/constants/appointmentConstants";
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import { getSelectedServiceCatalogId } from "@/features/appointments/utils/appointmentForm";
 import { Ionicons } from "@expo/vector-icons";
 import { FlatList, Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -37,6 +43,7 @@ type Props = {
 };
 
 export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Props) {
+  const paymentMethods = usePaymentMethods();
   const embedded = initialSlot && onRequestClose ? { initialSlot, onRequestClose } : undefined;
   const { clientName } = useClientPrivacy();
   const {
@@ -48,9 +55,11 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
     setServicePickerVisible,
     handleServicePickerContinue,
     handleSelectService,
-    handleSelectStaff,
     handleSetItemStaff,
     handleSetItemTime,
+    handleSetItemQuantity,
+    handleSetItemPrice,
+    handleSetItemDiscount,
     form,
     selectedServices,
     errors,
@@ -88,6 +97,12 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
     mutating,
     handleSubmit,
   } = useAppointmentForm(mode, embedded);
+  // Owned here, not inside the client card: the Calendar pop-up renders these
+  // sheets inline, and an inline sheet fills its parent — which must be the
+  // whole form, not the small client section.
+  const [clientPickerVisible, setClientPickerVisible] = useState(false);
+  const [clientPickerPrefill, setClientPickerPrefill] = useState("");
+  const [clientDatesVisible, setClientDatesVisible] = useState(false);
   const [staffItemId, setStaffItemId] = useState<string | null>(null);
   const [timeItemId, setTimeItemId] = useState<string | null>(null);
   const [pickerTab, setPickerTab] = useState<PickerTab>("service");
@@ -98,8 +113,8 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
     ? [...TIME_OPTIONS, selectedItemTime].sort()
     : TIME_OPTIONS;
   return (
-    <SafeAreaView edges={embedded ? [] : ["top"]} style={[styles.safeArea, styles.bookingScreen]}>
-      {embedded ? null : <AppStatusBar backgroundColor={Colors.appointmentBackground} />}
+    <PearlBackground><SafeAreaView edges={embedded ? [] : ["top"]} style={[styles.safeArea, styles.bookingScreen]}>
+      {embedded ? null : <AppStatusBar />}
       <ServiceCatalogPicker
         error={serviceCatalogError}
         initialTab={pickerTab}
@@ -107,15 +122,11 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
         onClose={() => setServicePickerVisible(false)}
         onContinue={handleServicePickerContinue}
         onSelect={handleSelectService}
-        onSelectStaff={handleSelectStaff}
-        selectedStaffId={form.staffId}
         clientId={form.clientId}
         onToggleItem={handleToggleCatalogItem}
         salonId={activeBranchId}
         selectedItems={selectedServices.filter((service) => service.itemKind)}
         selectedServiceIds={selectedServices.filter((service) => !service.itemKind).map(getSelectedServiceCatalogId)}
-        staffError={errors.staffId}
-        staffMembers={staffMembers}
         services={serviceCatalog}
         visible={servicePickerVisible}
       />
@@ -129,16 +140,13 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
         <View style={styles.headerRow}>
           <AppBackButton fallbackHref="/bookings" onPress={embedded?.onRequestClose} />
           <View style={styles.appointmentHeaderCopy}>
-            <Text style={styles.headerTitle}>{mode === "create" ? "New Appointment" : "Edit Appointment"}</Text>
-            <Text style={styles.appointmentHeaderSubtitle}>
-              {mode === "create"
-                ? "Create a booking for your next client."
-                : "Update the appointment details below."}
-            </Text>
+            <Text translate style={[pearlType.h3, { textAlign: "center" }]}>{mode === "create" ? "New appointment" : "Edit appointment"}</Text>
+
           </View>
         </View>
 
         <View style={styles.bookingFlow}>
+          {initialSlot ? <NoteBox icon="calendar">Slot picked: <Text style={{ fontWeight: "700", color: pearl.ink }}>{formatAppDate(`${initialSlot.date}T00:00:00`)} · {itemTimeLabel(initialSlot.time)}{selectedStaff?.name ? ` · ${selectedStaff.name}` : ""}</Text></NoteBox> : null}
           {clientDropdownOpen || serviceDropdownOpen ? (
             <Pressable
               accessibilityLabel="Close open picker"
@@ -156,7 +164,9 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
               clientId={form.clientId}
               error={errors.clientId}
               fallbackName={mode === "edit" ? clientSearch : undefined}
+              onAddClient={(prefill) => { setClientPickerPrefill(prefill); setClientPickerVisible(true); }}
               onClear={() => handleClientSearchChange("")}
+              onEditDates={() => setClientDatesVisible(true)}
               onSelect={handleSelectClient}
               renderInline={Boolean(embedded)}
               selectedClient={selectedClient}
@@ -181,11 +191,14 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
               onPickStaff={setStaffItemId}
               onPickTime={setTimeItemId}
               onRemove={handleRemoveSelectedService}
+              onSetDiscount={handleSetItemDiscount}
+              onSetPrice={handleSetItemPrice}
+              onSetQuantity={handleSetItemQuantity}
               services={selectedServices}
             />
           </View>
 
-          <BookingSection icon="calendar-outline" title="Date & time" subtitle="Choose when your client will visit.">
+          <BookingSection title="When">
             <View style={styles.bookingScheduleRow}>
               <View ref={(view) => setFieldRef("date", view)} style={styles.bookingScheduleField}>
                 <AppointmentDateField error={errors.date} onChange={(value) => updateForm("date", value)} value={form.date} />
@@ -194,9 +207,12 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
                 <TimeSlotSelector disabledReason={slotDisabledReason} error={errors.startTime} loading={schedulerLoading} onSelect={handleSelectSlot} selectedTime={form.startTime} slots={availableSlots} />
               </View>
             </View>
-            <View ref={(view) => setFieldRef("status", view)}>
-              <AppointmentStatusDropdown error={errors.status} onSelect={(value) => updateForm("status", value)} value={form.status} />
-            </View>
+            {/* No Status picker here: the booking APIs store only booked /
+                paid / partial / cancelled / no-show, so the finer statuses the
+                picker offered (Confirmed, Waiting, Checked In, In Service, In
+                Progress) all saved as "booked" and read back as "Upcoming".
+                form.status is still kept and sent - a new appointment books as
+                usual, and editing one preserves the status it already has. */}
           </BookingSection>
 
           {mode === "edit" ? (
@@ -216,7 +232,7 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
                   error={errors.paymentMethod}
                   label="Payment Method"
                   onSelect={(value) => updateForm("paymentMethod", value)}
-                  options={PAYMENT_METHODS.map((method) => ({ label: method, value: method }))}
+                  options={paymentMethods.options.map(method => ({ label: method.label, value: method.label }))}
                   value={form.paymentMethod}
                 />
               </View>
@@ -241,8 +257,8 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
 
           <View style={styles.appointmentDeliverySection}>
             <View style={styles.appointmentDeliveryTitleRow}>
-              <Ionicons name="document-text-outline" size={17} color={Colors.appointmentTextSecondary} />
-              <Text style={styles.appointmentDeliveryTitle}>Send appointment details on</Text>
+              <Ionicons name="document-text-outline" size={17} color={pearl.ink2} />
+              <Text translate style={styles.appointmentDeliveryTitle}>Send appointment details on</Text>
             </View>
             <View style={styles.appointmentDeliveryOptions}>
               <TouchableOpacity
@@ -255,9 +271,9 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
                 <Ionicons
                   name={sendAppointmentSms ? "checkbox" : "square-outline"}
                   size={20}
-                  color={sendAppointmentSms ? Colors.primaryText : Colors.appointmentMuted}
+                  color={sendAppointmentSms ? pearl.accentDeep : pearl.muted}
                 />
-                <Text style={styles.appointmentDeliveryOptionText}>SMS</Text>
+                <Text translate style={styles.appointmentDeliveryOptionText}>SMS</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 accessibilityRole="checkbox"
@@ -269,9 +285,9 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
                 <Ionicons
                   name={sendAppointmentEmail ? "checkbox" : "square-outline"}
                   size={20}
-                  color={sendAppointmentEmail ? Colors.primaryText : Colors.appointmentMuted}
+                  color={sendAppointmentEmail ? pearl.accentDeep : pearl.muted}
                 />
-                <Text style={styles.appointmentDeliveryOptionText}>Email</Text>
+                <Text translate style={styles.appointmentDeliveryOptionText}>Email</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -298,7 +314,25 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
         </View>
       </KeyboardAwareScrollView>
       <BookingBottomBar serviceCount={selectedServices.length} totalServiceDuration={totalServiceDuration} totalServicePrice={totalServicePrice} mutating={mutating} mode={mode} onSubmit={handleSubmit} />
-      <AppointmentSnackbar />
+      {!embedded ? <AppointmentSnackbar /> : null}
+      <ClientPickerSheet
+        onClose={() => setClientPickerVisible(false)}
+        onSelect={(client) => { if (client) handleSelectClient(client); }}
+        prefillQuery={clientPickerPrefill}
+        renderInline={Boolean(embedded)}
+        selectedClientId={form.clientId || null}
+        startInCreateMode
+        visible={clientPickerVisible}
+      />
+      {form.clientId ? (
+        <EditClientSheet
+          clientId={form.clientId}
+          clientName={selectedClient?.fullName ?? (mode === "edit" ? clientSearch : "")}
+          onClose={() => setClientDatesVisible(false)}
+          renderInline={Boolean(embedded)}
+          visible={clientDatesVisible}
+        />
+      ) : null}
       <StaffPickerSheet
         onClose={() => setStaffItemId(null)}
         onSelect={(staffId, staffName) => {
@@ -335,7 +369,7 @@ export function AppointmentFormScreen({ mode, initialSlot, onRequestClose }: Pro
           style={{ height: 320 }}
         />
       </BottomSheet>
-    </SafeAreaView>
+    </SafeAreaView></PearlBackground>
   );
 }
 

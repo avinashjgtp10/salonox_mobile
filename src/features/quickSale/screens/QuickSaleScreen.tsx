@@ -1,13 +1,27 @@
+import { canEditPaidBill } from "@/utils/permissions";
+import { clientService } from "@/services/client.service";
+import { LunoxHeaderButton } from "@/components/lunox/LunoxHeaderButton";
+import type { PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
+import { LinearGradient } from "expo-linear-gradient";
+import { pearlGradients } from "@/components/auth/pearl/tokens";
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { QuickSaleForm } from "../components/QuickSaleForm";
+import { localItemTime } from "../utils/itemTime";
 import { Text } from "@/components/ui/AppTypography";
 import { Redirect } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
+import { prefetchPaymentMethods } from "@/hooks/usePaymentMethods";
 import { ScrollFooterContext } from "@/hooks/useScrollFooter";
 import { isStaffExperienceUser, STAFF_CALENDAR_ROUTE, STAFF_HOME_ROUTE } from "@/utils/routeResolver";
 import { canUseStaffQuickSale } from "@/utils/staffAccess";
 import { formatAppDate, formatAppTime } from "@/utils/dateTime";
+import { formatUnitSize } from "@/utils/productUnit";
+import { RedemptionOtpSheet } from "@/features/quickSale/components/RedemptionOtpSheet";
+import { redemptionOtpService } from "@/services/redemptionOtp.service";
+import { useRedemptionOtpConfig, type RedeemKind } from "@/services/redemptionOtpSettings";
 import { appAlert as Alert } from "@/services/appAlert";
 import {
   router,
@@ -16,20 +30,20 @@ import {
   useNavigation,
   type Href,
 } from "expo-router";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { BackHandler, Keyboard, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
-import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
 import { ChangeServiceModal } from "@/features/quickSale/components/ChangeServiceModal";
 import {
   CheckoutSheet,
   type DiscountApplyTarget,
 } from "@/features/quickSale/components/CheckoutSheet";
-import { ClientDatesSheet } from "@/features/quickSale/components/ClientDatesSheet";
+import type { PackageBenefit } from "@/features/quickSale/components/checkout/types";
+import { EditClientSheet } from "@/features/quickSale/components/EditClientSheet";
 import { ClientPickerSheet } from "@/features/quickSale/components/ClientPickerSheet";
 import { ErrorState } from "@/features/quickSale/components/StateViews";
 import { GlobalSearchBar } from "@/features/quickSale/components/GlobalSearchBar";
@@ -107,7 +121,6 @@ import { fetchDashboardThunk } from "@/middleware/dashboard/dashboard.thunk";
 import { fetchUnreadCountThunk } from "@/middleware/notification/notification.thunk";
 import {
   checkoutSaleThunk,
-  createSaleThunk,
   deleteSaleThunk,
   fetchSaleByIdThunk,
   fetchSalesInitThunk,
@@ -123,9 +136,12 @@ import { getApiErrorMessage } from "@/services/api";
 import { couponService } from "@/services/coupon.service";
 import { packageService } from "@/services/package.service";
 import {
+  getPackageCoverageAllocations,
   getPackageCoveredQuantity,
   getPackageSessionConsumptions,
 } from "@/features/quickSale/utils/packageCoverage";
+import { isMissingStaff } from "@/features/quickSale/utils/staffRequirement";
+import { ValidatedField } from "@/components/ui/ValidatedField";
 import {
   buildAppointmentPayload as mapAppointmentPayload,
   buildPaymentPayload as mapPaymentPayload,
@@ -136,7 +152,7 @@ import { paymentService } from "@/services/payment.service";
 import { productService } from "@/services/product.service";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ClientListItem } from "@/types/client";
 import type { Product } from "@/types/product";
 import type { PackageListItem } from "@/types/package";
@@ -184,12 +200,12 @@ function OwnerQuickSaleScreen({
   onRequestClose,
   openPayment: openPaymentProp = false,
 }: QuickSaleScreenProps = {}) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const { height: screenHeight } = useWindowDimensions();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const navigation = useNavigation();
-  const routeParams = useLocalSearchParams<{ appointmentId?: string; draftId?: string; openPayment?: string; resetSale?: string }>();
+  const routeParams = useLocalSearchParams<{ appointmentId?: string; draftId?: string; openPayment?: string; resetSale?: string; clientId?: string }>();
   // The Calendar opens a pending bill in its embedded Quick Sale via props.
   const params = {
     ...routeParams,
@@ -199,6 +215,9 @@ function OwnerQuickSaleScreen({
   };
   // Billing an already-booked appointment (no draft sale involved).
   const isExistingBill = Boolean(params.draftId || params.appointmentId);
+  // Calendar "Continue to Payment": show only the payment sheet, never the
+  // Quick Sale cart behind it; closing the sheet closes the whole thing.
+  const paymentOnly = embedded && params.openPayment === "1" && isExistingBill;
   const { user } = useAuth();
   // Staff (Calendar & Quick Sale access) can't open the owner's Sales or
   // Dashboard screens, so their exits go back to their Calendar instead.
@@ -231,14 +250,30 @@ function OwnerQuickSaleScreen({
   const [isClientDatesVisible, setIsClientDatesVisible] = useState(false);
   const [isEmbeddedStaffPickerVisible, setIsEmbeddedStaffPickerVisible] = useState(false);
   const [clientPickerStartsInCreateMode, setClientPickerStartsInCreateMode] = useState(false);
+  const [clientPickerPrefill, setClientPickerPrefill] = useState("");
   const [changeServiceLineId, setChangeServiceLineId] = useState<string | null>(null);
   const [isCheckoutVisible, setIsCheckoutVisible] = useState(false);
   const [pendingCheckoutPayment, setPendingCheckoutPayment] = useState<PendingCheckoutPayment | null>(null);
+  // WhatsApp OTP gate for redeeming a package session / membership benefit. When
+  // the salon requires it and the client is not yet verified, checkout pauses on
+  // this sheet; a successful verify resumes the stashed payment.
+  const { config: redemptionOtpConfig } = useRedemptionOtpConfig();
+  const [otpSheetVisible, setOtpSheetVisible] = useState(false);
+  const [otpPendingPayment, setOtpPendingPayment] = useState<PendingCheckoutPayment | null>(null);
+  const [otpKinds, setOtpKinds] = useState<RedeemKind[]>([]);
   const [shouldResumeCheckoutAtCharges, setShouldResumeCheckoutAtCharges] = useState(false);
   const [checkoutInitialStep, setCheckoutInitialStep] = useState<CheckoutInitialStep>("payment");
   const [shouldShowCheckoutStaffValidation, setShouldShowCheckoutStaffValidation] = useState(false);
+  const [showFormStaffErrors, setShowFormStaffErrors] = useState(false);
+  const hasItemsMissingStaff = cart.items.some(isMissingStaff);
+  useEffect(() => {
+    if (!hasItemsMissingStaff) setShowFormStaffErrors(false);
+  }, [hasItemsMissingStaff]);
   const [isDeletingDraft, setIsDeletingDraft] = useState(false);
   const [isLoadingDraft, setIsLoadingDraft] = useState(isExistingBill);
+  // Editing an already-paid invoice: saving updates it, and Checkout is hidden
+  // because the server only allows a draft to be checked out.
+  const [editingCompletedSale, setEditingCompletedSale] = useState(false);
   // An existing appointment keeps its own booked slot when it is paid.
   const [appointmentSlot, setAppointmentSlot] = useState<QuickSaleSlot | null>(null);
   const loadedAppointmentRef = useRef<AppointmentListItem | null>(null);
@@ -251,13 +286,10 @@ function OwnerQuickSaleScreen({
     "package",
     "membership",
   ]);
-  const [isDiscardDialogVisible, setIsDiscardDialogVisible] = useState(false);
   const clientPickerOpenTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirtyBaselineRef = useRef<string | null>(
     isExistingBill ? null : EMPTY_QUICK_SALE_DIRTY_SIGNATURE,
   );
-  const discardDialogVisibleRef = useRef(false);
-  const pendingDiscardRef = useRef<(() => void) | null>(null);
   const allowExpectedExitRef = useRef(false);
   const couponValidationRequestRef = useRef(0);
   const lastValidatedCouponContextRef = useRef<string | null>(null);
@@ -279,10 +311,28 @@ function OwnerQuickSaleScreen({
   const { consumableProductNames, resetConsumableProductNames } = useConsumableProductNames(cart.items);
   const clientPackages = useClientPackages({
     clientId: selectedClient.id,
-    onPackagesLoaded: recalculatePackageCoverage,
     salonId,
   });
   const resetClientPackages = clientPackages.reset;
+  // Package coverage is a manual opt-in, as on the web: off for a new bill,
+  // restored for a reopened appointment saved with it, and dropped when the
+  // client changes (an opt-in only counts for the client it was made for).
+  const [packageOptIn, setPackageOptIn] = useState({ apply: false, clientId: "" });
+  const applyPackage = packageOptIn.apply && packageOptIn.clientId === selectedClient.id;
+  const setApplyPackage = useCallback(
+    (apply: boolean) => setPackageOptIn({ apply, clientId: selectedClient.id }),
+    [selectedClient.id],
+  );
+  const applyPackageCoverage = useCallback(() => {
+    if (!applyPackage) {
+      recalculatePackageCoverage([]);
+    } else if (clientPackages.isReliable) {
+      recalculatePackageCoverage(clientPackages.packages);
+    }
+  }, [applyPackage, clientPackages.isReliable, clientPackages.packages, recalculatePackageCoverage]);
+  useEffect(() => {
+    applyPackageCoverage();
+  }, [applyPackageCoverage]);
   const dirtySignature = useMemo(
     () =>
       getQuickSaleDirtySignature({
@@ -327,6 +377,12 @@ function OwnerQuickSaleScreen({
   useEffect(() => {
     void dispatch(fetchSalesInitThunk());
   }, [dispatch]);
+
+  // Warm the payment methods while the bill is still being built, so opening
+  // checkout does not start that request and wait on it.
+  useEffect(() => {
+    if (user?.id) void prefetchPaymentMethods(`${user.id}:${user.salonId ?? ""}`);
+  }, [user?.id, user?.salonId]);
 
   useEffect(() => {
     if (!embedded || !initialSlot?.staffName || selectedQuickSaleStaff || !initData?.staff.length) {
@@ -401,6 +457,11 @@ function OwnerQuickSaleScreen({
     setAppointmentSlot(mapAppointmentToSlot(appointment));
     setSelectedQuickSaleStaff(mapAppointmentToStaff(appointment));
     setSelectedClient(mapAppointmentToClient(appointment) ?? WALK_IN_CLIENT);
+    // Saved with package pricing → keep the Package benefit ticked.
+    setPackageOptIn({
+      apply: Array.isArray(raw.services) && raw.services.some((row) => row.is_package_service === true),
+      clientId: appointment.clientId ?? WALK_IN_CLIENT.id,
+    });
     setHasClientStepSelection(true);
     setSaleNotes(appointment.notes ?? "");
     setTipInput(String(Number(raw.tip_amount) || ""));
@@ -444,11 +505,23 @@ function OwnerQuickSaleScreen({
     }
 
     const sale: SaleDetail = result.payload;
-    if (sale.status !== "draft") {
-      setDraftLoadError("Only draft sales can be edited.");
+    // A completed invoice can be edited too, exactly as on the web: the items
+    // and charges are updated in place and the recorded payment is left alone
+    // (the server only refuses a second checkout, not an update). Cancelled and
+    // refunded bills stay read-only.
+    const saleStatus = sale.status.toLowerCase();
+    if (!["draft", "pending", "completed", "partial"].includes(saleStatus)) {
+      setDraftLoadError("This invoice can no longer be edited.");
       setIsLoadingDraft(false);
       return;
     }
+    const paidBill = !["draft", "pending"].includes(saleStatus);
+    if (paidBill && !canEditPaidBill(user)) {
+      setDraftLoadError("You do not have permission to edit a paid bill.");
+      setIsLoadingDraft(false);
+      return;
+    }
+    setEditingCompletedSale(paidBill);
 
     const restoredItems = mapDraftSaleToCartItems(sale);
 
@@ -497,7 +570,7 @@ function OwnerQuickSaleScreen({
 
     await restoreProductStock(restoredItems);
     setIsLoadingDraft(false);
-  }, [dispatch, hydrateCart, loadAppointmentBill, params.appointmentId, params.draftId, restoreProductStock]);
+  }, [dispatch, hydrateCart, loadAppointmentBill, params.appointmentId, params.draftId, restoreProductStock, user]);
 
   useEffect(() => {
     void loadDraft();
@@ -520,6 +593,7 @@ function OwnerQuickSaleScreen({
     : "flat";
   const {
     isPricingLoading,
+    isPricingPending,
     pricingError,
     resetPricing,
     resolvedPricingFlags,
@@ -552,12 +626,11 @@ function OwnerQuickSaleScreen({
     lastValidatedCouponContextRef.current = null;
     couponClientIdRef.current = null;
     dirtyBaselineRef.current = EMPTY_QUICK_SALE_DIRTY_SIGNATURE;
-    discardDialogVisibleRef.current = false;
-    pendingDiscardRef.current = null;
 
     clearCart();
     resetCheckoutSubmission();
     resetClientPackages();
+    setPackageOptIn({ apply: false, clientId: "" });
     resetConsumableProductNames();
     resetPricing();
     setActiveTab("services");
@@ -569,14 +642,15 @@ function OwnerQuickSaleScreen({
     setIsClientPickerVisible(false);
     setClientPickerStartsInCreateMode(false);
     setChangeServiceLineId(null);
+    setAppointmentSlot(null);
     setIsCheckoutVisible(false);
     setCheckoutInitialStep("payment");
     setShouldShowCheckoutStaffValidation(false);
+    setShowFormStaffErrors(false);
     setDraftLoadError(null);
     setDraftDiscountType("percentage");
     setDraftDiscountPercent(0);
     setDiscountApplyTo(["service", "product", "package", "membership"]);
-    setIsDiscardDialogVisible(false);
     setOverallDiscountInput("");
     setTipInput("");
     setSaleNotes("");
@@ -770,6 +844,7 @@ function OwnerQuickSaleScreen({
         itemId: product.id,
         itemType: "product",
         name: product.name,
+        unitSize: formatUnitSize(product.bottleSize, product.measureUnit),
         unitPrice: product.price,
       });
     },
@@ -817,6 +892,15 @@ function OwnerQuickSaleScreen({
     setSelectedClient(client ? clientFromListItem(client) : WALK_IN_CLIENT);
     setHasClientStepSelection(true);
   }, [resetCheckoutSubmission]);
+
+  useEffect(() => {
+    if (!routeParams.clientId || routeParams.appointmentId || routeParams.draftId) return;
+    let active = true;
+    void clientService.getClient(routeParams.clientId).then((client) => {
+      if (active) { handleClientPickerSelect(client); router.setParams({ clientId: undefined }); }
+    }).catch(() => { if (active) Alert.alert("Client unavailable", "Could not load this client. Please select them again."); });
+    return () => { active = false; };
+  }, [routeParams.clientId, routeParams.appointmentId, routeParams.draftId, handleClientPickerSelect]);
 
   // There is no walk-in sale (same as the web): a bill needs a real client.
   const ensureClientSelected = useCallback(() => {
@@ -1097,10 +1181,9 @@ function OwnerQuickSaleScreen({
         }
       });
     }
-    const hasServicesMissingStaff = !selectedQuickSaleStaff &&
-      cart.items.some((item) => item.itemType === "service" && !item.staffId);
-    setShouldShowCheckoutStaffValidation(hasServicesMissingStaff);
-    setCheckoutInitialStep(hasServicesMissingStaff ? "review" : step);
+    const needsStaffReview = !selectedQuickSaleStaff && cart.items.some(isMissingStaff);
+    setShouldShowCheckoutStaffValidation(needsStaffReview);
+    setCheckoutInitialStep(needsStaffReview ? "review" : step);
     setIsCheckoutVisible(true);
   }, [cart, resetCheckoutSubmission, selectedQuickSaleStaff]);
 
@@ -1110,6 +1193,18 @@ function OwnerQuickSaleScreen({
     setSubmitError(null);
     setProductStockErrors({});
   }, []);
+
+  // Staff is checked when Checkout is pressed, not by greying the button out.
+  // The message appears where staff is actually chosen - under the Calendar
+  // form's staff picker, or on the cart lines that have none, which the form
+  // scrolls into view. The bill's review step is deliberately NOT opened for
+  // this: the sale stays on the form until staff is picked.
+  const ensureStaffSelected = useCallback(() => {
+    if (selectedQuickSaleStaff || !cart.items.some(isMissingStaff)) return true;
+    setShouldShowCheckoutStaffValidation(true);
+    if (!(embedded && initialSlot?.pickStaff)) setShowFormStaffErrors(true);
+    return false;
+  }, [cart.items, embedded, initialSlot?.pickStaff, selectedQuickSaleStaff]);
 
   // "Continue to Payment" on a Calendar booking opens its pending bill
   // straight at the Payment screen, once the draft has loaded.
@@ -1154,16 +1249,12 @@ function OwnerQuickSaleScreen({
         taxRate: service.taxRate,
         unitPrice: service.price,
       });
-      if (clientPackages.isReliable) {
-        recalculatePackageCoverage(clientPackages.packages);
-      }
+      applyPackageCoverage();
     },
     [
+      applyPackageCoverage,
       cart,
-      clientPackages.isReliable,
-      clientPackages.packages,
       handleRemoveItem,
-      recalculatePackageCoverage,
       defaultLineStaff,
     ],
   );
@@ -1229,6 +1320,23 @@ function OwnerQuickSaleScreen({
     selectedClient.id,
     totals,
   ]);
+
+  // Offered (like the web's "Package" benefit card) only while one of the
+  // client's packages covers a service on the bill.
+  const packageBenefit = useMemo<PackageBenefit | null>(() => {
+    if (!selectedClient.id || !clientPackages.isReliable) return null;
+    const eligiblePackage = clientPackages.packages.find((clientPackage) =>
+      cart.items.some((item) => getPackageCoverageAllocations(item, [clientPackage]).length > 0),
+    );
+    if (!eligiblePackage) return null;
+    return {
+      checked: applyPackage,
+      onToggle: setApplyPackage,
+      packageName: eligiblePackage.packageName,
+      remainingSessions: eligiblePackage.services.reduce((total, service) => total + Math.max(0, service.remainingSessions), 0),
+      totalSessions: eligiblePackage.services.reduce((total, service) => total + service.totalSessions, 0),
+    };
+  }, [applyPackage, cart.items, clientPackages.isReliable, clientPackages.packages, selectedClient.id, setApplyPackage]);
 
   const packageCoveredServiceItems = useMemo(
     () =>
@@ -1335,6 +1443,19 @@ function OwnerQuickSaleScreen({
   }, [cart]);
 
   const handleSavePending = async () => {
+    // A bill is never saved with an item nobody is assigned to (web parity);
+    // the missing staff dropdowns are flagged right on the form.
+    if (cart.items.some(isMissingStaff)) {
+      setShowFormStaffErrors(true);
+      // Always say why nothing was saved. Save Pending is usually tapped from
+      // the bottom bar with the checkout sheet closed, where the sheet footer
+      // isn't on screen — the effect below turns this into an alert there, so
+      // the tap is never a silent no-op. Web does the same (AppointmentModal
+      // validate(), which also scrolls to the offending row).
+      setSubmitError("Assign staff to every item before saving.");
+      return;
+    }
+
     if (!checkoutSubmission.begin("saving")) {
       return;
     }
@@ -1374,51 +1495,21 @@ function OwnerQuickSaleScreen({
         return;
       }
 
-      const payload = buildSaleDraftPayload();
-
-      // Calendar Quick Sale (owner or staff): book the slot as an appointment and
-      // link the pending sale to it, so the bill shows on the Calendar and can
-      // be tapped later to take payment. Staff always book, since they have no
-      // Sales screen to find drafts in.
-      let appointmentId: string | undefined;
-      if (!params.draftId && (embedded || isStaffExperienceUser(user))) {
-        try {
-          appointmentId = (await appointmentService.createAppointment(buildAppointmentPayload())).appointment.id;
-        } catch (error) {
-          setSubmitError(getApiErrorMessage(error));
-          return;
-        }
+      // Only an existing draft reaches here: a brand-new Quick Sale has no save
+      // step at all now (web parity), so it never books a slot or creates a
+      // pending bill of its own — it goes straight to Checkout.
+      const action = await dispatch(updateSaleThunk({ saleId: params.draftId!, updates: buildSaleDraftPayload() }));
+      if (!updateSaleThunk.fulfilled.match(action)) {
+        setSubmitError(getActionError(action.payload, "Unable to save this draft."));
+        return;
       }
-
-      let savedSale: SaleDetail;
-      if (params.draftId) {
-        const action = await dispatch(updateSaleThunk({ saleId: params.draftId, updates: payload }));
-        if (!updateSaleThunk.fulfilled.match(action)) {
-          setSubmitError(getActionError(action.payload, "Unable to save this draft."));
-          return;
-        }
-        savedSale = action.payload.sale;
-      } else {
-        const action = await dispatch(createSaleThunk(appointmentId ? { ...payload, appointmentId } : payload));
-        if (!createSaleThunk.fulfilled.match(action)) {
-          setSubmitError(appointmentId
-            ? `The appointment is booked on the Calendar, but its pending bill could not be saved: ${getActionError(action.payload, "please try again.")}`
-            : getActionError(action.payload, "Unable to save this draft."));
-          return;
-        }
-        savedSale = action.payload.sale;
-      }
+      const savedSale = action.payload.sale;
       setIsCheckoutVisible(false);
       if (!checkoutSubmission.commitSuccess()) {
         return;
       }
       setIsSaleFinalized(true);
       allowExpectedExitRef.current = true;
-      if (appointmentId) {
-        // Pull the new booking into the calendar store so the slot isn't empty.
-        void dispatch(fetchAppointmentByIdThunk(appointmentId));
-        void dispatch(fetchDashboardThunk());
-      }
       router.replace({
         params: {
           draftId: savedSale.id,
@@ -1469,6 +1560,15 @@ function OwnerQuickSaleScreen({
       case "paymentRecordedNeedsFollowUp":
         allowExpectedExitRef.current = true;
         setIsCheckoutVisible(false);
+        // A partial (or ₹0) payment leaves a real booking with a balance due —
+        // the same state the web reaches by typing 00. The appointment is
+        // already pulled into the calendar store by onPaymentRecorded; refresh
+        // the summaries so it shows in today's figures straight away too.
+        void dispatch(fetchDashboardThunk());
+        void dispatch(fetchUnreadCountThunk());
+        if (selectedClient.id) {
+          void dispatch(fetchClientHistoryThunk(selectedClient.id));
+        }
         clearFinishedSale();
         Alert.alert("Payment recorded", outcome.message);
         return;
@@ -1502,7 +1602,9 @@ function OwnerQuickSaleScreen({
   };
 
   const handleCompleteSale = async (payment: PendingCheckoutPayment) => {
-    if (isPricingLoading || pricingError) {
+    // Backstop only: the checkout sheet already holds a submit until the
+    // totals have caught up, so this should not normally be reached.
+    if (isPricingPending || pricingError) {
       setSubmitError(pricingError ?? "Wait for the updated total before completing the sale.");
       return;
     }
@@ -1515,6 +1617,7 @@ function OwnerQuickSaleScreen({
     if (embedded && !selectedClient.id) {
       setPendingCheckoutPayment(payment);
       setIsCheckoutVisible(false);
+      setClientPickerPrefill("");
       setClientPickerStartsInCreateMode(true);
       setIsClientPickerVisible(true);
       return;
@@ -1523,6 +1626,42 @@ function OwnerQuickSaleScreen({
     if (!selectedClient.id) {
       setSubmitError("Select or add a client before taking payment.");
       return;
+    }
+
+    // Package / membership redemption OTP gate (Settings > Extras). Mirrors the
+    // backend's enforcement: when the salon requires an OTP for what this sale
+    // redeems and the client has no verified window, pause on the OTP sheet and
+    // resume this same payment once the client's code is verified. The backend
+    // still returns 428 if skipped, so this can't be bypassed.
+    // The "membership" switch covers every loyalty benefit the backend counts
+    // under it, not just the membership wallet: a loyalty discount and redeemed
+    // reward points need the same code (payments.service pushes 'membership' for
+    // apply_loyalty_discount and reward_points_used > 0, and the web's
+    // AppointmentModal asks on the same four).
+    const gateKinds: RedeemKind[] = [];
+    const redeemsMembershipBenefit =
+      resolvedPricingFlags.applyMembershipWallet ||
+      resolvedPricingFlags.applyMembershipDiscount ||
+      resolvedPricingFlags.applyLoyaltyDiscount ||
+      (resolvedPricingFlags.applyRewardPoints && totals.appliedRewardPointsValue > 0);
+    if (redeemsMembershipBenefit && redemptionOtpConfig.membership) {
+      gateKinds.push("membership");
+    }
+    if (packageCoveredServiceItems.length > 0 && redemptionOtpConfig.package) {
+      gateKinds.push("package");
+    }
+    if (gateKinds.length > 0) {
+      try {
+        const otpStatus = await redemptionOtpService.status(selectedClient.id);
+        if (otpStatus.required && !otpStatus.verified) {
+          setOtpPendingPayment(payment);
+          setOtpKinds(gateKinds);
+          setOtpSheetVisible(true);
+          return;
+        }
+      } catch {
+        // Status unreadable: fall through and let the backend 428 be the backstop.
+      }
     }
 
     if (!checkoutSubmission.begin("checkingOut")) {
@@ -1566,7 +1705,13 @@ function OwnerQuickSaleScreen({
           )
         : await runAppointmentCheckout(
             {
-              appointmentPayload: buildAppointmentPayload(),
+              // A Quick Sale books and checks out in one step, so the backend
+              // skips its "New Appointment Booked" push for this source and
+              // only "Payment Complete" is sent. An existing booking is
+              // updated instead of created, so it keeps its original source.
+              appointmentPayload: params.appointmentId
+                ? buildAppointmentPayload()
+                : { ...buildAppointmentPayload(), source: "quick_sale" },
               buildPaymentPayload: (appointmentId) => buildPaymentPayload(appointmentId, payment),
               payment,
               totals,
@@ -1610,6 +1755,18 @@ function OwnerQuickSaleScreen({
     requestAnimationFrame(() => void handleCompleteSale(payment));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isClientPickerVisible, pendingCheckoutPayment, selectedClient.id]);
+
+  // The client's WhatsApp OTP was verified: close the sheet and resume the exact
+  // payment that was paused, which now passes the redemption gate.
+  const handleOtpVerified = () => {
+    const payment = otpPendingPayment;
+    setOtpSheetVisible(false);
+    setOtpPendingPayment(null);
+    setOtpKinds([]);
+    if (payment) {
+      requestAnimationFrame(() => void handleCompleteSale(payment));
+    }
+  };
 
   useEffect(() => {
     if (!shouldResumeCheckoutAtCharges || !selectedClient.id || isClientPickerVisible) {
@@ -1657,36 +1814,10 @@ function OwnerQuickSaleScreen({
     );
   }, [cart, dispatch, isDeletingDraft, params.draftId, staffExitRoute]);
 
-  const confirmDiscardQuickSale = useCallback(
-    (onDiscard: () => void) => {
-      if (!hasUnsavedQuickSale) {
-        onDiscard();
-        return;
-      }
-
-      if (discardDialogVisibleRef.current) {
-        return;
-      }
-
-      discardDialogVisibleRef.current = true;
-      pendingDiscardRef.current = onDiscard;
-      setIsDiscardDialogVisible(true);
-    },
-    [hasUnsavedQuickSale],
-  );
-
-  const closeDiscardDialog = useCallback(() => {
-    discardDialogVisibleRef.current = false;
-    pendingDiscardRef.current = null;
-    setIsDiscardDialogVisible(false);
-  }, []);
-
-  const handleConfirmDiscard = useCallback(() => {
-    const onDiscard = pendingDiscardRef.current;
-
-    resetQuickSaleSession();
-    onDiscard?.();
-  }, [resetQuickSaleSession]);
+  const exitQuickSale = useCallback((onLeave: () => void) => {
+    if (hasUnsavedQuickSale) resetQuickSaleSession();
+    onLeave();
+  }, [hasUnsavedQuickSale, resetQuickSaleSession]);
 
   const leaveQuickSaleRoute = useCallback(() => {
     allowExpectedExitRef.current = true;
@@ -1706,13 +1837,13 @@ function OwnerQuickSaleScreen({
     }
 
     if (embedded) {
-      confirmDiscardQuickSale(onRequestClose ?? (() => undefined));
+      exitQuickSale(onRequestClose ?? (() => undefined));
       return;
     }
 
-    confirmDiscardQuickSale(leaveQuickSaleRoute);
+    exitQuickSale(leaveQuickSaleRoute);
   }, [
-    confirmDiscardQuickSale,
+    exitQuickSale,
     embedded,
     globalSearchQuery,
     handleClearGlobalSearch,
@@ -1736,14 +1867,14 @@ function OwnerQuickSaleScreen({
       }
 
       event.preventDefault();
-      confirmDiscardQuickSale(() => {
+      exitQuickSale(() => {
         allowExpectedExitRef.current = true;
         navigation.dispatch(event.data.action);
       });
     });
 
     return unsubscribe;
-  }, [confirmDiscardQuickSale, embedded, hasUnsavedQuickSale, navigation]);
+  }, [exitQuickSale, embedded, hasUnsavedQuickSale, navigation]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1771,43 +1902,29 @@ function OwnerQuickSaleScreen({
     ]),
   );
 
-  const discardConfirmationModal = (
-    <ConfirmationModal
-      cancelLabel="Keep Editing"
-      confirmLabel="Discard Sale"
-      description={"Leaving now will discard the current Quick Sale.\n\nThis action cannot be undone."}
-      onCancel={closeDiscardDialog}
-      onConfirm={handleConfirmDiscard}
-      title="Discard Quick Sale?"
-      visible={isDiscardDialogVisible}
-    />
-  );
-
-  if (params.draftId && isLoadingDraft) {
+  if (params.draftId && isLoadingDraft && !paymentOnly) {
     return (
       <>
         <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
           <AppStatusBar />
           <QuickSaleHeader onBack={handleBack} title="Edit Draft" />
           <View style={styles.initLoader}>
-            <ActivityIndicator color={Colors.primaryText} size="large" />
-            <Text style={styles.initLoaderText}>Loading saved sale...</Text>
+            <ActivityIndicator color={pearl.accentDeep} size="large" />
+            <Text translate style={styles.initLoaderText}>Loading saved sale...</Text>
           </View>
         </SafeAreaView>
-        {discardConfirmationModal}
       </>
     );
   }
 
-  if (params.draftId && draftLoadError) {
+  if ((params.draftId || paymentOnly) && draftLoadError) {
     return (
       <>
         <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
           <AppStatusBar />
-          <QuickSaleHeader onBack={handleBack} title="Edit Draft" />
+          <QuickSaleHeader onBack={paymentOnly ? () => onRequestClose?.() : handleBack} title={paymentOnly ? "Payment" : "Edit Draft"} />
           <ErrorState message={draftLoadError} onRetry={() => void loadDraft()} />
         </SafeAreaView>
-        {discardConfirmationModal}
       </>
     );
   }
@@ -1821,24 +1938,34 @@ function OwnerQuickSaleScreen({
       <>
         <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
           <AppStatusBar />
-          <QuickSaleHeader onBack={handleBack} title="Quick Sale" />
+          <QuickSaleHeader onBack={paymentOnly ? () => onRequestClose?.() : handleBack} title={paymentOnly ? "Payment" : "Quick Sale"} />
           <ErrorState message={initError} onRetry={() => void dispatch(fetchSalesInitThunk())} />
         </SafeAreaView>
-        {discardConfirmationModal}
       </>
     );
   }
 
+  const Shell = paymentOnly ? Fragment : PearlBackground;
+
   return (
     <>
-      <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+      {/* Payment-only is an overlay: no opaque Pearl background, so the
+          appointment details sheet stays visible behind the payment sheet. */}
+      <Shell><SafeAreaView edges={["top", "bottom"]} style={paymentOnly ? styles.paymentOnlyRoot : [styles.safeArea, { backgroundColor: "transparent" }]}>
         {!embedded ? <AppStatusBar /> : null}
 
+        {paymentOnly ? (
+          !isCheckoutVisible && !isClientPickerVisible ? (
+            <View style={styles.paymentOnlyLoader}>
+              <ActivityIndicator color={Colors.onPrimary} size="large" />
+            </View>
+          ) : null
+        ) : <>
         <QuickSaleHeader
           embedded={embedded}
-          layout="leading"
+          layout="centered"
           onBack={handleBack}
-          right={
+          right={<View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><LunoxHeaderButton />{
             params.draftId ? (
               <QuickSaleHeaderAction
                 color={Colors.error}
@@ -1847,22 +1974,16 @@ function OwnerQuickSaleScreen({
                 isLoading={isDeletingDraft}
                 onPress={handleDeleteDraft}
               />
-            ) : (
-              <QuickSaleHeaderAction
-                badgeCount={cart.itemCount}
-                disabled={cart.items.length === 0}
-                icon="receipt-outline"
-                onPress={() => openCheckout("review")}
-              />
-            )
-          }
-          subtitle={initialSlot ? `${formatAppDate(`${initialSlot.date}T00:00:00`)} at ${formatAppTime(`${initialSlot.date}T${initialSlot.time}`, initialSlot.time)}` : formatAppDate(new Date())}
+            ) : null
+          }</View>}
+          subtitle={initialSlot ? `${formatAppDate(`${initialSlot.date}T00:00:00`)} at ${formatAppTime(`${initialSlot.date}T${initialSlot.time}`, initialSlot.time)}` : undefined}
           title={params.draftId ? "Edit Draft" : "Quick Sale"}
         />
 
         {/* Opened from the dashboard: no calendar column picked the staff, so
             ask here. A slot tap keeps using its column's staff. */}
         {embedded && initialSlot?.pickStaff ? (
+          <ValidatedField error={shouldShowCheckoutStaffValidation && !selectedQuickSaleStaff ? "Select a staff member to continue." : null}>
           <TouchableOpacity
             accessibilityLabel="Select staff"
             accessibilityRole="button"
@@ -1872,22 +1993,31 @@ function OwnerQuickSaleScreen({
           >
             <Ionicons name="person-outline" size={18} color={Colors.primaryText} />
             <View style={styles.staffSelectCopy}>
-              <Text style={styles.staffSelectCaption}>Staff</Text>
+              <Text translate style={styles.staffSelectCaption}>Staff</Text>
               <Text numberOfLines={1} style={[styles.staffSelectValue, !selectedQuickSaleStaff && styles.staffSelectPlaceholder]}>
                 {selectedQuickSaleStaff?.name ?? "Select staff *"}
               </Text>
             </View>
             <Ionicons name="chevron-down" size={18} color={Colors.text2} />
           </TouchableOpacity>
+          </ValidatedField>
         ) : null}
 
         <QuickSaleForm
+          saleDate={saleDateKey}
+          onChangeSaleDate={(date) => setAppointmentSlot((current) => ({
+            ...(current ?? initialSlot),
+            date,
+            time: current?.time ?? initialSlot?.time ?? localItemTime(new Date().toISOString()) ?? "09:00",
+          }))}
           defaultTime={(appointmentSlot ?? initialSlot)?.time}
+          totals={totals}
           cart={cart} selectedClient={selectedClient} redemptions={redemptions}
           staffOptions={staffOptions} renderInline={embedded}
           notes={saleNotes} onChangeNotes={setSaleNotes}
           pricingError={pricingError} isPricingLoading={isPricingLoading}
-          onAddClient={() => { setClientPickerStartsInCreateMode(true); setIsClientPickerVisible(true); }}
+          showStaffErrors={showFormStaffErrors}
+          onAddClient={(prefill) => { setClientPickerPrefill(prefill ?? ""); setClientPickerStartsInCreateMode(true); setIsClientPickerVisible(true); }}
           onClearClient={() => { setSelectedClient(WALK_IN_CLIENT); setHasClientStepSelection(false); }}
           onSelectClient={handleClientPickerSelect}
           onEditClientDates={() => setIsClientDatesVisible(true)}
@@ -1896,18 +2026,10 @@ function OwnerQuickSaleScreen({
           onSetQuantity={handleSetQuantity} onRemoveItem={handleRemoveItem} productStockErrors={productStockErrors}
           packageBanner={selectedClient.id && clientPackages.status === "error" ? <PackageEligibilityBanner error={clientPackages.error} onRetry={clientPackages.retry} /> : null}
         />
-        <BottomSheet avoidKeyboard title={`Add ${ITEM_TYPE_CHIPS.find((item) => item.id === activeTab)?.label.toLowerCase() ?? "items"}`} visible={isCatalogVisible} onClose={() => { setIsCatalogVisible(false); handleClearGlobalSearch(); }} renderInline={embedded} scrollable={false}
-          footer={<TouchableOpacity onPress={() => { setIsCatalogVisible(false); handleClearGlobalSearch(); }} style={styles.catalogDone}><Text style={styles.catalogDoneText}>Done · {cart.itemCount} {cart.itemCount === 1 ? "item" : "items"}</Text></TouchableOpacity>}>
-          <View style={{ height: Math.min(520, screenHeight * 0.55), flexShrink: 1, minHeight: 0 }}>
+        <BottomSheet pearlStyle centered={false} avoidKeyboard title={`Add ${ITEM_TYPE_CHIPS.find((item) => item.id === activeTab)?.label.toLowerCase() ?? "items"}`} visible={isCatalogVisible} onClose={() => { setIsCatalogVisible(false); handleClearGlobalSearch(); }} renderInline={embedded} scrollable={false}
+          footer={<TouchableOpacity onPress={() => { setIsCatalogVisible(false); handleClearGlobalSearch(); }} style={styles.catalogDone}><LinearGradient colors={pearlGradients.primary} style={{ width: "100%", padding: 15, borderRadius: 16, alignItems: "center" }}><Text style={styles.catalogDoneText}>Done · {cart.itemCount} added</Text></LinearGradient></TouchableOpacity>}>
+          <View style={{ height: Math.min(520, screenHeight * 0.68), flexShrink: 1, minHeight: 0 }}>
         <View style={styles.topSection}>
-          <View style={styles.catalogHeading}>
-            <Text style={styles.catalogTitle}>{ITEM_TYPE_CHIPS.find((item) => item.id === activeTab)?.label ?? "Items"}</Text>
-            {cart.itemCount > 0 ? (
-              <Text style={styles.catalogCount}>
-                {cart.itemCount} {cart.itemCount === 1 ? "item" : "items"}
-              </Text>
-            ) : null}
-          </View>
           <View style={styles.searchSpacing}>
             <GlobalSearchBar
               isActive={isGlobalSearchActive}
@@ -1929,8 +2051,8 @@ function OwnerQuickSaleScreen({
           <View style={styles.contentPane}>
             {initLoading && !initData ? (
               <View style={styles.initLoader}>
-                <ActivityIndicator color={Colors.primaryText} size="large" />
-                <Text style={styles.initLoaderText}>Preparing checkout...</Text>
+                <ActivityIndicator color={pearl.accentDeep} size="large" />
+                <Text translate style={styles.initLoaderText}>Preparing checkout...</Text>
               </View>
             ) : activeTab === "services" && isGlobalSearchActive && isServiceSearchOpen ? (
               <ServiceSearchDropdown
@@ -1945,20 +2067,20 @@ function OwnerQuickSaleScreen({
                 }}
               />
             ) : activeTab === "services" ? (
-              <ServiceCatalogTab
+              <ServiceCatalogTab pearlStyle
                 visible={isCatalogVisible}
                 onToggle={handleToggleServiceSelection}
                 search=""
                 selectedServiceIds={selectedServiceIds}
               />
             ) : activeTab === "products" ? (
-              <ProductCatalogTab
+              <ProductCatalogTab pearlStyle
                 onSelect={(product) => toggleCatalogLine("product", product.id, () => handleSelectProductResult(product))}
                 search={globalSearchQuery}
                 selectedIds={selectedCatalogIds.product}
               />
             ) : activeTab === "packages" ? (
-              <PackageCatalogTab
+              <PackageCatalogTab pearlStyle
                 activeClientPackages={clientPackages.packages}
                 onSelect={(item) => toggleCatalogLine("package", item.id, () => handleSelectPackageResult(item))}
                 salonId={salonId}
@@ -1966,7 +2088,7 @@ function OwnerQuickSaleScreen({
                 selectedIds={selectedCatalogIds.package}
               />
             ) : (
-              <MembershipCatalogTab
+              <MembershipCatalogTab pearlStyle
                 clientId={selectedClient.id}
                 onSelect={(item) => toggleCatalogLine("membership", item.id, () => handleSelectMembershipResult(item))}
                 salonId={salonId}
@@ -1980,24 +2102,33 @@ function OwnerQuickSaleScreen({
 
           </View>
         </BottomSheet>
+        </>}
 
-
-        {!isOverlayActive ? (
+        {!isOverlayActive && !paymentOnly ? (
           <MiniBillBar
             embedded={embedded}
             isPricingLoading={isPricingLoading}
-            disabled={cart.items.length === 0 || isPricingLoading || Boolean(pricingError) || cart.items.some(item => item.itemType === "service" && !item.staffId)}
+            disabled={cart.items.length === 0 || Boolean(pricingError)}
             isSaving={checkoutSubmission.isSaving}
-            itemCount={cart.itemCount}
-            onCheckout={() => { if (ensureClientSelected()) openCheckout("payment"); }}
-            onSavePending={() => { if (ensureClientSelected()) guardSave(() => void handleSavePending()); }}
+            total={totals.grandTotal}
+            onCheckout={() => { if (ensureClientSelected() && ensureStaffSelected()) openCheckout("payment"); }}
+            onSavePending={isExistingBill ? () => { if (ensureClientSelected()) guardSave(() => void handleSavePending()); } : undefined}
             savePendingDisabled={cart.items.length === 0 || checkoutSubmission.isSaving || checkoutSubmission.isCheckingOut}
+            saveOnly={editingCompletedSale}
           />
         ) : null}
 
         <ClientPickerSheet
-          onClose={() => setIsClientPickerVisible(false)}
+          onClose={() => {
+            setIsClientPickerVisible(false);
+            // Payment-only has nothing behind the picker: go back to the payment.
+            if (paymentOnly) {
+              setCheckoutInitialStep("payment");
+              setIsCheckoutVisible(true);
+            }
+          }}
           onSelect={handleClientPickerSelect}
+          prefillQuery={clientPickerPrefill}
           renderInline={embedded}
           selectedClientId={hasClientStepSelection ? selectedClient.id : null}
           startInCreateMode={clientPickerStartsInCreateMode}
@@ -2005,10 +2136,12 @@ function OwnerQuickSaleScreen({
         />
 
         {selectedClient.id ? (
-          <ClientDatesSheet
+          <EditClientSheet
             clientId={selectedClient.id}
             clientName={selectedClient.name}
             onClose={() => setIsClientDatesVisible(false)}
+            // Keep the name and phone on the bill in step with the edit.
+            onSaved={(client) => setSelectedClient(clientFromListItem(client))}
             renderInline={embedded}
             visible={isClientDatesVisible}
           />
@@ -2043,9 +2176,7 @@ function OwnerQuickSaleScreen({
                 taxRate: service.taxRate,
                 unitPrice: service.price,
               });
-              if (clientPackages.isReliable) {
-                recalculatePackageCoverage(clientPackages.packages);
-              }
+              applyPackageCoverage();
             }
           }}
           visible={Boolean(changeServiceLineId)}
@@ -2069,12 +2200,13 @@ function OwnerQuickSaleScreen({
           isApplyingCoupon={isApplyingCoupon}
           isCheckingOut={checkoutSubmission.isCheckingOut}
           isPricingLoading={isPricingLoading}
+          isPricingPending={isPricingPending}
           pricingError={pricingError}
           isSaving={checkoutSubmission.isSaving}
           isSuccess={checkoutSubmission.isSuccess}
           consumableProductNames={consumableProductNames}
           items={cart.items}
-          onAddMore={closeCheckout}
+          onAddMore={paymentOnly ? undefined : closeCheckout}
           onApplyCoupon={() => void handleApplyCoupon()}
           onAssignStaff={cart.setStaff}
           onChangeCouponCode={(value) => {
@@ -2084,6 +2216,7 @@ function OwnerQuickSaleScreen({
           onChangeDiscountApplyTo={setDiscountApplyTo}
           onChangeCustomer={() => {
             closeCheckout();
+            if (paymentOnly) setShouldResumeCheckoutAtCharges(true);
             if (clientPickerOpenTimeoutRef.current) {
               clearTimeout(clientPickerOpenTimeoutRef.current);
             }
@@ -2103,7 +2236,7 @@ function OwnerQuickSaleScreen({
             setDraftDiscountPercent(percentage);
           }}
           onChangeTip={setTipInput}
-          onClose={closeCheckout}
+          onClose={paymentOnly ? () => { closeCheckout(); onRequestClose?.(); } : closeCheckout}
           onCompleteSale={(payment) => guardCheckedOut(() => void handleCompleteSale(payment))}
           onRemoveCoupon={handleRemoveCoupon}
           onRemoveItem={handleRemoveItem}
@@ -2111,17 +2244,19 @@ function OwnerQuickSaleScreen({
             ? () => {
                 setShouldResumeCheckoutAtCharges(true);
                 setIsCheckoutVisible(false);
+                setClientPickerPrefill("");
                 setClientPickerStartsInCreateMode(true);
                 setIsClientPickerVisible(true);
               }
             : undefined}
-          onSavePending={() => { if (ensureClientSelected()) guardSave(() => void handleSavePending()); }}
+          onSavePending={isExistingBill ? () => { if (ensureClientSelected()) guardSave(() => void handleSavePending()); } : undefined}
           onSetConsumableActualQty={handleSetConsumableActualQty}
           onSetQuantity={handleSetQuantity}
           onToggleIncludeGst={() => setIncludeGst((current) => !current)}
           overallDiscountInput={overallDiscountInput}
           overallDiscountPercent={draftDiscountPercent}
           overallDiscountType={draftDiscountType}
+          packageBenefit={packageBenefit}
           redemptions={redemptions}
           renderInline={embedded}
           selectedClient={selectedClient}
@@ -2132,14 +2267,25 @@ function OwnerQuickSaleScreen({
           totals={totals}
           visible={isCheckoutVisible}
         />
-      </SafeAreaView>
-      {discardConfirmationModal}
+
+        {selectedClient.id && otpSheetVisible ? (
+          <RedemptionOtpSheet
+            clientId={selectedClient.id}
+            clientName={selectedClient.name}
+            kinds={otpKinds}
+            onClose={() => { setOtpSheetVisible(false); setOtpPendingPayment(null); setOtpKinds([]); }}
+            onVerified={handleOtpVerified}
+            renderInline={embedded}
+            visible={otpSheetVisible}
+          />
+        ) : null}
+      </SafeAreaView></Shell>
     </>
   );
 }
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
-  catalogDone: { alignItems: "center", backgroundColor: Colors.primary, borderRadius: 14, flex: 1, padding: 15 },
+  catalogDone: { alignItems: "center", borderRadius: 16, flex: 1, overflow: "hidden" },
   catalogDoneText: { color: Colors.onPrimary, fontWeight: "700" },
   staffSelect: {
     alignItems: "center",
@@ -2155,13 +2301,24 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: 14,
   },
   staffSelectError: { borderColor: Colors.error },
+  staffSelectErrorText: { color: Colors.error, fontSize: 12, marginTop: -4, paddingHorizontal: 4 },
   staffSelectCopy: { flex: 1 },
   staffSelectCaption: { color: Colors.text2, fontSize: 11, fontWeight: "700" },
   staffSelectValue: { color: Colors.heading, fontSize: 15, fontWeight: "800" },
   staffSelectPlaceholder: { color: Colors.text2, fontWeight: "600" },
   safeArea: {
-    backgroundColor: "#FAF6F8",
+    backgroundColor: Colors.bg,
     flex: 1,
+  },
+  paymentOnlyRoot: {
+    backgroundColor: "transparent",
+    flex: 1,
+  },
+  paymentOnlyLoader: {
+    alignItems: "center",
+    backgroundColor: "rgba(15, 23, 42, 0.58)",
+    flex: 1,
+    justifyContent: "center",
   },
   topSection: {
     gap: Spacing.sm,

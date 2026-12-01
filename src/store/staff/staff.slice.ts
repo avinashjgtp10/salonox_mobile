@@ -768,8 +768,6 @@ export const selectCurrentStaffError = (state: RootState) => state.staff.current
 export const selectCurrentStaffLoading = (state: RootState) => state.staff.currentStaffLoading;
 export const selectStaffCreateError = (state: RootState) => state.staff.createError;
 export const selectStaffCreating = (state: RootState) => state.staff.creating;
-export const selectStaffActiveStatusToggling = (state: RootState, staffId?: string | null) =>
-  staffId ? state.staff.activeStatusTogglingStaffIds.includes(staffId) : false;
 export const selectStaffActiveStatusTogglingIds = (state: RootState) =>
   state.staff.activeStatusTogglingStaffIds;
 export const selectStaffAddressCreateError = (state: RootState, staffId?: string | null) =>

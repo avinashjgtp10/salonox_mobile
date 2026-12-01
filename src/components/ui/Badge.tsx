@@ -1,7 +1,7 @@
 import { Text } from "@/components/ui/AppTypography";
 import { StyleSheet, View } from "react-native";
 
-import { DashboardRadius as Radius } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
 
 type BadgeProps = {
   bg: string;
@@ -13,7 +13,7 @@ type BadgeProps = {
 export function Badge({ bg, color, label, size = "md" }: BadgeProps) {
   return (
     <View style={[styles.badge, size === "sm" ? styles.badgeSm : styles.badgeMd, { backgroundColor: bg }]}>
-      <Text numberOfLines={1} style={[styles.text, size === "sm" ? styles.textSm : styles.textMd, { color }]}>
+      <Text translate numberOfLines={1} style={[styles.text, size === "sm" ? styles.textSm : styles.textMd, { color }]}>
         {label}
       </Text>
     </View>

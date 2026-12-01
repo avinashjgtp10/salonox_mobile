@@ -1,6 +1,8 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { AppSwitch } from "@/components/ui/AppSwitch";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, Switch, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/ui/AppTypography";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
@@ -8,7 +10,7 @@ import { useAppToast } from "@/hooks/useAppToast";
 import { fetchPayRunsThunk, upsertPayRunThunk } from "@/middleware/staff/staffPayRuns.thunk";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectPayRunSaveError, selectPayRunSaving, selectPayRuns, selectPayRunsError, selectPayRunsLoaded, selectPayRunsLoading } from "@/store/staff/staffPayRuns.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { UpsertPayRunRequest } from "@/types/staffPayRuns";
 import { isValidStaffId } from "@/utils/staffIds";
 
@@ -24,7 +26,7 @@ const TOGGLES = [
 ] as const;
 
 export function StaffPayRunSection({ staffId }: { staffId?: string | null }) {
-  const colors = useThemeColors();
+  const colors = usePearlColors();
   const styles = useMemo(() => StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 8 },
     label: { flex: 1, color: colors.text },
@@ -67,20 +69,20 @@ export function StaffPayRunSection({ staffId }: { staffId?: string | null }) {
           onAction={() => { if (staffId) void dispatch(fetchPayRunsThunk(staffId)); }}
         />
       ) : loading && !loaded ? (
-        <ActivityIndicator color={colors.primaryText} />
+        <ActivityIndicator color={pearl.accentDeep} />
       ) : (
         <>
           {TOGGLES.map(([key, label]) => (
             <View key={key} style={styles.row}>
-              <Text style={styles.label}>{label}</Text>
-              <Switch
+              <Text translate style={styles.label}>{label}</Text>
+              <AppSwitch
                 disabled={saving}
                 value={form[key]}
                 onValueChange={(value) => setForm((current) => ({ ...current, [key]: value }))}
               />
             </View>
           ))}
-          <Text style={styles.label}>Payment method</Text>
+          <Text translate style={styles.label}>Payment method</Text>
           <View style={styles.choices}>
             {(["pay_manually", "bank_transfer"] as const).map((value) => (
               <TouchableOpacity
@@ -91,13 +93,13 @@ export function StaffPayRunSection({ staffId }: { staffId?: string | null }) {
                 style={[styles.choice, { backgroundColor: form.payment_method === value ? colors.primary : "transparent" }]}
                 onPress={() => setForm((current) => ({ ...current, payment_method: value }))}
               >
-                <Text style={{ color: form.payment_method === value ? "#FFFFFF" : colors.text }}>
+                <Text translate style={{ color: form.payment_method === value ? "#FFFFFF" : colors.text }}>
                   {value === "pay_manually" ? "Pay manually" : "Bank transfer"}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
-          <Text style={styles.label}>Calculation</Text>
+          <Text translate style={styles.label}>Calculation</Text>
           <View style={styles.choices}>
             {(["automatic", "manual"] as const).map((value) => (
               <TouchableOpacity
@@ -108,7 +110,7 @@ export function StaffPayRunSection({ staffId }: { staffId?: string | null }) {
                 style={[styles.choice, { backgroundColor: form.calculation_type === value ? colors.primary : "transparent" }]}
                 onPress={() => setForm((current) => ({ ...current, calculation_type: value }))}
               >
-                <Text style={{ color: form.calculation_type === value ? "#FFFFFF" : colors.text }}>
+                <Text translate style={{ color: form.calculation_type === value ? "#FFFFFF" : colors.text }}>
                   {value === "automatic" ? "Automatic" : "Manual"}
                 </Text>
               </TouchableOpacity>
@@ -116,7 +118,7 @@ export function StaffPayRunSection({ staffId }: { staffId?: string | null }) {
           </View>
           {saveError ? <Text style={{ color: colors.error }}>{saveError}</Text> : null}
           <TouchableOpacity disabled={saving || !loaded} style={styles.button} onPress={() => void save()}>
-            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: "#FFFFFF" }}>Save Settings</Text>}
+            {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text translate style={{ color: "#FFFFFF" }}>Save Settings</Text>}
           </TouchableOpacity>
         </>
       )}

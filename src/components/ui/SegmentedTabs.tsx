@@ -2,8 +2,9 @@ import { Text } from "@/components/ui/AppTypography";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import { DashboardRadius as Radius, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export type SegmentedTabOption<TKey extends string> = {
   disabled?: boolean;
@@ -24,7 +25,7 @@ export function SegmentedTabs<TKey extends string>({
   segments,
   renderDisabledAdornment,
 }: SegmentedTabsProps<TKey>) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -40,7 +41,7 @@ export function SegmentedTabs<TKey extends string>({
             onPress={() => onChange(segment.key)}
             style={[styles.segment, isActive && styles.segmentActive, segment.disabled && styles.segmentDisabled]}
           >
-            <Text
+            <Text translate
               numberOfLines={1}
               style={[styles.label, isActive && styles.labelActive, segment.disabled && styles.labelDisabled]}
             >

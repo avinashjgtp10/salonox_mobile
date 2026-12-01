@@ -1,3 +1,4 @@
+import { paymentMethodLabel } from "@/utils/paymentMethodLabel";
 import type { RedemptionPricingFlags } from "@/features/quickSale/hooks/useRedemptions";
 import type { DiscountApplyTarget } from "@/features/quickSale/components/checkout/types";
 import { toDiscountScope } from "@/features/quickSale/utils/discountScope";
@@ -206,18 +207,14 @@ export const buildPaymentPayload = ({
       ? "Package"
       : payment.method === "split"
         ? "Split"
-        : payment.method === "upi"
-          ? "UPI"
-          : payment.method === "card"
-            ? "Card"
-            : "Cash";
+        : paymentMethodLabel(payment.method);
   const splitDetails =
     isFullyPackageCoveredSale
       ? { Package: packageCatalogTotal }
       : payment.method === "split" && payment.splitEntries?.length
         ? Object.fromEntries(
             payment.splitEntries.map((entry) => [
-              entry.method === "upi" ? "UPI" : entry.method === "card" ? "Card" : "Cash",
+              paymentMethodLabel(entry.method),
               entry.amount,
             ]),
           )
@@ -227,6 +224,9 @@ export const buildPaymentPayload = ({
     appointment_id: appointmentId,
     ...(pricingFlags.applyLoyaltyDiscount ? { apply_loyalty_discount: true } : {}),
     ...(pricingFlags.applyMembershipDiscount ? { apply_membership_discount: true } : {}),
+    ...(pricingFlags.applyMembershipDiscount && pricingFlags.membershipDiscountIds?.length
+      ? { membership_discount_ids: pricingFlags.membershipDiscountIds }
+      : {}),
     ...(pricingFlags.applyMembershipWallet
       ? { apply_membership_wallet: true, membership_wallet_requested: pricingFlags.membershipWalletRequested }
       : {}),

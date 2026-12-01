@@ -100,20 +100,6 @@ export const getCalendarAppointmentTitle = (appointment: AppointmentListItem) =>
   return itemNames.join(", ") || appointment.serviceName || "Appointment";
 };
 
-export const getCalendarTokenLabel = (appointment: AppointmentListItem) => {
-  const rawToken = appointment.raw.token_id ??
-    appointment.raw.tokenId ??
-    appointment.raw.token_number ??
-    appointment.raw.tokenNumber ??
-    appointment.raw.token;
-  const token = typeof rawToken === "string" || typeof rawToken === "number"
-    ? String(rawToken).trim()
-    : "";
-
-  if (!token) return "";
-  return /^\d+$/.test(token) ? `TK${token}` : token;
-};
-
 // An online booking where the client chose "Any available" staff. As on the
 // web, it shows only in the "Any Available" column (added to Day view on days
 // that have one), never under the stylist auto-assigned behind it.
@@ -138,10 +124,4 @@ export const getAppointmentRange = (appointment: AppointmentListItem) => {
     ? explicitEnd
     : start + (appointment.durationMinutes ?? 30) * 60_000;
   return { end, start };
-};
-
-export const appointmentsOverlap = (left: AppointmentListItem, right: AppointmentListItem) => {
-  const leftRange = getAppointmentRange(left);
-  const rightRange = getAppointmentRange(right);
-  return Boolean(leftRange && rightRange && leftRange.start < rightRange.end && rightRange.start < leftRange.end);
 };

@@ -1,6 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 
+import type { BulkPreviousCheckOutRow } from "@/features/attendance/components/BulkPreviousCheckOutSheet";
 import type { StaffMember } from "@/data/teamData";
 import { findAttendanceRecordForStaff } from "@/features/attendance/utils/attendanceMatching";
 import { getTodayAttendanceDateKey } from "@/features/attendance/utils/attendanceStatus";
@@ -21,10 +22,12 @@ import { selectStaffLoading, selectStaffMembers } from "@/store/staff/staff.slic
 import type { AttendanceRecord } from "@/types/attendance";
 import { useStaffLeaveStatus } from "@/features/staff/hooks/useStaffLeaveStatus";
 import { applyApprovedLeaveToAttendance, applyApprovedLeaveToSummary } from "../utils/approvedLeaveAttendance";
+import { getDailyStaffSchedule } from "../utils/dailyStaffSchedule";
 
 export type AttendanceStaffRowData = {
   record: AttendanceRecord | null;
   staffMember: StaffMember;
+  schedule: ReturnType<typeof getDailyStaffSchedule>;
 };
 
 const shiftDate = (dateKey: string, days: number) => {
@@ -45,7 +48,8 @@ export const useAttendanceScreen = () => {
 
   const rawStaffMembers = useAppSelector(selectStaffMembers);
   const staffLoading = useAppSelector(selectStaffLoading);
-  const attendanceRecords = useAppSelector(selectAttendanceRecords);
+  const storedAttendanceRecords = useAppSelector(selectAttendanceRecords);
+  const attendanceDate = useAppSelector(state => state.attendance.date);
   const summary = useAppSelector(selectAttendanceSummary);
   const isInitialLoading = useAppSelector(selectAttendanceIsInitialLoading);
   const recordsError = useAppSelector(selectAttendanceRecordsError);
@@ -54,15 +58,16 @@ export const useAttendanceScreen = () => {
   const checkingOutStaffIds = useAppSelector(selectAttendanceCheckingOutStaffIds);
 
   const [selectedDate, setSelectedDate] = useState(getTodayAttendanceDateKey);
+  const attendanceRecords = useMemo(() => attendanceDate === selectedDate ? storedAttendanceRecords : [], [attendanceDate, selectedDate, storedAttendanceRecords]);
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const [search, setSearch] = useState("");
-  const leaveStatus = useStaffLeaveStatus(rawStaffMembers, selectedDate);
+  const leaveStatus = useStaffLeaveStatus(rawStaffMembers, selectedDate, true);
   const refreshLeaves = leaveStatus.refresh;
 
   const refresh = useCallback(async (includeLeaves = true) => {
     await Promise.all([
       dispatch(fetchAttendanceOverviewThunk(selectedDate)),
-      dispatch(fetchStaffThunk({ reset: true })),
+      dispatch(fetchStaffThunk({ reset: true, all: true })),
       includeLeaves ? refreshLeaves() : Promise.resolve(),
     ]);
   }, [dispatch, selectedDate, refreshLeaves]);
@@ -88,7 +93,7 @@ export const useAttendanceScreen = () => {
   }, [refresh]);
 
   const activeStaffMembers = useMemo(
-    () => rawStaffMembers.filter((member) => member.status !== "Inactive"),
+    () => rawStaffMembers,
     [rawStaffMembers],
   );
 
@@ -111,8 +116,32 @@ export const useAttendanceScreen = () => {
       filteredStaffMembers.map((staffMember) => ({
         record: findAttendanceRecordForStaff(attendanceRecords, staffMember) ?? null,
         staffMember,
-      })).map(row => ({ ...row, record: applyApprovedLeaveToAttendance(row.record, row.staffMember, selectedDate, leaveStatus.approvedLeaves[row.staffMember.id]) })),
-    [attendanceRecords, filteredStaffMembers, selectedDate, leaveStatus.approvedLeaves],
+      })).map(row => {
+        const record = applyApprovedLeaveToAttendance(row.record, row.staffMember, selectedDate, leaveStatus.approvedLeaves[row.staffMember.id]);
+        return { ...row, record, schedule: getDailyStaffSchedule(leaveStatus.schedules?.[row.staffMember.id], selectedDate, record) };
+      }),
+    [attendanceRecords, filteredStaffMembers, selectedDate, leaveStatus.approvedLeaves, leaveStatus.schedules],
+  );
+
+  // Every earlier day still missing a check-out, across all staff, oldest
+  // first. Built from the unfiltered records on purpose: the owner's "Check
+  // out all previous days" action is about the whole salon, so a search typed
+  // into the list above must not quietly shrink what it will close.
+  const previousIncompleteRows = useMemo<BulkPreviousCheckOutRow[]>(
+    () =>
+      attendanceRecords
+        .flatMap((record) =>
+          (record.previousIncomplete ?? []).map((session) => ({
+            attendanceId: session.attendanceId,
+            checkIn: session.checkIn,
+            date: session.date,
+            openBreak: session.openBreak,
+            staffId: record.staffId,
+            staffName: record.staffName,
+          })),
+        )
+        .sort((a, b) => a.date.localeCompare(b.date) || a.staffName.localeCompare(b.staffName)),
+    [attendanceRecords],
   );
 
   const isStaffBusy = useCallback(
@@ -131,7 +160,8 @@ export const useAttendanceScreen = () => {
     onSearchChange: setSearch,
     onSelectDate: setSelectedDate,
     onToday: () => setSelectedDate(getTodayAttendanceDateKey()),
-    recordsError: recordsError || (leaveStatus.error ? "Could not refresh staff leave status. Pull down to retry." : null),
+    previousIncompleteRows,
+    recordsError: recordsError || (leaveStatus.error ? "Could not refresh staff leave or schedule status. Pull down to retry." : null),
     refresh,
     rows,
     search,

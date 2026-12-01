@@ -1,13 +1,13 @@
 import { AppLayout } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
-import { StyleSheet } from 'react-native';
+import type { ThemeColors } from "@/theme/colors";
+import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
-export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.create({
+export const createCalendarControlsStyles = (Colors: ThemeColors) => themedStyles((p) => ({
   calendarHeadingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 14, paddingBottom: 10 },
   calendarHeading: { color: Colors.appointmentText, fontSize: 23, fontWeight: "700", letterSpacing: -0.5 },
-  calendarViewButton: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: Colors.appointmentBorder, borderRadius: 8, paddingHorizontal: 12, minHeight: 40 },
+  calendarViewButton: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: p.glassBorder, borderRadius: 14, paddingHorizontal: 12, minHeight: 40 },
   dinggToolbar: {
-    backgroundColor: Colors.appointmentSurface,
+    backgroundColor: p.glass,
     borderBottomColor: Colors.appointmentDivider,
     borderBottomWidth: 1,
     marginHorizontal: -AppLayout.contentHorizontalPadding,
@@ -21,25 +21,25 @@ export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.
     minHeight: 52,
   },
   dinggTodayButton: {
-    backgroundColor: Colors.appointmentSurfaceMuted,
+    backgroundColor: p.glass,
     borderColor: Colors.appointmentDivider,
     borderWidth: 1,
-    borderRadius: 8,
+    borderRadius: 14,
     minHeight: 38,
     justifyContent: "center",
     paddingHorizontal: 10,
   },
   dinggTodayButtonHighlighted: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-    shadowColor: Colors.primary,
+    backgroundColor: p.accent,
+    borderColor: p.accent,
+    shadowColor: p.accent,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
     shadowRadius: 6,
     elevation: 4,
   },
   dinggTodayTextHighlighted: {
-    color: Colors.onPrimary,
+    color: "#FFFFFF",
   },
   dinggTodayText: {
     color: Colors.appointmentText,
@@ -104,28 +104,10 @@ export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.
     fontSize: 13,
     maxWidth: "65%",
   },
-  dinggSearchField: {
-    alignItems: "center",
-    backgroundColor: Colors.appointmentSurfaceMuted,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.appointmentDivider,
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 8,
-    minHeight: 44,
-    paddingHorizontal: 10,
-  },
-  dinggSearchInput: {
-    color: Colors.appointmentText,
-    flex: 1,
-    fontSize: 13,
-    minHeight: 44,
-  },
   dinggToolbarIcon: {
     borderWidth: 1,
     borderColor: Colors.appointmentDivider,
-    borderRadius: 8,
+    borderRadius: 14,
     alignItems: "center",
     height: 34,
     justifyContent: "center",
@@ -145,8 +127,8 @@ export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.
     paddingHorizontal: 13,
   },
   dinggStaffChipActive: {
-    backgroundColor: Colors.appointmentAccent,
-    borderColor: Colors.appointmentAccent,
+    backgroundColor: p.accentTint,
+    borderColor: p.accentTint,
   },
   dinggStaffText: {
     color: Colors.appointmentText,
@@ -154,7 +136,7 @@ export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.
     fontWeight: "600",
   },
   dinggStaffTextActive: {
-    color: Colors.onPrimary,
+    color: "#FFFFFF",
   },
   dinggLegend: {
     backgroundColor: "transparent",
@@ -184,7 +166,7 @@ export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.
     paddingHorizontal: 16,
   },
   dinggLegendActive: {
-    backgroundColor: Colors.appointmentAccent,
+    backgroundColor: p.accentTint,
   },
   dinggLegendDot: {
     borderRadius: 5,
@@ -197,7 +179,7 @@ export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.
     fontWeight: "600",
   },
   dinggLegendTextActive: {
-    color: Colors.onPrimary,
+    color: "#FFFFFF",
     fontWeight: "800",
   },
   dinggStaffHeader: {
@@ -205,4 +187,4 @@ export const createCalendarControlsStyles = (Colors: ThemeColors) => StyleSheet.
     fontSize: 10,
     fontWeight: "800",
   }
-});
+}));

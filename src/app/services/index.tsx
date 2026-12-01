@@ -1,3 +1,6 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
@@ -17,11 +20,8 @@ import {
   SERVICE_SORT_OPTIONS,
   type ServiceSortOption,
 } from "@/data/serviceData";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { useAppToast } from "@/hooks/useAppToast";
 import { deleteServiceThunk, fetchServicesThunk } from "@/middleware/service/service.thunk";
 import {
@@ -36,7 +36,7 @@ import {
   selectServicesTotalCount,
 } from "@/store/service/service.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ServiceListItem } from "@/types/service";
 import { formatCurrency as formatPrice } from "@/utils/currency";
 
@@ -79,7 +79,9 @@ function ServiceCard({
   onDelete: () => void;
   service: ServiceListItem;
 }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -127,7 +129,9 @@ function ServiceCard({
 }
 
 function ServiceSkeletonCard() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -142,7 +146,9 @@ function ServiceSkeletonCard() {
 }
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -153,17 +159,19 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
           <Ionicons name="cloud-offline-outline" size={26} color={Colors.error} />
         </View>
       </View>
-      <Text style={styles.emptyTitle}>Unable to load services</Text>
-      <Text style={styles.emptySubtitle}>{message}</Text>
+      <Text translate style={styles.emptyTitle}>Unable to load services</Text>
+      <Text translate style={styles.emptySubtitle}>{message}</Text>
       <TouchableOpacity activeOpacity={0.85} onPress={onRetry} style={styles.emptyButton}>
-        <Text style={styles.emptyButtonText}>Retry</Text>
+        <Text translate style={styles.emptyButtonText}>Retry</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
 function EmptyState({ queryActive }: { queryActive: boolean }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -174,8 +182,8 @@ function EmptyState({ queryActive }: { queryActive: boolean }) {
           <Ionicons name="cut-outline" size={26} color={Colors.primaryText} />
         </View>
       </View>
-      <Text style={styles.emptyTitle}>No Services Found</Text>
-      <Text style={styles.emptySubtitle}>
+      <Text translate style={styles.emptyTitle}>No Services Found</Text>
+      <Text translate style={styles.emptySubtitle}>
         {queryActive
           ? "Try a different search or sort to find the right service."
           : "Services added to your salon menu will show up here."}
@@ -185,7 +193,9 @@ function EmptyState({ queryActive }: { queryActive: boolean }) {
 }
 
 function ServicesScreenContent() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
@@ -360,20 +370,18 @@ function ServicesScreenContent() {
           <View>
             <View style={styles.header}>
               <View style={styles.headerRow}>
-                <TouchableOpacity activeOpacity={0.8} hitSlop={AppLayout.headerActionHitSlop} onPress={handleBack} style={styles.backButton}>
-                  <Ionicons name="arrow-back" size={18} color={Colors.primaryText} />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>Services</Text>
+                <AppBackButton activeOpacity={0.8} hitSlop={AppLayout.headerActionHitSlop} onPress={handleBack} />
+                <Text translate style={styles.headerTitle}>Services</Text>
                 <View style={styles.backButtonPlaceholder} />
               </View>
               <View style={styles.summaryCard}>
                 <View style={styles.summaryMetric}>
-                  <Text style={styles.summaryLabel}>Total Services</Text>
+                  <Text translate style={styles.summaryLabel}>Total Services</Text>
                   <Text style={styles.summaryValue}>{totalCount.toLocaleString("en-IN")}</Text>
                 </View>
                 <View style={styles.summaryDivider} />
                 <View style={styles.summaryMetric}>
-                  <Text style={styles.summaryLabel}>Active</Text>
+                  <Text translate style={styles.summaryLabel}>Active</Text>
                   <Text style={styles.summaryValue}>{activeCount}</Text>
                 </View>
               </View>
@@ -418,10 +426,10 @@ function ServicesScreenContent() {
         onEndReachedThreshold={0.35}
         refreshControl={
           <RefreshControl
-            colors={[Colors.primary]}
+            colors={[pearl.accent]}
             onRefresh={handleRefresh}
             refreshing={servicesRefreshing}
-            tintColor={Colors.primary}
+            tintColor={pearl.accent}
           />
         }
         renderItem={({ item }) => (
@@ -443,7 +451,7 @@ function ServicesScreenContent() {
           style={styles.stickyButton}
         >
           <Ionicons name="add-circle-outline" size={18} color="#FFFFFF" />
-          <Text style={styles.stickyButtonText}>Add Service</Text>
+          <Text translate style={styles.stickyButtonText}>Add Service</Text>
         </TourButton>
       </View>
 
@@ -455,7 +463,7 @@ function ServicesScreenContent() {
       >
         <Pressable onPress={() => setIsSortVisible(false)} style={styles.modalOverlay}>
           <Pressable style={styles.sortSheet}>
-            <Text style={styles.sortSheetTitle}>Sort Services</Text>
+            <Text translate style={styles.sortSheetTitle}>Sort Services</Text>
             {SERVICE_SORT_OPTIONS.map((option, index) => {
               const isActive = option === sortOption;
 

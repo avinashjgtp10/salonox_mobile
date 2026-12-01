@@ -1,15 +1,12 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 
 type StaffStateViewProps = {
   actionLabel?: string;
@@ -28,14 +25,14 @@ export function StaffStateView({
   title,
   variant = "empty",
 }: StaffStateViewProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.card}>
       <View style={styles.iconWrap}>
         {loading ? (
-          <ActivityIndicator size="small" color={Colors.primaryText} />
+          <ActivityIndicator size="small" color={pearl.accentDeep} />
         ) : (
           <Ionicons
             name={variant === "error" ? "alert-circle-outline" : "file-tray-outline"}
@@ -44,8 +41,8 @@ export function StaffStateView({
           />
         )}
       </View>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.description}>{description}</Text>
+      <Text translate style={styles.title}>{title}</Text>
+      <Text translate style={styles.description}>{description}</Text>
       {actionLabel && onAction ? (
         <TouchableOpacity activeOpacity={0.85} onPress={onAction} style={styles.action}>
           <Text style={styles.actionText}>{actionLabel}</Text>

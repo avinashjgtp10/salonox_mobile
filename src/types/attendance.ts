@@ -1,4 +1,4 @@
-export type AttendanceStatusKey = "absent" | "halfDay" | "late" | "notMarked" | "onLeave" | "present";
+export type AttendanceStatusKey = "absent" | "dayOff" | "halfDay" | "late" | "notMarked" | "onLeave" | "present";
 
 export type AttendanceActivity = {
   current_status: "NOT_CHECKED_IN" | "WORKING" | "ON_BREAK" | "CHECKED_OUT";
@@ -19,8 +19,28 @@ export type AttendanceActionKind = "checkIn" | "checkOut" | "edit";
 
 export type ManualAttendanceStatus = "absent" | "halfDay" | "late" | "onLeave" | "present";
 
+/**
+ * An earlier day this staff member checked in on and never checked out of.
+ * Sent per staff member on /attendance/today as `previous_incomplete`; the
+ * owner's "Check out all previous days" action closes these.
+ */
+export type PreviousIncompleteSession = {
+  attendanceId: string;
+  checkIn: string;
+  date: string;
+  /** A break started that day and never ended — blocks an automatic checkout. */
+  openBreak: { actualStart: string; id: string } | null;
+};
+
 export type AttendanceRecord = {
+  previousIncomplete?: PreviousIncompleteSession[];
   onApprovedLeave?: boolean;
+  /**
+   * The staff member's schedule says they are not working today — a weekly off
+   * or a one-day off the owner set. Comes straight from `is_off_day` on
+   * /attendance/today, so no extra per-staff schedule request is needed.
+   */
+  isOffDay?: boolean;
   activity?: AttendanceActivity;
   avatarBg: string;
   avatarColor: string;
@@ -116,6 +136,7 @@ export type UpdateAttendanceResponse = {
 };
 
 export type AttendanceSettings = {
+  requireCheckinForVisibility?: boolean;
   active: boolean;
   thresholdHours: number;
   minFullDayHours: number;
@@ -133,6 +154,7 @@ export type AttendanceSettings = {
 };
 
 export type UpdateAttendanceSettingsRequest = {
+  requireCheckinForVisibility?: boolean;
   active?: boolean;
   thresholdHours?: number;
   minFullDayHours?: number;

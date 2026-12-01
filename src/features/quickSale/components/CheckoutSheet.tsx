@@ -1,16 +1,24 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { currencyLabel } from "@/utils/currency";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { usePaymentMethods } from "@/hooks/usePaymentMethods";
+import { activePaymentMethods } from "@/services/paymentMethods.service";
+import type { PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { useClientPrivacy } from "@/hooks/useClientPrivacy";
 import { useBenefitCards } from "../hooks/useBenefitCards";
 import { maskPhone } from "@/utils/maskPhone";
 import { Text, TextInput } from "@/components/ui/AppTypography";
+import { PearlActionFooter } from "@/components/ui/PearlActionFooter";
 import { Ionicons } from "@expo/vector-icons";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, BackHandler, Easing, KeyboardAvoidingView, LayoutAnimation, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, UIManager, useWindowDimensions, View } from "react-native";
+import { Animated, BackHandler, Dimensions, Easing, Keyboard, KeyboardAvoidingView, LayoutAnimation, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TouchableOpacity, UIManager, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { FormFieldFocusContext } from "@/components/ui/KeyboardAwareForm";
 import { Portal } from "@/components/ui/Portal";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffPickerSheet } from "@/features/quickSale/components/StaffPickerSheet";
 import { SummaryRow, SummaryTile } from "@/features/quickSale/components/checkout/CheckoutSummary";
 import { ModeButton } from "@/features/quickSale/components/checkout/ModeButton";
@@ -18,7 +26,9 @@ import type { CartConsumableItem, CartItem } from "@/features/quickSale/types";
 import { getCartItemBillableQuantity } from "@/features/quickSale/utils/calculations";
 import { getPackageCoveredQuantity } from "@/features/quickSale/utils/packageCoverage";
 import { formatCurrency, parseAmount } from "@/features/quickSale/utils/money";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { isMissingStaff } from "@/features/quickSale/utils/staffRequirement";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
+import { useTaxName } from "@/hooks/useTaxName";
 import type { CheckoutSaleSplitEntry, SalePaymentMethod } from "@/types/sales";
 import type {
   CheckoutSheetProps,
@@ -28,18 +38,7 @@ import type {
 
 export type { DiscountApplyTarget } from "@/features/quickSale/components/checkout/types";
 
-type PaymentType = "full" | "partial";
-
 const CHECKOUT_ANIMATION_MS = 250;
-
-const PAYMENT_METHODS: { icon: keyof typeof Ionicons.glyphMap; label: string; value: SalePaymentMethod }[] = [
-  { icon: "cash-outline", label: "Cash", value: "cash" },
-  { icon: "card-outline", label: "Card", value: "card" },
-  { icon: "phone-portrait-outline", label: "UPI", value: "upi" },
-  { icon: "git-branch-outline", label: "Split", value: "split" },
-];
-
-const SPLIT_METHODS = PAYMENT_METHODS.filter((method) => method.value !== "split");
 
 type DiscountMode = "amount" | "percent";
 
@@ -66,6 +65,7 @@ function CheckoutSheetComponent({
   isApplyingCoupon,
   isCheckingOut,
   isPricingLoading,
+  isPricingPending,
   isSaving,
   isSuccess,
   items,
@@ -90,6 +90,7 @@ function CheckoutSheetComponent({
   overallDiscountInput,
   overallDiscountPercent,
   overallDiscountType,
+  packageBenefit,
   pricingError,
   productStockErrors,
   redemptions,
@@ -101,8 +102,19 @@ function CheckoutSheetComponent({
   totals,
   visible,
 }: CheckoutSheetProps) {
+  "use no memo";
+  useRegionalPreferences();
   const { clientName } = useClientPrivacy();
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
+  const paymentConfig = usePaymentMethods(visible);
+  const paymentOptions = useMemo(() => paymentConfig.options.map(method => ({ ...method,
+    icon: (method.value === "cash" ? "cash-outline" : method.value === "card" ? "card-outline" : method.value === "upi" ? "phone-portrait-outline" : "receipt-outline") as keyof typeof Ionicons.glyphMap,
+  })), [paymentConfig.options]);
+  const [methodError, setMethodError] = useState("");
+  const [checkingMethod, setCheckingMethod] = useState(false);
+  const methodCheckLock = useRef(false);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -112,8 +124,21 @@ function CheckoutSheetComponent({
   const [paymentMethod, setPaymentMethod] = useState<SalePaymentMethod | null>(null);
   const [lastSingleMethod, setLastSingleMethod] = useState<Exclude<SalePaymentMethod, "split"> | null>(null);
   const [splitAmounts, setSplitAmounts] = useState<Record<string, string>>({});
-  const [paymentType, setPaymentType] = useState<PaymentType>("full");
-  const [partialAmountInput, setPartialAmountInput] = useState("");
+  const splitAmountInput = useCallback((method: string) => Object.prototype.hasOwnProperty.call(splitAmounts, method) ? splitAmounts[method] : "", [splitAmounts]);
+  useEffect(() => {
+    if (!paymentConfig.ready) return;
+    const allowed = new Set(paymentConfig.options.map(method => method.value));
+    setPaymentMethod(current => current && current !== "split" && !allowed.has(current) ? null : current);
+    setLastSingleMethod(current => current && !allowed.has(current) ? null : current);
+    setSplitAmounts(current => Object.keys(current).some(key => !allowed.has(key)) ? Object.fromEntries(Object.entries(current).filter(([key]) => allowed.has(key))) : current);
+  }, [paymentConfig.ready, paymentConfig.options]);
+  // The amount field is prefilled with the full payable amount. This only
+  // records whether the cashier has typed something else, so the prefill can
+  // keep following the total until they do.
+  // GST in India, VAT in the UAE, on the bill as well as in reports.
+  const taxName = useTaxName();
+  const [amountEdited, setAmountEdited] = useState(false);
+  const [amountInput, setAmountInput] = useState("");
   const [discountMode, setDiscountMode] = useState<DiscountMode>(
     overallDiscountType === "percentage" ? "percent" : "amount",
   );
@@ -125,6 +150,75 @@ function CheckoutSheetComponent({
   const [customTipVisible, setCustomTipVisible] = useState(Boolean(tipInput));
   const [staffPickerLineId, setStaffPickerLineId] = useState<string | null>(null);
   const [staffValidationAttempted, setStaffValidationAttempted] = useState(false);
+  const [paymentValidationAttempted, setPaymentValidationAttempted] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+  // Scrolls whichever field is focused (e.g. tapping Card after Cash in Split Payment) into view
+  // above the keyboard — the sheet's own ScrollView has no such behaviour by default, unlike
+  // KeyboardAwareForm elsewhere in the app, which this mirrors for a sheet with its own animation.
+  const scrollViewportRef = useRef<View>(null);
+  const focusedFieldRef = useRef<Pick<View, "measureInWindow"> | null>(null);
+  const keyboardOpenRef = useRef(false);
+  const scrollOffsetRef = useRef(0);
+  const revealGenerationRef = useRef(0);
+  const keyboardTopRef = useRef<number | null>(null);
+  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const revealFocusedField = useCallback((mode: "comfort" | "ensureVisible") => {
+    const field = focusedFieldRef.current;
+    const viewport = scrollViewportRef.current;
+    if (!keyboardOpenRef.current || !field || !viewport) return;
+    const request = revealGenerationRef.current;
+    viewport.measureInWindow((_vx, viewportY, _vw, viewportHeight) => {
+      field.measureInWindow((_fx, fieldY, _fw, fieldHeight) => {
+        if (!keyboardOpenRef.current || focusedFieldRef.current !== field || revealGenerationRef.current !== request || !fieldHeight) return;
+        const margin = 16;
+        const kbTop = keyboardTopRef.current ?? Dimensions.get("window").height * 0.6;
+        const visibleTop = viewportY + margin;
+        const visibleBottom = Math.min(kbTop - margin, viewportY + viewportHeight);
+        let delta: number;
+        if (mode === "comfort") {
+          delta = fieldY - (visibleTop + Math.max(0, visibleBottom - visibleTop - fieldHeight) * 0.35);
+        } else if (fieldY + fieldHeight > visibleBottom) {
+          delta = fieldY + fieldHeight - visibleBottom;
+        } else if (fieldY < visibleTop) {
+          delta = fieldY - visibleTop;
+        } else {
+          return;
+        }
+        const target = Math.max(0, scrollOffsetRef.current + delta);
+        if (Math.abs(target - scrollOffsetRef.current) > 24) scrollRef.current?.scrollTo({ y: target, animated: true });
+      });
+    });
+  }, []);
+  const scheduleReveal = useCallback((mode: "comfort" | "ensureVisible", delay: number) => {
+    if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+    revealGenerationRef.current += 1;
+    revealTimerRef.current = setTimeout(() => {
+      revealTimerRef.current = null;
+      revealFocusedField(mode);
+    }, delay);
+  }, [revealFocusedField]);
+  const revealField = useCallback((field: Pick<View, "measureInWindow"> | null) => {
+    if (!field || (focusedFieldRef.current === field && keyboardOpenRef.current)) return;
+    focusedFieldRef.current = field;
+    keyboardOpenRef.current = true;
+    scheduleReveal("comfort", keyboardTopRef.current !== null ? 30 : 450);
+  }, [scheduleReveal]);
+  useEffect(() => {
+    const shown = Keyboard.addListener("keyboardDidShow", (event) => {
+      keyboardOpenRef.current = true;
+      const { height: kbHeight, screenY } = event.endCoordinates;
+      keyboardTopRef.current = kbHeight > 0 ? screenY : Dimensions.get("window").height - kbHeight;
+      scheduleReveal("comfort", 40);
+    });
+    const hidden = Keyboard.addListener("keyboardDidHide", () => {
+      keyboardOpenRef.current = false;
+      focusedFieldRef.current = null;
+      keyboardTopRef.current = null;
+      revealGenerationRef.current += 1;
+      if (revealTimerRef.current) clearTimeout(revealTimerRef.current);
+    });
+    return () => { shown.remove(); hidden.remove(); };
+  }, [scheduleReveal]);
   const [staffTipsVisible, setStaffTipsVisible] = useState(false);
   const [staffTipInputs, setStaffTipInputs] = useState<Record<string, string>>({});
   // Once the GST card has been shown, keep it visible so the toggle stays reachable after
@@ -159,8 +253,8 @@ function CheckoutSheetComponent({
     setPaymentMethod(null);
     setLastSingleMethod(null);
     setSplitAmounts({});
-    setPaymentType("full");
-    setPartialAmountInput("");
+    setAmountEdited(false);
+    setAmountInput("");
     setDiscountMode(overallDiscountType === "percentage" ? "percent" : "amount");
     setDiscountDraft(
       overallDiscountType === "percentage"
@@ -174,6 +268,7 @@ function CheckoutSheetComponent({
     setStaffTipsVisible(false);
     setStaffTipInputs({});
     setStaffValidationAttempted(initialStaffValidationAttempted);
+    setPaymentValidationAttempted(false);
     setIsGstSectionPinned(false);
   }, [
     initialStep,
@@ -273,7 +368,7 @@ function CheckoutSheetComponent({
   }, [isMounted, isCheckingOut, isSaving, isSuccess]);
 
   const requestClose = () => {
-    if (isCheckingOut || isSaving || isSuccess) {
+    if (isCheckingOut || isSaving || isSuccess || methodCheckLock.current) {
       return;
     }
 
@@ -317,19 +412,39 @@ function CheckoutSheetComponent({
 
   const splitEntries = useMemo<CheckoutSaleSplitEntry[]>(
     () =>
-      SPLIT_METHODS.map((method) => ({
-        amount: parseAmount(splitAmounts[method.value] ?? ""),
+      paymentOptions.map((method) => ({
+        amount: parseAmount(splitAmountInput(method.value)),
         method: method.value as CheckoutSaleSplitEntry["method"],
       })).filter((entry) => entry.amount > 0),
-    [splitAmounts],
+    [splitAmountInput, paymentOptions],
   );
 
-  const amountToCollect =
-    paymentType === "partial"
-      ? Math.max(0, Math.min(parseAmount(partialAmountInput), totals.grandTotal))
-      : totals.grandTotal;
+  const amountToCollect = amountEdited
+    ? Math.max(0, Math.min(parseAmount(amountInput), totals.grandTotal))
+    : totals.grandTotal;
   const dueAmount = Math.max(0, totals.grandTotal - amountToCollect);
-  const partialAmountExceedsTotal = paymentType === "partial" && parseAmount(partialAmountInput) > totals.grandTotal;
+  // Until the cashier types an amount of their own, the field shows the full
+  // payable amount and keeps following it as discounts or charges move the
+  // total — so collecting in full is one tap, with nothing to enter.
+  useEffect(() => {
+    if (!amountEdited) setAmountInput(totals.grandTotal.toFixed(2));
+  }, [amountEdited, totals.grandTotal]);
+  // Web parity (PaymentMethodPicker's pay-due-row): anything above the grand
+  // total is clamped to it rather than rejected, and typing the full amount
+  // back hands the field to the prefill again.
+  // The typed text is the single source of truth, so every keystroke —
+  // backspace included — is kept exactly as entered. Matching on the raw text
+  // rather than its parsed value matters: deleting a digit from "100.00"
+  // leaves "100.0", which still PARSES to the grand total, so comparing
+  // numbers would snap the field back to "100.00" and make it impossible to
+  // clear.
+  const handleChangeAmountToCollect = (raw: string) => {
+    setAmountInput(parseAmount(raw) > totals.grandTotal ? totals.grandTotal.toFixed(2) : raw);
+    setAmountEdited(raw !== totals.grandTotal.toFixed(2));
+  };
+  // Only reachable when the total DROPS below an amount already typed (a
+  // discount applied after the fact); fresh input is clamped above.
+  const amountExceedsTotal = amountEdited && parseAmount(amountInput) > totals.grandTotal;
   const splitTotal = splitEntries.reduce((total, entry) => total + entry.amount, 0);
   const splitRemaining = Math.max(
     0,
@@ -340,6 +455,13 @@ function CheckoutSheetComponent({
     (Math.round(splitTotal * 100) - Math.round(amountToCollect * 100)) / 100,
   );
   const splitMismatch = paymentMethod === "split" && Math.round(splitTotal * 100) !== Math.round(amountToCollect * 100);
+  // What the cashier has actually entered, as opposed to what the bill asks
+  // for. In split these differ until the entries add up, and the Collect
+  // button must show the real figure rather than promising the bill total.
+  const collectedAmount = paymentMethod === "split" ? splitTotal : amountToCollect;
+  // A sale on the payment step collects something. Nothing entered means the
+  // cashier wants Save Pending on the review step, not a zero-value sale.
+  const nothingToCollect = collectedAmount <= 0;
   const discountValue = parseAmount(discountDraft);
   const discountEligibleSubtotal = useMemo(() => {
     if (totals.discountBase !== undefined) return totals.discountBase;
@@ -365,9 +487,9 @@ function CheckoutSheetComponent({
   const customTipInvalid = customTipVisible && tipInput.trim().length === 0;
   const chargesInvalid =
     discountExceedsEligibleSubtotal || discountExceedsSubtotal || invalidDiscountPercentage || customTipInvalid;
-  const isBusy = isSaving || isCheckingOut || isApplyingCoupon || isSuccess;
+  const isBusy = isSaving || isCheckingOut || isApplyingCoupon || isSuccess || checkingMethod;
   const missingStaffCount = useMemo(
-    () => items.filter((item) => item.itemType === "service" && !item.staffId).length,
+    () => items.filter(isMissingStaff).length,
     [items],
   );
   const hasMissingStaff = missingStaffCount > 0;
@@ -377,14 +499,24 @@ function CheckoutSheetComponent({
     [items, staffPickerLineId],
   );
   const noPaymentRequired = hasItems && totals.grandTotal <= 0;
-  const canCompleteSale =
+  // Everything the button needs *except* "a payment method is actually chosen" — kept separate so
+  // the button stays pressable with no method picked, and a tap can show the validation message
+  // below instead of just sitting there disabled with no explanation.
+  const canAttemptComplete =
     hasItems &&
     !chargesInvalid &&
-    (noPaymentRequired || !partialAmountExceedsTotal) &&
-    !isPricingLoading &&
+    (noPaymentRequired || !amountExceedsTotal) &&
+    // A recalculation in flight no longer disables the button: a tap made
+    // during one is held by handleComplete until the new totals land.
     !pricingError &&
-    (noPaymentRequired || paymentMethod !== null) &&
-    (noPaymentRequired || (paymentMethod === "split" ? splitEntries.length > 0 && !splitMismatch : true));
+    (noPaymentRequired || (paymentConfig.ready && !paymentConfig.error)) &&
+    (noPaymentRequired || !nothingToCollect) &&
+    (noPaymentRequired || paymentMethod !== "split" || (splitEntries.length > 0 && !splitMismatch));
+  const showPaymentMethodValidation = paymentValidationAttempted && !noPaymentRequired && paymentMethod === null;
+  // Set when Complete is tapped mid-recalculation; released below once the
+  // settled totals have rendered.
+  const [submitHeldForPricing, setSubmitHeldForPricing] = useState(false);
+  const handleCompleteRef = useRef<() => Promise<void>>(async () => {});
 
   const groupedItems = useMemo(
     () => [
@@ -397,7 +529,7 @@ function CheckoutSheetComponent({
     [items],
   );
 
-  const benefitCards = useBenefitCards({ redemptions, selectedClient, totals });
+  const benefitCards = useBenefitCards({ packageBenefit, redemptions, selectedClient, totals });
 
   const handleDiscountChange = (value: string) => {
     setDiscountDraft(value);
@@ -466,8 +598,22 @@ function CheckoutSheetComponent({
     }
   };
 
-  const handleComplete = () => {
-    if (isBusy || !canCompleteSale || (!noPaymentRequired && !paymentMethod)) {
+  const handleComplete = async () => {
+    if (isBusy || !canAttemptComplete) {
+      return;
+    }
+
+    // The totals are still catching up with the bill. Remember the tap and
+    // run it again from a render that has the settled figures, rather than
+    // charging what is currently on screen.
+    if (isPricingPending) {
+      setSubmitHeldForPricing(true);
+      return;
+    }
+
+    if (!noPaymentRequired && paymentMethod === null) {
+      setPaymentValidationAttempted(true);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
       return;
     }
 
@@ -482,17 +628,75 @@ function CheckoutSheetComponent({
       return;
     }
 
-    if (paymentMethod === "split") {
-      onCompleteSale({ method: paymentMethod, paidAmount: amountToCollect, splitEntries });
+    if (methodCheckLock.current) return;
+    methodCheckLock.current = true; setCheckingMethod(true); setMethodError("");
+    try {
+      const current = await paymentConfig.refresh();
+      if (!visibleRef.current) return;
+      const allowed = new Set(activePaymentMethods(current, paymentConfig.offersUpi).map(method => method.value));
+      const selected = paymentMethod === "split" ? splitEntries.map(entry => entry.method) : [paymentMethod!];
+      if (selected.some(method => !allowed.has(method))) {
+        setMethodError("Payment methods changed. Select an active method and try again.");
+        return;
+      }
+
+      if (paymentMethod === "split") onCompleteSale({ method: paymentMethod, paidAmount: amountToCollect, splitEntries });
+      else onCompleteSale({ method: paymentMethod!, paidAmount: amountToCollect });
+    } catch (error) {
+      setMethodError(error instanceof Error ? error.message : "Unable to verify payment methods. Please try again.");
+    } finally { methodCheckLock.current = false; setCheckingMethod(false); }
+  };
+
+  handleCompleteRef.current = handleComplete;
+
+  // Runs the held tap once the settled totals have rendered, so the sale is
+  // submitted with the figures the cashier ends up seeing.
+  useEffect(() => {
+    if (!submitHeldForPricing) return;
+    if (!visible || pricingError) {
+      setSubmitHeldForPricing(false);
+      return;
+    }
+    if (isPricingPending) return;
+    setSubmitHeldForPricing(false);
+    void handleCompleteRef.current();
+  }, [isPricingPending, pricingError, submitHeldForPricing, visible]);
+
+  const handleSavePending = () => {
+    if (hasMissingStaff) {
+      setStaffValidationAttempted(true);
+      setCheckoutStep("review");
       return;
     }
 
-    onCompleteSale({ method: paymentMethod!, paidAmount: amountToCollect });
+    onSavePending?.();
   };
 
   const handleSelectSinglePaymentMethod = (method: Exclude<SalePaymentMethod, "split">) => {
     setPaymentMethod(method);
     setLastSingleMethod(method);
+  };
+
+  // Split used to open with every field at zero, so the sheet showed ₹0 owing
+  // against a ₹300 bill until the cashier typed the whole thing in by hand.
+  // Seed the full amount into the method they were already on (or the first
+  // one offered); splitting it is then a matter of moving part of it across.
+  const handleSelectSplit = () => {
+    setPaymentMethod("split");
+    setSplitAmounts((current) => {
+      const alreadyStarted = paymentOptions.some((method) => parseAmount(current[method.value] ?? "") > 0);
+
+      if (alreadyStarted || amountToCollect <= 0) {
+        return current;
+      }
+
+      const seeded =
+        lastSingleMethod && paymentOptions.some((method) => method.value === lastSingleMethod)
+          ? lastSingleMethod
+          : paymentOptions[0]?.value;
+
+      return seeded ? { ...current, [seeded]: amountToCollect.toFixed(2) } : current;
+    });
   };
 
   const handleContinueToPayment = () => {
@@ -529,6 +733,12 @@ function CheckoutSheetComponent({
       setStaffValidationAttempted(false);
     }
   }, [hasMissingStaff, staffValidationAttempted]);
+
+  useEffect(() => {
+    if (paymentValidationAttempted && paymentMethod !== null) {
+      setPaymentValidationAttempted(false);
+    }
+  }, [paymentMethod, paymentValidationAttempted]);
 
   const animateItemLayout = () => {
     LayoutAnimation.configureNext({
@@ -571,7 +781,7 @@ function CheckoutSheetComponent({
         />
         <Pressable accessibilityLabel="Close checkout" onPress={requestClose} style={styles.backdropPressTarget} />
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           pointerEvents="box-none"
           style={styles.keyboardAvoiding}
         >
@@ -592,8 +802,8 @@ function CheckoutSheetComponent({
 
             <View style={styles.header}>
               <View>
-                <Text style={styles.title}>
-                  {checkoutStep === "review" ? "Review Cart" : "Payment"}
+                <Text translate style={styles.title}>
+                  {checkoutStep === "review" ? "Review cart" : "Collect payment"}
                 </Text>
                 <Text style={styles.subtitle}>
                   {checkoutStep === "review"
@@ -611,13 +821,143 @@ function CheckoutSheetComponent({
               </TouchableOpacity>
             </View>
 
+            <View ref={scrollViewportRef} style={styles.scrollViewport}>
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
+              onScroll={(event) => { scrollOffsetRef.current = event.nativeEvent.contentOffset.y; }}
               pointerEvents={isBusy ? "none" : "auto"}
+              ref={scrollRef}
+              scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}
               style={styles.scroll}
             >
+              <FormFieldFocusContext.Provider value={revealField}>
+              {checkoutStep === "payment" ? <View style={{ alignItems: "center", paddingVertical: 14, gap: 6 }}><Text style={{ fontSize: 34, fontWeight: "800", color: Colors.heading }}>{formatCurrency(amountToCollect)}</Text><Text style={{ fontSize: 13, color: Colors.text2 }}>{clientName(selectedClient.name)}</Text></View> : null}
+              {checkoutStep === "payment" && !noPaymentRequired ? (
+                <View style={styles.formCard}>
+                  <Text translate style={styles.sectionTitle}>Payment Method</Text>
+                  {showPaymentMethodValidation ? (
+                    <Text translate style={styles.errorText}>Please select a payment method.</Text>
+                  ) : null}
+                  <View style={styles.methodGrid}>
+                    <TouchableOpacity
+                      key="payment-mode-single"
+                      activeOpacity={0.84}
+                      onPress={() => setPaymentMethod(lastSingleMethod)}
+                      style={[styles.methodCard, styles.methodModeCard, paymentMethod !== "split" && styles.methodCardActive]}
+                    >
+                      <Text translate style={[styles.methodText, paymentMethod !== "split" && styles.methodTextActive]}>Single</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      key="payment-mode-split"
+                      activeOpacity={0.84}
+                      onPress={handleSelectSplit}
+                      style={[styles.methodCard, styles.methodModeCard, paymentMethod === "split" && styles.methodCardActive]}
+                    >
+                      <Text translate style={[styles.methodText, paymentMethod === "split" && styles.methodTextActive]}>Split</Text>
+                    </TouchableOpacity>
+                  </View>
+                  {paymentMethod !== "split" ? (
+                    <View style={[styles.methodGrid, styles.methodGridSecondary, showPaymentMethodValidation && styles.methodGridError]}>
+                      {paymentOptions.map((method) => {
+                        const isActive = method.value === paymentMethod;
+
+                        return (
+                          <TouchableOpacity
+                            key={`payment-${method.value}`}
+                            activeOpacity={0.84}
+                            onPress={() =>
+                              handleSelectSinglePaymentMethod(method.value as Exclude<SalePaymentMethod, "split">)
+                            }
+                            style={[styles.methodCard, isActive && styles.methodCardActive]}
+                          >
+                            <Ionicons name={method.icon} size={16} color={isActive ? Colors.onPrimary : Colors.primaryText} />
+                            <Text translate style={[styles.methodText, isActive && styles.methodTextActive]}>{method.label}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  ) : null}
+                  {/* Split's own detail fields sit right below the Split button, not scrolled away past
+                      Discount/Coupon/GST/Extra Charges — that's what made them hard to find/use. */}
+                  {paymentMethod === "split" ? (
+                    <View style={styles.paymentDetailCard}>
+                      <Text translate style={styles.inputLabel}>Split Payment</Text>
+                      {paymentOptions.map((method) => {
+                        const methodValue = splitAmountInput(method.value);
+
+                        return (
+                          <View key={`split-${method.value}`} style={styles.inputGroup}>
+                            <Text translate style={styles.inputLabel}>{method.label}</Text>
+                            <TextInput
+                              keyboardType="decimal-pad"
+                              onChangeText={(value) => setSplitAmounts((current) => ({ ...current, [method.value]: value }))}
+                              placeholder="0"
+                              placeholderTextColor={Colors.placeholder}
+                              style={styles.input}
+                              value={methodValue}
+                            />
+                            {/* Right under the field being typed into, right-aligned — visible next to the
+                                keyboard instead of only in the Remaining Amount row further down, past the fold. */}
+                            <Text style={[styles.splitFieldRemaining, splitExcess > 0 && styles.errorText]}>
+                              {splitExcess > 0 ? `${formatCurrency(splitExcess)} over` : `${formatCurrency(splitRemaining)} left`}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                      <View style={styles.splitTotalRow}>
+                        <Text translate style={styles.summaryLabel}>Total Paid</Text>
+                        <Text style={[styles.splitTotalText, splitMismatch && styles.errorText]}>
+                          {formatCurrency(splitTotal)} of {formatCurrency(amountToCollect)}
+                        </Text>
+                      </View>
+                      <View style={styles.splitRemainingRow}>
+                        <Text translate style={styles.splitRemainingLabel}>Remaining Amount</Text>
+                        <Text style={[styles.splitRemainingValue, splitExcess > 0 && styles.errorText]}>
+                          {formatCurrency(splitRemaining)}
+                        </Text>
+                      </View>
+                      {splitMismatch ? (
+                        <Text style={styles.errorText}>
+                          {splitExcess > 0
+                            ? `Split amount exceeds the amount to collect by ${formatCurrency(splitExcess)}.`
+                            : `${formatCurrency(splitRemaining)} is still remaining.`}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+              {checkoutStep === "payment" && totals.grandTotal > 0 ? (
+                <View style={styles.formCard}>
+                  <Text translate style={styles.sectionTitle}>Amount</Text>
+                  {/* Prefilled with the full payable amount, so a full payment
+                      is one tap. Typing a smaller figure (0 included, for a
+                      booking saved unpaid) moves the rest to the due line
+                      below; typing the full amount back restores the prefill. */}
+                  <TextInput
+                    keyboardType="decimal-pad"
+                    onChangeText={handleChangeAmountToCollect}
+                    placeholder={totals.grandTotal.toFixed(2)}
+                    placeholderTextColor={Colors.placeholder}
+                    style={[styles.input, amountExceedsTotal && styles.inputError]}
+                    value={amountInput}
+                  />
+                  {amountExceedsTotal ? (
+                    <Text style={styles.errorText}>
+                      Amount cannot exceed the grand total ({formatCurrency(totals.grandTotal)}).
+                    </Text>
+                  ) : nothingToCollect && paymentMethod !== "split" ? (
+                    <Text translate style={styles.errorText}>
+                      Enter an amount to collect, or go back and save the bill as pending.
+                    </Text>
+                  ) : (
+                    <Text style={styles.gstPreviewText}>Due after this payment: {formatCurrency(dueAmount)}</Text>
+                  )}
+                </View>
+              ) : null}
+
               {checkoutStep === "review" ? (
                 <>
                   <View style={styles.customerCard}>
@@ -633,12 +973,12 @@ function CheckoutSheetComponent({
                       </Text>
                     </View>
                     <TouchableOpacity activeOpacity={0.84} onPress={onChangeCustomer} style={styles.customerChangeButton}>
-                      <Text style={styles.customerChangeText}>Change</Text>
+                      <Text translate style={styles.customerChangeText}>Change</Text>
                     </TouchableOpacity>
                   </View>
 
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={styles.sectionTitle}>Bill Items</Text>
+                    <Text translate style={styles.sectionTitle}>Bill Items</Text>
                     <View style={styles.billItemActions}>
                       {hasSelectedStaff ? (
                         <TouchableOpacity
@@ -647,26 +987,28 @@ function CheckoutSheetComponent({
                           style={styles.splitTipAction}
                         >
                           <Ionicons name="cash-outline" size={14} color={Colors.primaryText} />
-                          <Text style={styles.splitTipActionText}>Split Tip by Staff</Text>
+                          <Text translate style={styles.splitTipActionText}>Split Tip by Staff</Text>
                         </TouchableOpacity>
                       ) : null}
-                      <TouchableOpacity activeOpacity={0.84} onPress={onAddMore} style={styles.addMoreButton}>
-                        <Ionicons name="add" size={15} color={Colors.primaryText} />
-                        <Text style={styles.addMoreText}>Add More</Text>
-                      </TouchableOpacity>
+                      {onAddMore ? (
+                        <TouchableOpacity activeOpacity={0.84} onPress={onAddMore} style={styles.addMoreButton}>
+                          <Ionicons name="add" size={15} color={Colors.primaryText} />
+                          <Text translate style={styles.addMoreText}>Add More</Text>
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
                   </View>
 
                   {groupedItems.length === 0 ? (
                     <View style={styles.emptyBill}>
                       <Ionicons name="cart-outline" size={22} color={Colors.primaryText} />
-                      <Text style={styles.emptyBillTitle}>No items in this sale</Text>
-                      <Text style={styles.emptyBillText}>Add a service or product to continue checkout.</Text>
+                      <Text translate style={styles.emptyBillTitle}>No items in this sale</Text>
+                      <Text translate style={styles.emptyBillText}>Add a service or product to continue checkout.</Text>
                     </View>
                   ) : (
                     groupedItems.map((group) => (
                       <View key={`checkout-group-${group.key}`} style={styles.itemGroup}>
-                        <Text style={styles.itemGroupTitle}>{group.title}</Text>
+                        <Text translate style={styles.itemGroupTitle}>{group.title}</Text>
                         {group.data.map((item) => (
                           <CheckoutItemCard
                             consumableProductNames={consumableProductNames}
@@ -683,7 +1025,7 @@ function CheckoutSheetComponent({
                             onSetConsumableActualQty={(productId, actualQty) =>
                               onSetConsumableActualQty(item.lineId, productId, actualQty)
                             }
-                            showStaffError={showStaffValidation && item.itemType === "service" && !item.staffId}
+                            showStaffError={showStaffValidation && isMissingStaff(item)}
                             stockError={productStockErrors[item.lineId]}
                           />
                         ))}
@@ -702,7 +1044,7 @@ function CheckoutSheetComponent({
 
                   {benefitCards.length > 0 ? (
                     <View style={styles.formCard}>
-                      <Text style={styles.sectionTitle}>Available Benefits</Text>
+                      <Text translate style={styles.sectionTitle}>Available Benefits</Text>
                       <View style={styles.benefitsGrid}>
                         {benefitCards.map((card) => (
                           <BenefitCard card={card} key={card.key} />
@@ -712,17 +1054,17 @@ function CheckoutSheetComponent({
                   ) : null}
 
                   <View style={styles.formCard}>
-                    <Text style={styles.sectionTitle}>Discount</Text>
-                    <Text style={styles.inputLabel}>Discount Type</Text>
+                    <Text translate style={styles.sectionTitle}>Discount</Text>
+                    <Text translate style={styles.inputLabel}>Discount Type</Text>
                     <View style={styles.discountModeRow}>
                       <ModeButton active={discountMode === "percent"} label="Percentage (%)" onPress={() => handleDiscountModeChange("percent")} />
-                      <ModeButton active={discountMode === "amount"} label="Flat Amount (₹)" onPress={() => handleDiscountModeChange("amount")} />
+                      <ModeButton active={discountMode === "amount"} label={currencyLabel("Flat Amount (₹)")} onPress={() => handleDiscountModeChange("amount")} />
                     </View>
-                    <Text style={styles.inputLabel}>Discount Value</Text>
+                    <Text translate style={styles.inputLabel}>Discount Value</Text>
                     <TextInput
                       keyboardType="decimal-pad"
                       onChangeText={handleDiscountChange}
-                      placeholder={discountMode === "percent" ? "10%" : "₹200"}
+                      placeholder={discountMode === "percent" ? "10%" : currencyLabel("₹200")}
                       placeholderTextColor={Colors.placeholder}
                       style={[
                         styles.input,
@@ -730,7 +1072,7 @@ function CheckoutSheetComponent({
                       ]}
                       value={discountDraft}
                     />
-                    <Text style={[styles.inputLabel, styles.discountApplyLabel]}>Apply To</Text>
+                    <Text translate style={[styles.inputLabel, styles.discountApplyLabel]}>Apply To</Text>
                     <TouchableOpacity
                       activeOpacity={0.84}
                       onPress={() => setDiscountApplyMenuVisible((current) => !current)}
@@ -765,7 +1107,7 @@ function CheckoutSheetComponent({
                                 name={isSelected ? "checkbox" : "square-outline"}
                                 size={19}
                               />
-                              <Text
+                              <Text translate
                                 style={[
                                   styles.discountApplyOptionText,
                                   isSelected && styles.discountApplyOptionTextSelected,
@@ -779,7 +1121,7 @@ function CheckoutSheetComponent({
                       </View>
                     ) : null}
                     {invalidDiscountPercentage ? (
-                      <Text style={styles.errorText}>Percentage discount cannot exceed 100%.</Text>
+                      <Text translate style={styles.errorText}>Percentage discount cannot exceed 100%.</Text>
                     ) : discountExceedsEligibleSubtotal ? (
                       <Text style={styles.errorText}>
                         Discount cannot exceed the selected subtotal ({formatCurrency(discountEligibleSubtotal)}).
@@ -790,7 +1132,7 @@ function CheckoutSheetComponent({
                   </View>
 
                   <View style={styles.formCard}>
-                    <Text style={styles.sectionTitle}>Coupon</Text>
+                    <Text translate style={styles.sectionTitle}>Coupon</Text>
                     {appliedCoupon?.valid ? (
                       <View style={styles.membershipRow}>
                         <View>
@@ -806,7 +1148,7 @@ function CheckoutSheetComponent({
                             - {formatCurrency(appliedCoupon.discountAmount)}
                           </Text>
                           <TouchableOpacity activeOpacity={0.84} onPress={onRemoveCoupon} style={styles.secondaryPill}>
-                            <Text style={styles.secondaryPillText}>Remove</Text>
+                            <Text translate style={styles.secondaryPillText}>Remove</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -832,9 +1174,9 @@ function CheckoutSheetComponent({
                             ]}
                           >
                             {isApplyingCoupon ? (
-                              <ActivityIndicator color={Colors.primaryText} size="small" />
+                              <ActivityIndicator color={pearl.accentDeep} size="small" />
                             ) : (
-                              <Text style={styles.secondaryPillText}>Apply</Text>
+                              <Text translate style={styles.secondaryPillText}>Apply</Text>
                             )}
                           </TouchableOpacity>
                         </View>
@@ -845,38 +1187,38 @@ function CheckoutSheetComponent({
 
                   {showGstSection ? (
                     <View style={styles.formCard}>
-                      <Text style={styles.sectionTitle}>GST</Text>
+                      <Text style={styles.sectionTitle}>{taxName}</Text>
                       <View style={styles.membershipRow}>
                         <View>
-                          <Text style={styles.membershipStatus}>
+                          <Text translate style={styles.membershipStatus}>
                             {includeGst ? "Included in this bill" : "Excluded from this bill"}
                           </Text>
-                          <Text style={styles.membershipName}>Calculated from catalog tax rates</Text>
+                          <Text translate style={styles.membershipName}>Calculated from catalog tax rates</Text>
                         </View>
                         <TouchableOpacity
                           activeOpacity={0.84}
                           onPress={onToggleIncludeGst}
                           style={[styles.quickChip, includeGst && styles.quickChipActive]}
                         >
-                          <Text style={[styles.quickChipText, includeGst && styles.quickChipTextActive]}>
+                          <Text translate style={[styles.quickChipText, includeGst && styles.quickChipTextActive]}>
                             {includeGst ? "ON" : "OFF"}
                           </Text>
                         </TouchableOpacity>
                       </View>
                       <Text style={styles.gstPreviewText}>
                         {!includeGst
-                          ? "GST not applied"
+                          ? `${taxName} not applied`
                           : isPricingLoading
-                            ? "Calculating GST…"
-                            : `GST applied: ${formatCurrency(gstPreviewAmount)}`}
+                            ? `Calculating ${taxName}…`
+                            : `${taxName} applied: ${formatCurrency(gstPreviewAmount)}`}
                       </Text>
                     </View>
                   ) : null}
 
                   <View style={styles.formCard}>
-                    <Text style={styles.sectionTitle}>Extra Charges</Text>
+                    <Text translate style={styles.sectionTitle}>Extra Charges</Text>
                     <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>Tip</Text>
+                      <Text translate style={styles.inputLabel}>Tip</Text>
                       <TextInput
                         keyboardType="decimal-pad"
                         onChangeText={onChangeTip}
@@ -894,7 +1236,7 @@ function CheckoutSheetComponent({
                       ] as const
                     ).map(({ key, label }) => (
                       <View key={`extra-charge-${key}`} style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>{label}</Text>
+                        <Text translate style={styles.inputLabel}>{label}</Text>
                         <TextInput
                           keyboardType="decimal-pad"
                           onChangeText={(value) => onChangeExtraCharge(key, value)}
@@ -909,93 +1251,14 @@ function CheckoutSheetComponent({
                 </>
               )}
 
-              {checkoutStep === "payment" && totals.grandTotal > 0 ? (
-                <View style={styles.formCard}>
-                  <Text style={styles.sectionTitle}>Payment Type</Text>
-                  <View style={styles.discountModeRow}>
-                    <ModeButton active={paymentType === "full"} label="Pay in Full" onPress={() => setPaymentType("full")} />
-                    <ModeButton
-                      active={paymentType === "partial"}
-                      label="Partial Payment"
-                      onPress={() => setPaymentType("partial")}
-                    />
-                  </View>
-                  {paymentType === "partial" ? (
-                    <>
-                      <Text style={styles.inputLabel}>Amount to Collect Now</Text>
-                      <TextInput
-                        keyboardType="decimal-pad"
-                        onChangeText={setPartialAmountInput}
-                        placeholder="0"
-                        placeholderTextColor={Colors.placeholder}
-                        style={[styles.input, partialAmountExceedsTotal && styles.inputError]}
-                        value={partialAmountInput}
-                      />
-                      {partialAmountExceedsTotal ? (
-                        <Text style={styles.errorText}>
-                          Amount cannot exceed the grand total ({formatCurrency(totals.grandTotal)}).
-                        </Text>
-                      ) : (
-                        <Text style={styles.gstPreviewText}>Due after this payment: {formatCurrency(dueAmount)}</Text>
-                      )}
-                    </>
-                  ) : null}
-                </View>
-              ) : null}
+              {checkoutStep === "payment" && noPaymentRequired && !isPricingLoading && !pricingError ? <View style={styles.formCard}><Text translate style={styles.sectionTitle}>No payment to collect</Text><Text translate style={styles.gstPreviewText}>The bill is fully covered. Applied client benefits are deducted when you complete the sale.</Text></View> : null}
 
-              {checkoutStep === "payment" && noPaymentRequired && !isPricingLoading && !pricingError ? <View style={styles.formCard}><Text style={styles.sectionTitle}>No payment to collect</Text><Text style={styles.gstPreviewText}>The bill is fully covered. Applied client benefits are deducted when you complete the sale.</Text></View> : null}
-              {checkoutStep === "payment" && !noPaymentRequired ? (
-                <View style={styles.formCard}>
-                  <Text style={styles.sectionTitle}>Payment Method</Text>
-                  <View style={styles.methodGrid}>
-                    <TouchableOpacity
-                      key="payment-mode-single"
-                      activeOpacity={0.84}
-                      onPress={() => setPaymentMethod(lastSingleMethod)}
-                      style={[styles.methodCard, styles.methodModeCard, paymentMethod !== "split" && styles.methodCardActive]}
-                    >
-                      <Text style={[styles.methodText, paymentMethod !== "split" && styles.methodTextActive]}>Single</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      key="payment-mode-split"
-                      activeOpacity={0.84}
-                      onPress={() => setPaymentMethod("split")}
-                      style={[styles.methodCard, styles.methodModeCard, paymentMethod === "split" && styles.methodCardActive]}
-                    >
-                      <Text style={[styles.methodText, paymentMethod === "split" && styles.methodTextActive]}>Split</Text>
-                    </TouchableOpacity>
-                  </View>
-                  {paymentMethod !== "split" ? (
-                    <View style={[styles.methodGrid, styles.methodGridSecondary]}>
-                      {SPLIT_METHODS.map((method) => {
-                        const isActive = method.value === paymentMethod;
-
-                        return (
-                          <TouchableOpacity
-                            key={`payment-${method.value}`}
-                            activeOpacity={0.84}
-                            onPress={() =>
-                              handleSelectSinglePaymentMethod(method.value as Exclude<SalePaymentMethod, "split">)
-                            }
-                            style={[styles.methodCard, isActive && styles.methodCardActive]}
-                          >
-                            <Ionicons name={method.icon} size={16} color={isActive ? Colors.onPrimary : Colors.primaryText} />
-                            <Text style={[styles.methodText, isActive && styles.methodTextActive]}>{method.label}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  ) : null}
-                </View>
-              ) : null}
 
               {checkoutStep === "payment" && paymentMethod === "cash" ? (
                 <View style={styles.formCard}>
-                  <Text style={styles.sectionTitle}>Cash Details</Text>
+                  <Text translate style={styles.sectionTitle}>Cash Details</Text>
                   <View style={styles.paymentAmountCard}>
-                    <Text style={styles.paymentAmountLabel}>
-                      {paymentType === "partial" ? "Amount to Collect" : "Grand Total"}
-                    </Text>
+                    <Text translate style={styles.paymentAmountLabel}>Amount to Collect</Text>
                     <Text style={styles.paymentAmountValue}>{formatCurrency(amountToCollect)}</Text>
                   </View>
                 </View>
@@ -1003,12 +1266,12 @@ function CheckoutSheetComponent({
 
               {checkoutStep === "payment" && paymentMethod === "upi" ? (
                 <View style={styles.formCard}>
-                  <Text style={styles.sectionTitle}>UPI Details</Text>
+                  <Text translate style={styles.sectionTitle}>UPI Details</Text>
                   <View style={styles.selectedPaymentCard}>
                     <Ionicons name="phone-portrait-outline" size={18} color={Colors.primaryText} />
-                    <Text style={styles.selectedPaymentText}>UPI Selected</Text>
+                    <Text translate style={styles.selectedPaymentText}>UPI Selected</Text>
                   </View>
-                  <Text style={styles.inputLabel}>Reference Number (Optional)</Text>
+                  <Text translate style={styles.inputLabel}>Reference Number (Optional)</Text>
                   <TextInput
                     editable={false}
                     placeholder="Not required"
@@ -1021,12 +1284,12 @@ function CheckoutSheetComponent({
 
               {checkoutStep === "payment" && paymentMethod === "card" ? (
                 <View style={styles.formCard}>
-                  <Text style={styles.sectionTitle}>Card Details</Text>
+                  <Text translate style={styles.sectionTitle}>Card Details</Text>
                   <View style={styles.selectedPaymentCard}>
                     <Ionicons name="card-outline" size={18} color={Colors.primaryText} />
-                    <Text style={styles.selectedPaymentText}>Card Payment Selected</Text>
+                    <Text translate style={styles.selectedPaymentText}>Card Payment Selected</Text>
                   </View>
-                  <Text style={styles.inputLabel}>Transaction Reference (Optional)</Text>
+                  <Text translate style={styles.inputLabel}>Transaction Reference (Optional)</Text>
                   <TextInput
                     editable={false}
                     placeholder="Not required"
@@ -1037,56 +1300,8 @@ function CheckoutSheetComponent({
                 </View>
               ) : null}
 
-              {checkoutStep === "payment" && paymentMethod === "split" ? (
-                <View style={styles.formCard}>
-                  <Text style={styles.sectionTitle}>Split Payment</Text>
-                  <View style={styles.paymentDetailCard}>
-                    {SPLIT_METHODS.map((method) => {
-                      const methodValue = splitAmounts[method.value] ?? "";
-                      const methodAmount = parseAmount(methodValue);
-                      const isUnusedMethodDisabled = splitRemaining === 0 && methodAmount === 0;
-
-                      return (
-                        <View key={`split-${method.value}`} style={styles.inputGroup}>
-                          <Text style={styles.inputLabel}>{method.label}</Text>
-                          <TextInput
-                            accessibilityState={{ disabled: isUnusedMethodDisabled }}
-                            editable={!isUnusedMethodDisabled}
-                            keyboardType="decimal-pad"
-                            onChangeText={(value) => setSplitAmounts((current) => ({ ...current, [method.value]: value }))}
-                            placeholder={isUnusedMethodDisabled ? "Fully paid" : "0"}
-                            placeholderTextColor={Colors.placeholder}
-                            style={[styles.input, isUnusedMethodDisabled && styles.inputDisabled]}
-                            value={methodValue}
-                          />
-                        </View>
-                      );
-                    })}
-                    <View style={styles.splitTotalRow}>
-                      <Text style={styles.summaryLabel}>Total Paid</Text>
-                      <Text style={[styles.splitTotalText, splitMismatch && styles.errorText]}>
-                        {formatCurrency(splitTotal)} of {formatCurrency(amountToCollect)}
-                      </Text>
-                    </View>
-                    <View style={styles.splitRemainingRow}>
-                      <Text style={styles.splitRemainingLabel}>Remaining Amount</Text>
-                      <Text style={[styles.splitRemainingValue, splitExcess > 0 && styles.errorText]}>
-                        {formatCurrency(splitRemaining)}
-                      </Text>
-                    </View>
-                    {splitMismatch ? (
-                      <Text style={styles.errorText}>
-                        {splitExcess > 0
-                          ? `Split amount exceeds the amount to collect by ${formatCurrency(splitExcess)}.`
-                          : `${formatCurrency(splitRemaining)} is still remaining.`}
-                      </Text>
-                    ) : null}
-                  </View>
-                </View>
-              ) : null}
-
               <View style={styles.summaryCard}>
-                <Text style={styles.sectionTitle}>{checkoutStep === "payment" ? "Payment Summary" : "Summary"}</Text>
+                <Text translate style={styles.sectionTitle}>{checkoutStep === "payment" ? "Payment Summary" : "Summary"}</Text>
                 <SummaryRow label="Subtotal" value={formatCurrency(totals.lineSubtotal)} />
                 {totals.itemDiscountTotal > 0 ? (
                   <SummaryRow label="Item Discount" tone="discount" value={`- ${formatCurrency(totals.itemDiscountTotal)}`} />
@@ -1129,7 +1344,7 @@ function CheckoutSheetComponent({
                   />
                 ) : null}
                 <View style={styles.grandTotalRow}>
-                  <Text style={styles.grandTotalLabel}>Grand Total</Text>
+                  <Text translate style={styles.grandTotalLabel}>Grand Total</Text>
                   <Text style={styles.grandTotalValue}>{formatCurrency(totals.grandTotal)}</Text>
                 </View>
                 {totals.appliedMembershipWallet > 0 ? (
@@ -1163,15 +1378,21 @@ function CheckoutSheetComponent({
                   </>
                 ) : null}
               </View>
+              </FormFieldFocusContext.Provider>
             </ScrollView>
+            </View>
 
-            <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 10) + Spacing.sm }]}>
+            <PearlActionFooter floating style={styles.footer} contentStyle={{ flexDirection: "column", alignItems: "stretch", paddingHorizontal: Spacing.xl, paddingBottom: Math.max(insets.bottom, 10) + Spacing.sm }}>
               {pricingError ? <Text style={styles.footerError}>Pricing error: {pricingError}</Text> : null}
+              {checkoutStep === "payment" && (paymentConfig.error || methodError || paymentConfig.loading) ? <View style={{ gap: 8 }}>
+                <Text style={styles.footerError}>{methodError || paymentConfig.error || "Loading payment methods…"}</Text>
+                {(paymentConfig.error || methodError) && <Pressable accessibilityRole="button" onPress={() => { setMethodError(""); void paymentConfig.refresh().catch(() => {}); }}><Text style={styles.pendingButtonText}>Refresh payment methods</Text></Pressable>}
+              </View> : null}
               {submitError ? <Text style={styles.footerError}>{submitError}</Text> : null}
               {isSuccess ? (
                 <View style={styles.successBanner}>
                   <Ionicons name="checkmark-circle" size={18} color={Colors.success} />
-                  <Text style={styles.successText}>Sale completed</Text>
+                  <Text translate style={styles.successText}>Sale completed</Text>
                 </View>
               ) : null}
               <View style={styles.footerActions}>
@@ -1182,30 +1403,30 @@ function CheckoutSheetComponent({
                     onPress={handlePaymentBack}
                     style={[styles.pendingButton, isBusy && styles.footerButtonDisabled]}
                   >
-                    <Text style={styles.pendingButtonText}>Back</Text>
+                    <Text translate style={styles.pendingButtonText}>Back</Text>
                   </TouchableOpacity>
-                ) : (
+                ) : onSavePending ? (
                   <TouchableOpacity
                     activeOpacity={0.84}
                     disabled={isBusy || !hasItems || chargesInvalid}
-                    onPress={onSavePending}
+                    onPress={handleSavePending}
                     style={[
                       styles.pendingButton,
                       (isBusy || !hasItems || chargesInvalid) && styles.footerButtonDisabled,
                     ]}
                   >
                     {isSaving ? (
-                      <ActivityIndicator color={Colors.primaryText} size="small" />
+                      <ActivityIndicator color={pearl.accentDeep} size="small" />
                     ) : (
-                      <Text style={styles.pendingButtonText}>Save Pending</Text>
+                      <Text translate style={styles.pendingButtonText}>Save Pending</Text>
                     )}
                   </TouchableOpacity>
-                )}
-                <TouchableOpacity
-                  activeOpacity={0.84}
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
                   disabled={
                     checkoutStep === "payment"
-                      ? isBusy || !canCompleteSale
+                      ? isBusy || !canAttemptComplete
                       : isBusy || !hasItems || showStaffValidation
                   }
                   onPress={checkoutStep === "payment" ? handleComplete : handleContinueToPayment}
@@ -1213,46 +1434,43 @@ function CheckoutSheetComponent({
                     styles.completeButton,
                     !isSuccess &&
                       (checkoutStep === "payment"
-                        ? isBusy || !canCompleteSale
+                        ? isBusy || !canAttemptComplete
                         : isBusy || !hasItems || showStaffValidation) &&
-                      styles.footerButtonDisabled,
+                      styles.completeButtonDisabled,
                     isSuccess && styles.completeButtonSuccess,
                   ]}
                 >
-                  {isCheckingOut ? (
-                    <>
-                      <ActivityIndicator color={Colors.onPrimary} size="small" />
-                      <Text style={styles.completeButtonText}>Processing sale...</Text>
-                    </>
-                  ) : checkoutStep === "payment" && isPricingLoading ? (
-                    <>
-                      <ActivityIndicator color={Colors.onPrimary} size="small" />
-                      <Text style={styles.completeButtonText}>Updating pricing...</Text>
-                    </>
-                  ) : isSuccess ? (
-                    <>
-                      <Text style={styles.completeButtonText}>Completed</Text>
-                      <Ionicons name="checkmark-circle" size={18} color={Colors.onPrimary} />
-                    </>
-                  ) : (
-                    <>
-                      <Text style={styles.completeButtonText}>
-                        {checkoutStep === "payment"
-                          ? dueAmount > 0
-                            ? "Record Payment"
-                            : "Complete Sale"
-                          : "Continue to Payment"}
-                      </Text>
-                      <Ionicons
-                        name={checkoutStep === "payment" ? "checkmark-circle" : "arrow-forward"}
-                        size={18}
-                        color={Colors.onPrimary}
-                      />
-                    </>
-                  )}
-                </TouchableOpacity>
+                  <View collapsable={false} pointerEvents="none" style={styles.completeButtonContent}>
+                  {isCheckingOut || checkingMethod || submitHeldForPricing ? (
+                      <>
+                        <ActivityIndicator color={Colors.onPrimary} size="small" />
+                      <Text translate style={styles.completeButtonText}>{checkingMethod ? "Checking payment method…" : "Processing sale..."}</Text>
+                      </>
+                    ) : isSuccess ? (
+                      <>
+                        <Text translate style={styles.completeButtonText}>Completed</Text>
+                        <Ionicons name="checkmark-circle" size={18} color={Colors.onPrimary} />
+                      </>
+                    ) : (
+                      <>
+                        <Text style={styles.completeButtonText}>
+                          {checkoutStep === "payment"
+                            ? dueAmount > 0
+                              ? "Record Payment"
+                              : `Collect ${formatCurrency(collectedAmount)}`
+                            : "Continue to Payment"}
+                        </Text>
+                        <Ionicons
+                          name={checkoutStep === "payment" ? "checkmark-circle" : "arrow-forward"}
+                          size={18}
+                          color={Colors.onPrimary}
+                        />
+                      </>
+                    )}
+                  </View>
+                </Pressable>
               </View>
-            </View>
+            </PearlActionFooter>
           </Animated.View>
         </KeyboardAvoidingView>
         {staffTipsVisible ? (
@@ -1264,7 +1482,7 @@ function CheckoutSheetComponent({
             >
               <View style={styles.staffTipsDialog}>
                 <View style={styles.staffTipsHeader}>
-                  <Text style={styles.staffTipsTitle}>Staff Tips</Text>
+                  <Text translate style={styles.staffTipsTitle}>Staff Tips</Text>
                   <TouchableOpacity
                     accessibilityLabel="Close staff tips"
                     activeOpacity={0.82}
@@ -1274,7 +1492,7 @@ function CheckoutSheetComponent({
                     <Ionicons color={Colors.heading} name="close" size={18} />
                   </TouchableOpacity>
                 </View>
-                <Text style={styles.staffTipsDescription}>Enter a tip for each staff member - leave blank for ₹0.</Text>
+                <Text translate style={styles.staffTipsDescription}>{currencyLabel("Enter a tip for each staff member - leave blank for ₹0.")}</Text>
                 <ScrollView keyboardShouldPersistTaps="handled" style={styles.staffTipsRows}>
                 {staffTipRows.map((staff) => (
                   <View key={`staff-tip-${staff.id}`} style={styles.staffTipRow}>
@@ -1285,7 +1503,7 @@ function CheckoutSheetComponent({
                       </Text>
                     </View>
                     <View style={styles.staffTipInputWrap}>
-                      <Text style={styles.staffTipCurrency}>₹</Text>
+                      <Text translate style={styles.staffTipCurrency}>{currencyLabel("₹")}</Text>
                       <TextInput
                         keyboardType="decimal-pad"
                         onChangeText={(value) => setStaffTipInputs((current) => ({ ...current, [staff.id]: value }))}
@@ -1299,12 +1517,12 @@ function CheckoutSheetComponent({
                 ))}
                 </ScrollView>
                 <View style={styles.staffTipTotalRow}>
-                  <Text style={styles.staffTipTotalLabel}>Total Tip</Text>
+                  <Text translate style={styles.staffTipTotalLabel}>Total Tip</Text>
                   <Text style={styles.staffTipTotalValue}>{formatCurrency(staffTipTotal)}</Text>
                 </View>
                 <View style={styles.staffTipActions}>
                   <TouchableOpacity activeOpacity={0.82} onPress={() => setStaffTipsVisible(false)} style={styles.staffTipCancel}>
-                    <Text style={styles.staffTipCancelText}>Cancel</Text>
+                    <Text translate style={styles.staffTipCancelText}>Cancel</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     activeOpacity={0.84}
@@ -1315,7 +1533,7 @@ function CheckoutSheetComponent({
                     }}
                     style={styles.staffTipSave}
                   >
-                    <Text style={styles.staffTipSaveText}>Save Split</Text>
+                    <Text translate style={styles.staffTipSaveText}>Save Split</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1347,7 +1565,9 @@ function CheckoutSheetComponent({
 }
 
 function BenefitCard({ card }: { card: ReturnType<typeof useBenefitCards>[number] }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -1356,7 +1576,7 @@ function BenefitCard({ card }: { card: ReturnType<typeof useBenefitCards>[number
       onPress={() => card.onToggle(!card.checked)}
       style={[
         styles.benefitCard,
-        card.checked && { backgroundColor: `${card.accent}14`, borderColor: card.accent },
+        card.checked && { backgroundColor: Colors.backgroundSelected, borderColor: card.accent },
       ]}
     >
       <View style={styles.benefitCardHeader}>
@@ -1368,10 +1588,10 @@ function BenefitCard({ card }: { card: ReturnType<typeof useBenefitCards>[number
         <View style={[styles.benefitCardIconWrap, { backgroundColor: `${card.accent}22` }]}>
           <Ionicons color={card.accent} name={card.icon} size={12} />
         </View>
-        <Text numberOfLines={1} style={styles.benefitCardTitle}>{card.title}</Text>
+        <Text translate numberOfLines={1} style={styles.benefitCardTitle}>{card.title}</Text>
       </View>
       <Text style={styles.benefitCardValue}>{card.value}</Text>
-      <Text numberOfLines={1} style={styles.benefitCardSubtitle}>{card.subtitle}</Text>
+      <Text translate numberOfLines={1} style={styles.benefitCardSubtitle}>{card.subtitle}</Text>
       {card.checked && card.input ? (
         <View style={styles.benefitCardInputRow}>
           <TextInput
@@ -1401,7 +1621,9 @@ function StaffAssignmentChip({
   onPress: () => void;
   staffName: string | null;
 }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   if (staffName) {
@@ -1426,7 +1648,7 @@ function StaffAssignmentChip({
     <View style={[styles.staffChip, hasError && styles.staffChipError]}>
       <TouchableOpacity activeOpacity={0.82} onPress={onPress} style={styles.staffChipBody}>
         <Ionicons name="person-outline" size={13} color={hasError ? Colors.error : Colors.primaryText} />
-        <Text numberOfLines={1} style={[styles.staffChipText, hasError && styles.staffChipTextError]}>
+        <Text translate numberOfLines={1} style={[styles.staffChipText, hasError && styles.staffChipTextError]}>
           Assign staff
         </Text>
         <Ionicons name="chevron-down" size={12} color={hasError ? Colors.error : Colors.text2} />
@@ -1468,7 +1690,9 @@ const CheckoutItemCard = memo(function CheckoutItemCard({
   showStaffError: boolean;
   stockError?: string;
 }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const scale = useRef(new Animated.Value(1)).current;
   const lineTotal = item.unitPrice * getCartItemBillableQuantity(item) - item.discountAmount;
@@ -1566,7 +1790,7 @@ const CheckoutItemCard = memo(function CheckoutItemCard({
         </View>
         {item.itemType === "service" && item.consumables && item.consumables.length > 0 ? (
           <View style={styles.consumablesSection}>
-            <Text style={styles.consumablesSectionTitle}>Consumables</Text>
+            <Text translate style={styles.consumablesSectionTitle}>Consumables</Text>
             {item.consumables.map((consumable) => (
               <ConsumableActualQtyRow
                 consumable={consumable}
@@ -1591,7 +1815,9 @@ function ConsumableActualQtyRow({
   onChangeActualQty: (actualQty: number) => void;
   productName: string;
 }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [draft, setDraft] = useState(String(consumable.actualQty ?? consumable.qty));
 
@@ -1611,7 +1837,7 @@ function ConsumableActualQtyRow({
         </Text>
       </View>
       <View style={styles.consumableActualField}>
-        <Text style={styles.consumableActualLabel}>Actual</Text>
+        <Text translate style={styles.consumableActualLabel}>Actual</Text>
         <TextInput
           keyboardType="decimal-pad"
           onChangeText={(value) => {
@@ -1639,7 +1865,7 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(20, 18, 16, 0.82)",
+    backgroundColor: "rgba(35,33,52,0.35)",
   },
   backdropInline: {
     backgroundColor: "rgba(20, 18, 16, 0.45)",
@@ -1810,9 +2036,9 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   sheet: {
     alignSelf: "center",
-    backgroundColor: Colors.card,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    backgroundColor: "#F8F7FB",
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
     maxWidth: 760,
     overflow: "hidden",
     shadowColor: "#000000",
@@ -1844,8 +2070,8 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   title: {
     color: Colors.heading,
-    fontSize: 22,
-    fontWeight: "900",
+    fontSize: 20,
+    fontWeight: "800",
   },
   subtitle: {
     color: Colors.text2,
@@ -1855,11 +2081,14 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   closeButton: {
     alignItems: "center",
-    backgroundColor: Colors.bg2,
-    borderRadius: Radius.full,
+    backgroundColor: Colors.card,
+    borderRadius: 14,
     height: 42,
     justifyContent: "center",
     width: 42,
+  },
+  scrollViewport: {
+    flexShrink: 1,
   },
   scroll: {
     flexGrow: 0,
@@ -2318,6 +2547,13 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   inputGroup: {
     flex: 1,
   },
+  splitFieldRemaining: {
+    color: Colors.text2,
+    fontSize: 11,
+    fontWeight: "700",
+    marginTop: 4,
+    textAlign: "right",
+  },
   couponRow: {
     flexDirection: "row",
     gap: Spacing.sm,
@@ -2480,13 +2716,17 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   methodCard: {
     alignItems: "center",
+    justifyContent: "center",
+    flex: 1,
+    minWidth: 88,
+    flexBasis: "28%",
     backgroundColor: Colors.card,
     borderColor: Colors.border,
-    borderRadius: Radius.full,
+    borderRadius: 16,
     borderWidth: 1,
-    flexDirection: "row",
+    flexDirection: "column",
     gap: 6,
-    minHeight: 42,
+    minHeight: 64,
     paddingHorizontal: 13,
   },
   methodModeCard: {
@@ -2495,6 +2735,12 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   methodGridSecondary: {
     marginTop: Spacing.sm,
+  },
+  methodGridError: {
+    borderColor: Colors.error,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: Spacing.xs,
   },
   methodCardActive: {
     backgroundColor: Colors.primaryDark,
@@ -2624,13 +2870,10 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     fontWeight: "800",
     marginTop: Spacing.sm,
   },
-  // Buttons float over the scroll content (scrollContent reserves the room) —
-  // no white strip behind them.
+  // The existing floating bar reserves space in scrollContent.
   footer: {
     bottom: 0,
     left: 0,
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
     position: "absolute",
     right: 0,
   },
@@ -2668,7 +2911,9 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   pendingButton: {
     alignItems: "center",
     backgroundColor: Colors.bg2,
-    borderRadius: Radius.full,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: "rgba(126,120,176,0.45)",
     flex: 0.9,
     justifyContent: "center",
     minHeight: 54,
@@ -2681,7 +2926,10 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   completeButton: {
     alignItems: "center",
     backgroundColor: Colors.primaryDark,
-    borderRadius: Radius.full,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "transparent",
+    overflow: "hidden",
     flex: 1.35,
     flexDirection: "row",
     gap: 8,
@@ -2691,10 +2939,26 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   completeButtonSuccess: {
     backgroundColor: Colors.success,
   },
+  completeButtonContent: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    flexShrink: 1,
+  },
+  completeButtonDisabled: {
+    backgroundColor: Colors.primaryDark,
+    borderColor: Colors.border,
+    borderWidth: 1,
+  },
   completeButtonText: {
     color: Colors.onPrimary,
     fontSize: 14,
     fontWeight: "900",
+    flexShrink: 1,
+    textAlign: "center",
   },
   buttonDisabled: {
     opacity: 0.48,

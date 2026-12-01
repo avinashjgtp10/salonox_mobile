@@ -1,3 +1,6 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { PearlCatalogRow } from "./PearlCatalogRow";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
@@ -8,12 +11,13 @@ import Animated, { FadeInUp, LinearTransition } from "react-native-reanimated";
 
 import { Badge } from "@/components/ui/Badge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
 import { formatCurrency } from "@/features/quickSale/utils/money";
 import { packageService } from "@/services/package.service";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ClientPackage, PackageListItem } from "@/types/package";
 
 const SKELETON_KEYS = ["package-one", "package-two", "package-three", "package-four"];
@@ -30,10 +34,13 @@ type PackageCatalogTabProps = {
   search: string;
   // Packages already on the bill, shown ticked like selected services.
   selectedIds?: ReadonlySet<string>;
+  pearlStyle?: boolean;
 };
 
 function PackageCardComponent({ onPress, item, selected }: { item: PackageListItem; onPress: () => void; selected: boolean }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -65,8 +72,10 @@ function PackageCardComponent({ onPress, item, selected }: { item: PackageListIt
 
 const PackageCard = memo(PackageCardComponent);
 
-export function PackageCatalogTab({ activeClientPackages, onSelect, salonId, search, selectedIds }: PackageCatalogTabProps) {
-  const Colors = useThemeColors();
+export function PackageCatalogTab({ activeClientPackages, onSelect, salonId, search, selectedIds , pearlStyle = false }: PackageCatalogTabProps) {
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const debouncedSearch = useDebouncedValue(search, 300);
   const [items, setItems] = useState<PackageListItem[]>([]);
@@ -108,7 +117,7 @@ export function PackageCatalogTab({ activeClientPackages, onSelect, salonId, sea
     <View style={styles.wrap}>
       {activePackages.length > 0 ? (
         <View style={styles.activeCard}>
-          <Text style={styles.sectionLabel}>Active Client Packages</Text>
+          <Text translate style={styles.sectionLabel}>Active Client Packages</Text>
           {activePackages.slice(0, 3).map((item) => (
             <View key={`client-package-${item.id}`} style={styles.activeRow}>
               <Text numberOfLines={1} style={styles.activeName}>{item.packageName}</Text>
@@ -148,14 +157,14 @@ export function PackageCatalogTab({ activeClientPackages, onSelect, salonId, sea
           keyExtractor={(item) => `package-card-${item.id}`}
           refreshControl={
             <RefreshControl
-              colors={[Colors.primary]}
+              colors={[pearl.accent]}
               onRefresh={() => loadPackages(true)}
               refreshing={refreshing}
-              tintColor={Colors.primary}
+              tintColor={pearl.accent}
             />
           }
-          renderItem={({ item }) => <PackageCard item={item} onPress={() => onSelect(item)} selected={selectedIds?.has(item.id) ?? false} />}
-          ListFooterComponent={loading ? <ActivityIndicator color={Colors.primaryText} /> : null}
+          renderItem={({ item, index }) => pearlStyle ? <PearlCatalogRow first={index === 0} last={index === items.length - 1} name={item.name} detail={item.category ?? undefined} price={item.basePrice} selected={selectedIds?.has(item.id) ?? false} onPress={() => onSelect(item)} /> : <PackageCard item={item} onPress={() => onSelect(item)} selected={selectedIds?.has(item.id) ?? false} />}
+          ListFooterComponent={loading ? <ActivityIndicator color={pearl.accentDeep} /> : null}
           removeClippedSubviews
           windowSize={7}
         /></RefreshViewport>

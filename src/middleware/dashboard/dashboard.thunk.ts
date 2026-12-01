@@ -2,21 +2,23 @@ import { createAsyncThunk } from "@reduxjs/toolkit";
 
 import { ApiError, getApiErrorMessage } from "@/services/api";
 import { isUserLogoutInProgress } from "@/services/authLifecycle";
+import { dashboardCache } from "@/services/dashboardCache";
 import { dashboardService } from "@/services/dashboard.service";
 import { isNetworkOnline } from "@/services/networkStatus";
 import type { RootState } from "@/store";
 import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { isStaffExperienceUser } from "@/utils/routeResolver";
+import { hasBusinessDashboard } from "@/utils/staffExperience";
 
 type FetchDashboardRejectValue = {
+  code?: string;
   message: string;
   responseBody?: unknown;
   silent?: boolean;
   status?: number;
 };
 
-type DashboardFetchResult = {
+export type DashboardFetchResult = {
   inventoryAlerts: Awaited<ReturnType<typeof dashboardService.getOwnerDashboard>>["inventoryAlerts"];
   metrics: Awaited<ReturnType<typeof dashboardService.getOwnerDashboard>>["metrics"];
   quickSaleRevenueToday: Awaited<ReturnType<typeof dashboardService.getOwnerDashboard>>["quickSaleRevenueToday"];
@@ -35,9 +37,16 @@ export const fetchDashboardThunk = createAsyncThunk<
     const state = getState();
     const salonId = selectActiveBranchId(state);
 
-    return await dashboardService.getOwnerDashboard(new Date(), salonId);
+    const dashboard = await dashboardService.getOwnerDashboard(new Date(), salonId);
+    // Kept for the next launch, which shows it while this request runs again.
+    void dashboardCache.set(salonId, dashboard);
+
+    return dashboard;
   } catch (error) {
     const message = error instanceof ApiError ? error.message : getApiErrorMessage(error);
+    const response = error instanceof ApiError
+      ? error.responseData as { error?: { code?: string }; code?: string } | undefined
+      : undefined;
     const state = getState();
 
     if (!isNetworkOnline() || isUserLogoutInProgress() || !selectCurrentUser(state)) {
@@ -51,6 +60,7 @@ export const fetchDashboardThunk = createAsyncThunk<
 
 
     return rejectWithValue({
+      code: response?.error?.code ?? response?.code ?? (error instanceof ApiError ? error.code : undefined),
       message,
       responseBody: error instanceof ApiError ? error.responseData : undefined,
       status: error instanceof ApiError ? error.status : undefined,
@@ -62,16 +72,35 @@ export const fetchDashboardThunk = createAsyncThunk<
 
     const user = selectCurrentUser(state);
 
-    // The owner dashboard needs view_dashboard, which staff never have. Staff
-    // reach these refreshes after a Calendar Quick Sale or appointment change;
+    // Dashboard access follows the assigned web role. Staff without access
+    // can still reach these refreshes after a Calendar Quick Sale or appointment change;
     // skipping them avoids a 403 for a screen the staff app doesn't show.
     return (
       isNetworkOnline() &&
       !isUserLogoutInProgress() &&
       Boolean(user) &&
-      !isStaffExperienceUser(user) &&
+      hasBusinessDashboard(user) &&
       state.dashboard.status !== "loading" &&
       !state.dashboard.isRefreshing
     );
   },
+});
+
+/**
+ * Puts the previous session's dashboard on screen straight away, so a cold
+ * launch shows figures instead of skeletons while the live request runs.
+ * The slice ignores the result once real data has arrived.
+ */
+export const hydrateDashboardFromCacheThunk = createAsyncThunk<
+  DashboardFetchResult | null,
+  void,
+  { state: RootState }
+>("dashboard/hydrateFromCache", async (_, { getState }) => {
+  const state = getState();
+  if (!hasBusinessDashboard(selectCurrentUser(state))) return null;
+
+  return (await dashboardCache.get(selectActiveBranchId(state)))?.data ?? null;
+}, {
+  // Never overwrite figures that are already live.
+  condition: (_, { getState }) => (getState() as RootState).dashboard.lastFetchedAt === null,
 });

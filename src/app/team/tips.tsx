@@ -1,3 +1,5 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
@@ -14,11 +16,8 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SettlementModal } from "@/components/ui/SettlementModal";
 import { EmptyState, ErrorState, InlineLoader } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { useAppToast } from "@/hooks/useAppToast";
 import {
   fetchSalonTipEarnedThunk,
@@ -43,7 +42,7 @@ import {
 } from "@/store/staff/salonTips.slice";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { SalonTipRecord } from "@/types/salonTips";
 import { formatAppDateTime } from "@/utils/dateTime";
 import { canSettleTip } from "@/utils/userProfile";
@@ -76,7 +75,9 @@ function getStatusPalette(status: string, Colors: ThemeColors) {
 }
 
 export default function SalonTipsScreen() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const insets = useSafeAreaInsets();
   const dispatch = useAppDispatch();
@@ -198,6 +199,8 @@ export default function SalonTipsScreen() {
   };
 
   function TipRow({ record }: { record: SalonTipRecord }) {
+  "use no memo";
+  useRegionalPreferences();
     const settling = useAppSelector((state) => selectTipSettling(state, record.staffId));
     const palette = getStatusPalette(record.status, Colors);
     const unpaidAmount = record.unpaidAmount ?? 0;
@@ -211,11 +214,11 @@ export default function SalonTipsScreen() {
         </View>
         <View style={styles.rowRight}>
           <View style={styles.amountColumn}>
-            <Text style={styles.amountLabel}>Tips</Text>
+            <Text translate style={styles.amountLabel}>Tips</Text>
             <Text style={styles.amount}>{formatCurrency(record.amount)}</Text>
           </View>
           <View style={styles.amountColumn}>
-            <Text style={styles.amountLabel}>Unpaid</Text>
+            <Text translate style={styles.amountLabel}>Unpaid</Text>
             <Text style={styles.unpaidAmount}>{formatCurrency(unpaidAmount)}</Text>
           </View>
           <View style={[styles.statusPill, { backgroundColor: palette.backgroundColor }]}>
@@ -228,7 +231,7 @@ export default function SalonTipsScreen() {
             onPress={() => handleOpenHistory(record)}
             style={styles.historyButton}
           >
-            <Text style={styles.historyButtonText}>History</Text>
+            <Text translate style={styles.historyButtonText}>History</Text>
           </TouchableOpacity>
           {isSettlable ? (
             <TouchableOpacity
@@ -243,7 +246,7 @@ export default function SalonTipsScreen() {
               {settling ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.settleButtonText}>Settle</Text>
+                <Text translate style={styles.settleButtonText}>Settle</Text>
               )}
             </TouchableOpacity>
           ) : null}
@@ -258,7 +261,7 @@ export default function SalonTipsScreen() {
     <View>
       <View style={styles.header}>
         <AppBackButton fallbackHref="/team" />
-        <Text style={styles.headerTitle}>Tips</Text>
+        <Text translate style={styles.headerTitle}>Tips</Text>
         <AppBackButtonPlaceholder />
       </View>
 
@@ -267,25 +270,25 @@ export default function SalonTipsScreen() {
       ) : (
         <View style={styles.summaryGrid}>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Total</Text>
+            <Text translate style={styles.summaryLabel}>Total</Text>
             <Text style={styles.summaryValue}>
               {summaryLoading ? "-" : formatCurrency(summary?.totalAmount ?? 0)}
             </Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Paid</Text>
+            <Text translate style={styles.summaryLabel}>Paid</Text>
             <Text style={styles.summaryValue}>
               {summaryLoading ? "-" : formatCurrency(summary?.paidAmount ?? 0)}
             </Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Pending</Text>
+            <Text translate style={styles.summaryLabel}>Pending</Text>
             <Text style={styles.summaryValue}>
               {summaryLoading ? "-" : formatCurrency(summary?.pendingAmount ?? 0)}
             </Text>
           </View>
           <View style={styles.summaryCard}>
-            <Text style={styles.summaryLabel}>Staff</Text>
+            <Text translate style={styles.summaryLabel}>Staff</Text>
             <Text style={styles.summaryValue}>{listLoading && !listLoaded ? "-" : records.length}</Text>
           </View>
         </View>
@@ -350,10 +353,10 @@ export default function SalonTipsScreen() {
         ListHeaderComponent={listHeader}
         refreshControl={
           <RefreshControl
-            colors={[Colors.primary]}
+            colors={[pearl.accent]}
             onRefresh={() => void handleRefresh()}
             refreshing={refreshing}
-            tintColor={Colors.primary}
+            tintColor={pearl.accent}
           />
         }
         renderItem={renderItem}

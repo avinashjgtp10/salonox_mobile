@@ -1,3 +1,5 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
@@ -11,11 +13,8 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { matchesTeamSearch, type StaffMember } from "@/data/teamData";
 import { getStaffDetailsPath } from "@/features/staff/utils/staffNavigation";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -32,7 +31,7 @@ import {
   selectStaffRefreshing,
 } from "@/store/staff/staff.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { selectCurrentUser } from "@/store/user/user.slice";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
 
@@ -75,7 +74,7 @@ function UserCard({
   onToggleStatus: () => void;
   staffMember: StaffMember;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const isActive = isStaffActive(staffMember);
 
@@ -163,7 +162,7 @@ function UserCard({
 }
 
 function UserSkeletonCard() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -179,7 +178,7 @@ function UserSkeletonCard() {
 }
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -190,17 +189,17 @@ function ErrorState({ message, onRetry }: { message: string; onRetry: () => void
           <Ionicons name="cloud-offline-outline" size={26} color={Colors.error} />
         </View>
       </View>
-      <Text style={styles.emptyTitle}>Unable to load users</Text>
-      <Text style={styles.emptySubtitle}>{message}</Text>
+      <Text translate style={styles.emptyTitle}>Unable to load users</Text>
+      <Text translate style={styles.emptySubtitle}>{message}</Text>
       <TouchableOpacity activeOpacity={0.85} onPress={onRetry} style={styles.emptyButton}>
-        <Text style={styles.emptyButtonText}>Retry</Text>
+        <Text translate style={styles.emptyButtonText}>Retry</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
 function EmptyState({ queryActive }: { queryActive: boolean }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -211,8 +210,8 @@ function EmptyState({ queryActive }: { queryActive: boolean }) {
           <Ionicons name="people-outline" size={26} color={Colors.primaryText} />
         </View>
       </View>
-      <Text style={styles.emptyTitle}>No Users Found</Text>
-      <Text style={styles.emptySubtitle}>
+      <Text translate style={styles.emptyTitle}>No Users Found</Text>
+      <Text translate style={styles.emptySubtitle}>
         {queryActive
           ? "Try a different search to find the right user."
           : "Users added to your organisation will show up here."}
@@ -222,7 +221,7 @@ function EmptyState({ queryActive }: { queryActive: boolean }) {
 }
 
 export default function UsersScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
@@ -391,22 +390,20 @@ export default function UsersScreen() {
           <View>
             <View style={styles.header}>
               <View style={styles.headerRow}>
-                <TouchableOpacity activeOpacity={0.8} hitSlop={AppLayout.headerActionHitSlop} onPress={handleBack} style={styles.backButton}>
-                  <Ionicons name="arrow-back" size={18} color={Colors.primaryText} />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>User Management</Text>
+                <AppBackButton activeOpacity={0.8} hitSlop={AppLayout.headerActionHitSlop} onPress={handleBack} />
+                <Text translate style={styles.headerTitle}>User Management</Text>
                 <View style={styles.backButtonPlaceholder} />
               </View>
               <View style={styles.summaryCard}>
                 <View style={styles.summaryMetric}>
-                  <Text style={styles.summaryLabel}>Total Users</Text>
+                  <Text translate style={styles.summaryLabel}>Total Users</Text>
                   <Text style={styles.summaryValue}>
                     {staffPagination.totalCount.toLocaleString("en-IN")}
                   </Text>
                 </View>
                 <View style={styles.summaryDivider} />
                 <View style={styles.summaryMetric}>
-                  <Text style={styles.summaryLabel}>Loaded</Text>
+                  <Text translate style={styles.summaryLabel}>Loaded</Text>
                   <Text style={styles.summaryValue}>{staffMembers.length}</Text>
                 </View>
               </View>
@@ -443,10 +440,10 @@ export default function UsersScreen() {
         onEndReachedThreshold={0.35}
         refreshControl={
           <RefreshControl
-            colors={[Colors.primary]}
+            colors={[pearl.accent]}
             onRefresh={handleRefresh}
             refreshing={staffRefreshing}
-            tintColor={Colors.primary}
+            tintColor={pearl.accent}
           />
         }
         renderItem={({ item }) => (

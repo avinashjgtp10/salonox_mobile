@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Ionicons } from "@expo/vector-icons";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { formatCurrency } from "../utils/money";
 import type { CheckoutSheetProps } from "../components/checkout/types";
 
@@ -25,12 +25,43 @@ type BenefitCardConfig = {
   value: string;
 };
 
-export function useBenefitCards({ redemptions, selectedClient, totals }: Pick<CheckoutSheetProps, "redemptions" | "selectedClient" | "totals">) {
-  const Colors = useThemeColors();
+export function useBenefitCards({ packageBenefit, redemptions, selectedClient, totals }: Pick<CheckoutSheetProps, "packageBenefit" | "redemptions" | "selectedClient" | "totals">) {
+  const Colors = usePearlColors();
   return useMemo<BenefitCardConfig[]>(() => {
     const cards: BenefitCardConfig[] = [];
 
-    if (redemptions.isMembershipWalletEligible) {
+    if (packageBenefit) {
+      cards.push({
+        accent: Colors.gold,
+        checked: packageBenefit.checked,
+        icon: "albums-outline",
+        key: "package",
+        onToggle: packageBenefit.onToggle,
+        subtitle: packageBenefit.packageName,
+        title: "Package",
+        value: `${packageBenefit.remainingSessions}/${packageBenefit.totalSessions} Remaining`,
+      });
+    }
+
+    for (const membership of redemptions.eligibleMembershipDiscounts) {
+      const isSelected = redemptions.selectedMembershipDiscountIds.includes(membership.id);
+      cards.push({
+        accent: Colors.primaryText,
+        checked: isSelected,
+        icon: "pricetag-outline",
+        key: `membership-discount-${membership.id}`,
+        onToggle: (checked) => redemptions.toggleMembershipDiscount(membership.id, checked),
+        subtitle: membership.pricingType === "percentage"
+          ? membership.benefitType === "validity"
+            ? (membership.expiresAt ? `Valid until ${membership.expiresAt.slice(0, 10)}` : "Valid membership")
+            : `${formatCurrency(membership.discountBalanceRemaining ?? 0)} Discount Balance Remaining`
+          : (membership.expiresAt ? `Membership · Valid until ${membership.expiresAt.slice(0, 10)}` : "Active membership"),
+        title: membership.membershipName,
+        value: membership.pricingType === "percentage" ? `${membership.discountPercent ?? 0}% Off` : "Membership",
+      });
+    }
+
+    for (const membership of redemptions.membershipWalletBenefits) {
       cards.push({
         accent: Colors.primary,
         checked: redemptions.applyMembershipWallet,
@@ -38,27 +69,14 @@ export function useBenefitCards({ redemptions, selectedClient, totals }: Pick<Ch
         input: {
           keyboardType: "decimal-pad",
           onChangeText: redemptions.setMembershipWalletRequestedInput,
-          value: redemptions.membershipWalletRequestedInput || String(totals.appliedMembershipWallet),
+          value: redemptions.membershipWalletRequestedInput ?? String(totals.appliedMembershipWallet),
           placeholder: "Auto",
         },
-        key: "membership-wallet",
+        key: `membership-wallet-${membership.id}`,
         onToggle: redemptions.setApplyMembershipWallet,
-        subtitle: redemptions.membershipWalletName ?? selectedClient.membership ?? "Membership",
-        title: "Membership Wallet",
-        value: `${formatCurrency(redemptions.membershipWalletBalance ?? 0)} Remaining`,
-      });
-    }
-
-    if (redemptions.isMembershipDiscountEligible) {
-      cards.push({
-        accent: Colors.primary,
-        checked: redemptions.applyMembershipDiscount,
-        icon: "pricetag-outline",
-        key: "membership-discount",
-        onToggle: redemptions.setApplyMembershipDiscount,
-        subtitle: `${redemptions.membershipDiscountName ?? "Membership"} · ${redemptions.isValidityMembershipDiscount ? "Valid membership" : `${formatCurrency(redemptions.membershipDiscountBalanceRemaining)} left`}`,
-        title: "Membership Discount",
-        value: `${redemptions.membershipDiscountPercent}% Off`,
+        subtitle: "Membership Wallet Balance",
+        title: membership.membershipName,
+        value: `${formatCurrency(membership.walletBalance)} Remaining`,
       });
     }
 
@@ -85,7 +103,7 @@ export function useBenefitCards({ redemptions, selectedClient, totals }: Pick<Ch
         input: {
           keyboardType: "decimal-pad",
           onChangeText: redemptions.setEWalletRequestedInput,
-          value: redemptions.eWalletRequestedInput || String(totals.appliedEWallet),
+          value: redemptions.eWalletRequestedInput ?? String(totals.appliedEWallet),
           placeholder: "Auto",
         },
         key: "ewallet",
@@ -106,7 +124,7 @@ export function useBenefitCards({ redemptions, selectedClient, totals }: Pick<Ch
           onChangeText: redemptions.setRewardPointsToRedeemInput,
           placeholder: "0 pts",
           suffix: "pts",
-          value: redemptions.rewardPointsToRedeemInput || String(redemptions.pricingContext.rules && redemptions.pricingContext.rules.valuePerRedemption > 0 ? Math.round(totals.appliedRewardPointsValue * redemptions.pricingContext.rules.pointsPerRedemption / redemptions.pricingContext.rules.valuePerRedemption) : 0),
+          value: redemptions.rewardPointsToRedeemInput ?? String(redemptions.pricingContext.rules && redemptions.pricingContext.rules.valuePerRedemption > 0 ? Math.round(totals.appliedRewardPointsValue * redemptions.pricingContext.rules.pointsPerRedemption / redemptions.pricingContext.rules.valuePerRedemption) : 0),
         },
         key: "reward-points",
         onToggle: redemptions.setApplyRewardPoints,
@@ -124,7 +142,7 @@ export function useBenefitCards({ redemptions, selectedClient, totals }: Pick<Ch
         input: {
           keyboardType: "decimal-pad",
           onChangeText: redemptions.setReferralCreditRequestedInput,
-          value: redemptions.referralCreditRequestedInput || String(totals.appliedReferralCredit),
+          value: redemptions.referralCreditRequestedInput ?? String(totals.appliedReferralCredit),
           placeholder: "Auto",
         },
         key: "referral-credit",
@@ -137,6 +155,6 @@ export function useBenefitCards({ redemptions, selectedClient, totals }: Pick<Ch
     }
 
     return cards;
-  }, [Colors, redemptions, selectedClient.id, selectedClient.membership, totals]);
+  }, [Colors, packageBenefit, redemptions, selectedClient.id, selectedClient.membership, totals]);
 
 }

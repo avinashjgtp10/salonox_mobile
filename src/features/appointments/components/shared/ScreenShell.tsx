@@ -1,3 +1,5 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { Text } from "@/components/ui/AppTypography";
 import { TourScrollView } from "@/features/userGuide/DashboardTour";
@@ -6,13 +8,14 @@ import { AppLayout } from "@/constants/layout";
 import { AppointmentSnackbar } from "@/features/appointments/components/shared/AppointmentSnackbar";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { getResponsiveHeaderTitleSize, getResponsiveHorizontalPadding, getResponsiveTopPadding } from "@/features/appointments/utils/appointmentScreenHelpers";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { Ionicons } from "@expo/vector-icons";
 import type { Href } from "expo-router";
 import { router } from "expo-router";
 import { useMemo } from "react";
 import { RefreshControl, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 
 export function ScreenShell({
   backFallback = "/dashboard" as Href,
@@ -27,6 +30,7 @@ export function ScreenShell({
   showCreateAction = true,
   title,
   topSurfaceColor,
+  pearlBackground = false,
 }: {
   backFallback?: Href;
   children: React.ReactNode;
@@ -40,8 +44,9 @@ export function ScreenShell({
   showCreateAction?: boolean;
   title: string;
   topSurfaceColor?: string;
+  pearlBackground?: boolean;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { width } = useWindowDimensions();
   const contentStyle = useMemo(
@@ -67,10 +72,8 @@ export function ScreenShell({
   const content = (
     <>
       {!hideHeader ? <View style={styles.headerRow}>
-        <TouchableOpacity activeOpacity={0.8} hitSlop={12} onPress={handleBack} style={styles.iconButton}>
-          <Ionicons name="arrow-back" size={18} color={Colors.primaryText} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, headerTitleStyle]}>{title}</Text>
+        <AppBackButton activeOpacity={0.8} hitSlop={12} onPress={handleBack} />
+        <Text translate style={[styles.headerTitle, headerTitleStyle]}>{title}</Text>
         {showCreateAction ? (
           <TouchableOpacity
             activeOpacity={0.8}
@@ -87,9 +90,9 @@ export function ScreenShell({
     </>
   );
 
-  return (
+  const screen = (
     <SafeAreaView edges={safeAreaEdges} style={[styles.safeArea, topSurfaceColor ? { backgroundColor: topSurfaceColor } : undefined]}>
-      <AppStatusBar backgroundColor={topSurfaceColor} />
+      <AppStatusBar />
       {scrollable ? (
         <RefreshViewport><TourScrollView
           contentContainerStyle={[styles.content, contentStyle, { paddingBottom: contentBottomPadding }]}
@@ -97,10 +100,10 @@ export function ScreenShell({
           refreshControl={
             onRefresh ? (
               <RefreshControl
-                colors={[Colors.primary]}
+                colors={[pearl.accent]}
                 onRefresh={onRefresh}
                 refreshing={Boolean(refreshing)}
-                tintColor={Colors.primary}
+                tintColor={pearl.accent}
               />
             ) : undefined
           }
@@ -115,4 +118,5 @@ export function ScreenShell({
       <AppointmentSnackbar />
     </SafeAreaView>
   );
+  return pearlBackground ? <PearlBackground>{screen}</PearlBackground> : screen;
 }

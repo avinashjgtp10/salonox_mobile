@@ -1,3 +1,6 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { PearlCatalogRow } from "./PearlCatalogRow";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { Text } from "@/components/ui/AppTypography";
 import { InfiniteScrollLoader } from "@/components/ui/InfiniteScrollLoader";
@@ -8,7 +11,8 @@ import Animated, { FadeInUp, LinearTransition } from "react-native-reanimated";
 
 import { Badge } from "@/components/ui/Badge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { CategoryChips, type CategoryChipOption } from "@/features/quickSale/components/CategoryChips";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
@@ -19,7 +23,7 @@ import {
   selectProductState,
 } from "@/store/product/product.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { Product } from "@/types/product";
 
 const PRODUCT_SKELETON_KEYS = [
@@ -36,10 +40,13 @@ type ProductCatalogTabProps = {
   search: string;
   // Products already on the bill, shown ticked like selected services.
   selectedIds?: ReadonlySet<string>;
+  pearlStyle?: boolean;
 };
 
 function ProductCardComponent({ onPress, product, selected }: { onPress: () => void; product: Product; selected: boolean }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   // A ticked product stays tappable so it can be removed even once out of stock.
   const outOfStock = product.stockQuantity <= 0 && !selected;
@@ -84,8 +91,10 @@ function ProductCardComponent({ onPress, product, selected }: { onPress: () => v
 
 const ProductCard = memo(ProductCardComponent);
 
-export function ProductCatalogTab({ onSelect, search, selectedIds }: ProductCatalogTabProps) {
-  const Colors = useThemeColors();
+export function ProductCatalogTab({ onSelect, search, selectedIds , pearlStyle = false }: ProductCatalogTabProps) {
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const { error, loading, loadingMore, pagination, products, refreshing } = useAppSelector(selectProductState);
@@ -95,7 +104,14 @@ export function ProductCatalogTab({ onSelect, search, selectedIds }: ProductCata
   const categorySetRef = useRef(new Set<string>());
   const [categoryOptions, setCategoryOptions] = useState<CategoryChipOption[]>([{ id: null, label: "All" }]);
 
-  const visibleProducts = useMemo(() => uniqueById(products), [products]);
+  // Booking and billing sell retail stock only. Consumable-only products are
+  // used inside service recipes, never charged on their own, so they're kept
+  // out of this picker — same rule the web app applies (product_type retail /
+  // both). The server already filters, but a stale cached entry is guarded too.
+  const visibleProducts = useMemo(
+    () => uniqueById(products).filter((product) => !product.productType || product.productType === "retail" || product.productType === "both"),
+    [products],
+  );
 
   const fetchFirstPage = useCallback(
     (args?: { refresh?: boolean }) => {
@@ -104,6 +120,7 @@ export function ProductCatalogTab({ onSelect, search, selectedIds }: ProductCata
           category: category ?? undefined,
           isActive: true,
           limit: 24,
+          productType: "retail,both",
           refresh: args?.refresh,
           reset: true,
           search: debouncedSearch.trim(),
@@ -148,6 +165,7 @@ export function ProductCatalogTab({ onSelect, search, selectedIds }: ProductCata
         isActive: true,
         limit: pagination.limit,
         offset: pagination.nextOffset,
+        productType: "retail,both",
         search: debouncedSearch.trim(),
         sort_by: "name",
         sort_order: "asc",
@@ -165,7 +183,7 @@ export function ProductCatalogTab({ onSelect, search, selectedIds }: ProductCata
 
   return (
     <View style={styles.wrap}>
-      <CategoryChips onSelect={setCategory} options={categoryOptions} selectedId={category} />
+      <CategoryChips pearlStyle={pearlStyle} onSelect={setCategory} options={categoryOptions} selectedId={category} />
 
       {error && visibleProducts.length === 0 ? (
         <ErrorState message={error} onRetry={() => fetchFirstPage()} />
@@ -201,14 +219,14 @@ export function ProductCatalogTab({ onSelect, search, selectedIds }: ProductCata
           onEndReachedThreshold={0.5}
           refreshControl={
             <RefreshControl
-              colors={[Colors.primary]}
+              colors={[pearl.accent]}
               onRefresh={() => fetchFirstPage({ refresh: true })}
               refreshing={refreshing}
-              tintColor={Colors.primary}
+              tintColor={pearl.accent}
             />
           }
           removeClippedSubviews
-          renderItem={({ item }) => <ProductCard onPress={() => handleSelect(item)} product={item} selected={selectedIds?.has(item.id) ?? false} />}
+          renderItem={({ item, index }) => pearlStyle ? <PearlCatalogRow first={index === 0} last={index === visibleProducts.length - 1} name={item.name} detail={[item.category, item.stockQuantity <= 0 ? "Out of stock" : `${item.stockQuantity} in stock`].filter(Boolean).join(" \u00b7 ")} price={item.price} selected={selectedIds?.has(item.id) ?? false} disabled={item.stockQuantity <= 0 && !selectedIds?.has(item.id)} onPress={() => handleSelect(item)} /> : <ProductCard onPress={() => handleSelect(item)} product={item} selected={selectedIds?.has(item.id) ?? false} />}
           windowSize={7}
         /></RefreshViewport>
       )}

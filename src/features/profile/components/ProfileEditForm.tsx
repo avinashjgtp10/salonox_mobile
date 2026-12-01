@@ -5,10 +5,11 @@ import { useMemo, type RefObject } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { ProfileCard } from "@/features/profile/components/ProfileSections";
 import type { ProfileEditState } from "@/features/profile/utils/profileFormat";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { PHONE_INPUT_MAX_LENGTH, sanitizePhoneDigits } from "@/utils/validation";
 
 export type ProfileFieldErrors = Partial<Record<"fullName" | "phone", string>>;
@@ -32,7 +33,7 @@ export function ProfileEditForm({
   onSave,
   values,
 }: ProfileEditFormProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -91,7 +92,7 @@ export function ProfileEditForm({
         ) : (
           <Ionicons name="checkmark-circle-outline" size={18} color="#FFFFFF" />
         )}
-        <Text style={styles.submitButtonText}>{isSaving ? "Saving..." : "Save Changes"}</Text>
+        <Text translate style={styles.submitButtonText}>{isSaving ? "Saving..." : "Save Changes"}</Text>
       </TouchableOpacity>
     </>
   );
@@ -120,12 +121,12 @@ function FormField({
   returnKeyType?: "done" | "next";
   value: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.inputGroup}>
-      <Text style={styles.inputLabel}>{label}</Text>
+      <Text translate style={styles.inputLabel}>{label}</Text>
       <TextInput
         keyboardType={keyboardType}
         maxLength={maxLength}
@@ -139,7 +140,7 @@ function FormField({
         style={[styles.textInput, error && styles.textInputError]}
         value={value}
       />
-      {error ? <Text style={styles.fieldErrorText}>{error}</Text> : null}
+      {error ? <Text translate style={styles.fieldErrorText}>{error}</Text> : null}
     </View>
   );
 }

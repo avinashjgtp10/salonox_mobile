@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/AppButton";
 import { useEffect, useState } from "react";
 import { Modal, ScrollView, StyleSheet, View } from "react-native";
-import { Icon, IconButton, ProgressBar, Text, useTheme } from "react-native-paper";
+import { Icon, ProgressBar, Text, useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useSegments } from "expo-router";
 
@@ -86,32 +86,6 @@ export function FirstLoginGuide({ enabled }: { enabled: boolean }) {
     setPendingUser(null);
     void guideStorage.dismiss(userId);
   }} />;
-}
-
-export function UserGuideButton({ variant = "button" }: { variant?: "button" | "icon" }) {
-  const { user } = useAuth();
-  const { colors } = useTheme();
-  const [visible, setVisible] = useState(false);
-  return (
-    <>
-      {variant === "icon" ? (
-        <IconButton
-          accessibilityLabel="User guide"
-          icon="help-circle-outline"
-          iconColor={colors.primary}
-          onPress={() => setVisible(true)}
-          size={24}
-          style={styles.helpIcon}
-        />
-      ) : (
-        <Button icon="compass-outline" mode="outlined" onPress={() => setVisible(true)}>User guide</Button>
-      )}
-      {visible && <GuideModal staff={isStaffExperienceUser(user)} onClose={() => {
-        setVisible(false);
-        if (user?.id) void guideStorage.dismiss(user.id);
-      }} />}
-    </>
-  );
 }
 
 const styles = StyleSheet.create({

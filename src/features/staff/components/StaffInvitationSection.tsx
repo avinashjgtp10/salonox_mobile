@@ -4,11 +4,7 @@ import { appAlert as Alert } from "@/services/appAlert";
 import { useEffect, useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -29,7 +25,7 @@ import {
   selectInviteResending,
 } from "@/store/staff/staffInvitations.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { isValidStaffId } from "@/utils/staffIds";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
 
@@ -52,7 +48,7 @@ function getStatusPalette(status: string, Colors: ThemeColors) {
 }
 
 export function StaffInvitationSection({ staffId }: StaffInvitationSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
@@ -163,26 +159,26 @@ export function StaffInvitationSection({ staffId }: StaffInvitationSectionProps)
   return (
     <StaffSectionCard title="Invitation">
       <View style={styles.statusRow}>
-        <Text style={styles.statusLabel}>Status</Text>
+        <Text translate style={styles.statusLabel}>Status</Text>
         <View style={[styles.statusPill, { backgroundColor: palette.backgroundColor }]}>
           <Text style={[styles.statusPillText, { color: palette.color }]}>{invitationStatus}</Text>
         </View>
       </View>
       {status?.email ? (
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Invited Email</Text>
+          <Text translate style={styles.detailLabel}>Invited Email</Text>
           <Text style={styles.detailValue}>{status.email}</Text>
         </View>
       ) : null}
       {status?.invitedAt ? (
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Invited At</Text>
+          <Text translate style={styles.detailLabel}>Invited At</Text>
           <Text style={styles.detailValue}>{status.invitedAt}</Text>
         </View>
       ) : null}
       {status?.expiresAt ? (
         <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Expires At</Text>
+          <Text translate style={styles.detailLabel}>Expires At</Text>
           <Text style={styles.detailValue}>{status.expiresAt}</Text>
         </View>
       ) : null}
@@ -191,7 +187,7 @@ export function StaffInvitationSection({ staffId }: StaffInvitationSectionProps)
       {cancelError ? <Text style={styles.errorText}>{cancelError}</Text> : null}
 
       {invitationStatus === "none" ? (
-        <Text style={styles.hintText}>No invitation has been sent to this staff member yet.</Text>
+        <Text translate style={styles.hintText}>No invitation has been sent to this staff member yet.</Text>
       ) : (
         <View style={styles.footer}>
           {canCancel ? (
@@ -204,7 +200,7 @@ export function StaffInvitationSection({ staffId }: StaffInvitationSectionProps)
               {canceling ? (
                 <ActivityIndicator color={Colors.error} size="small" />
               ) : (
-                <Text style={styles.cancelButtonText}>Cancel Invite</Text>
+                <Text translate style={styles.cancelButtonText}>Cancel Invite</Text>
               )}
             </TouchableOpacity>
           ) : null}
@@ -218,7 +214,7 @@ export function StaffInvitationSection({ staffId }: StaffInvitationSectionProps)
               {resending ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.resendButtonText}>Resend Invite</Text>
+                <Text translate style={styles.resendButtonText}>Resend Invite</Text>
               )}
             </TouchableOpacity>
           ) : null}

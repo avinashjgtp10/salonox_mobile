@@ -1,150 +1,139 @@
+import { useRegionalPreferences } from "@/localization/preferences";
+import type { PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { LinearGradient } from "expo-linear-gradient";
+import { pearlGradients } from "@/components/auth/pearl/tokens";
+import { formatCurrency } from "@/features/quickSale/utils/money";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
-import { Ionicons } from "@expo/vector-icons";
-import { memo, useEffect, useMemo, useRef } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { memo, useMemo } from "react";
+import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DashboardRadius as Radius, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
+import { PearlActionFooter } from "@/components/ui/PearlActionFooter";
+import { themedStyles, themedTokens } from "@/components/auth/pearl/themedStyles";
 
-const BRAND = "#A3467F";
 // Solid disabled colours: opacity on these buttons let the form behind the
-// floating bar show through on Android.
-const DISABLED_BG = "#F4F1F3";
-const DISABLED_BORDER = "#D9CDD4";
+// floating bar show through on Android. Resolved per theme so the disabled
+// state is not a white slab in Dim mode.
+const tone = themedTokens((p) => ({
+  brand: p.accent,
+  disabledBg: p.glassStrong,
+  disabledBorder: p.glassBorder,
+}));
 const DISABLED_TEXT = "#9A8E95";
 
 type MiniBillBarProps = {
+  total: number;
   disabled: boolean;
   /** Inside the Calendar's pop-up, which already sits clear of the system bars. */
   embedded?: boolean;
   isPricingLoading?: boolean;
   isSaving: boolean;
-  itemCount: number;
   onCheckout: () => void;
-  onSavePending: () => void;
-  savePendingDisabled: boolean;
+  /** Omit to hide the save button: a brand-new Quick Sale goes straight to
+   * Checkout, like the web, and only an existing draft or booking can be saved. */
+  onSavePending?: () => void;
+  savePendingDisabled?: boolean;
+  /** Editing an invoice that is already paid: save only, never check out again. */
+  saveOnly?: boolean;
 };
 
 function MiniBillBarComponent({
+  total,
   disabled,
   embedded = false,
   isPricingLoading = false,
   isSaving,
-  itemCount,
   onCheckout,
   onSavePending,
-  savePendingDisabled,
+  savePendingDisabled = false,
+  saveOnly = false,
 }: MiniBillBarProps) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
-  // An absolutely positioned bar ignores the screen's safe-area padding, so lift
-  // it above the system navigation bar itself (3-button bars are much taller
-  // than gesture handles and were covering Save Pending / Checkout).
   const safeBottom = useSafeAreaInsets().bottom;
-  // Keeps the original 18px spot wherever that already clears the system bar
-  // (gesture handles, iPhone home indicator); only taller bars push it up.
-  const bottomOffset = embedded ? 18 : Math.max(18, safeBottom + 8);
-  const progress = useRef(new Animated.Value(itemCount > 0 ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.timing(progress, {
-      duration: 250,
-      easing: Easing.out(Easing.cubic),
-      toValue: itemCount > 0 ? 1 : 0,
-      useNativeDriver: true,
-    }).start();
-  }, [itemCount, progress]);
-
-  const animatedStyle = {
-    transform: [
-      {
-        translateY: progress.interpolate({
-          inputRange: [0, 1],
-          outputRange: [16, 0],
-        }),
-      },
-    ],
-  };
 
   return (
-    <Animated.View pointerEvents="box-none" style={[styles.wrap, { bottom: bottomOffset }, animatedStyle]}>
+    <PearlActionFooter floating style={[styles.wrap, { bottom: 0 }]} contentStyle={{ flexDirection: "column", alignItems: "stretch", paddingBottom: embedded ? 12 : Math.max(safeBottom, 24), paddingHorizontal: 18 }}>
       <View style={styles.card}>
-        <Pressable
+        {onSavePending ? <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: isSaving, disabled: savePendingDisabled }}
-          android_ripple={savePendingDisabled ? undefined : { color: "rgba(163, 70, 127, 0.12)", borderless: false }}
+          android_ripple={savePendingDisabled ? undefined : { color: "rgba(126, 120, 176, 0.12)", borderless: false }}
           disabled={savePendingDisabled}
           onPress={onSavePending}
           style={({ pressed }) => [
             styles.pendingButton,
+            saveOnly && styles.pendingButtonFull,
             savePendingDisabled && styles.pendingButtonDisabled,
             pressed && !savePendingDisabled && styles.buttonPressed,
           ]}
         >
           {isSaving ? (
-            <ActivityIndicator color={BRAND} size="small" />
+            <ActivityIndicator color={tone.brand} size="small" />
           ) : (
-            <Text
+            <Text translate
               adjustsFontSizeToFit
               minimumFontScale={0.75}
               numberOfLines={1}
               style={[styles.pendingButtonText, savePendingDisabled && styles.disabledText]}
             >
-              Save Pending
+              {saveOnly ? "Save changes" : "Save pending"}
             </Text>
           )}
-        </Pressable>
+        </Pressable> : null}
 
-        <Pressable
+        {saveOnly ? null : <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled, busy: isPricingLoading }}
           android_ripple={disabled ? undefined : { color: "rgba(255, 255, 255, 0.12)", borderless: false }}
           disabled={disabled}
           onPress={onCheckout}
-          style={({ pressed }) => [styles.cta, { backgroundColor: disabled ? DISABLED_BG : BRAND }, pressed && !disabled && styles.buttonPressed]}
+          style={({ pressed }) => [styles.cta, { backgroundColor: disabled ? tone.disabledBg : tone.brand }, pressed && !disabled && styles.buttonPressed]}
         >
-          <Text
+          <LinearGradient colors={disabled ? [tone.disabledBg, tone.disabledBg] : pearlGradients.primary} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: "100%", height: 50, borderRadius: 16, flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" }}><Text
             adjustsFontSizeToFit
             minimumFontScale={0.75}
             numberOfLines={1}
             style={[styles.ctaText, disabled && styles.disabledText]}
           >
-            {isPricingLoading ? "Updating total…" : "Checkout"}
+            {`Checkout · ${formatCurrency(total)}`}
           </Text>
-          {isPricingLoading ? <ActivityIndicator size="small" color={DISABLED_TEXT} /> : <Ionicons name="arrow-forward" size={18} color={disabled ? DISABLED_TEXT : "#FFFFFF"} />}
-        </Pressable>
+          </LinearGradient>
+        </Pressable>}
       </View>
-    </Animated.View>
+    </PearlActionFooter>
   );
 }
 
 export const MiniBillBar = memo(MiniBillBarComponent);
 
-const createStyles = (Colors: ThemeColors) => StyleSheet.create({
+const createStyles = (Colors: ThemeColors) => themedStyles((p) => ({
   wrap: {
     bottom: 18,
-    left: 16,
+    left: 0,
     position: "absolute",
-    right: 16,
+    right: 0,
     zIndex: 80,
   },
   card: {
     alignItems: "center",
-    backgroundColor: Colors.card,
+    backgroundColor: "transparent",
     borderColor: Colors.border,
-    borderRadius: 24,
-    borderWidth: 1,
+    borderRadius: 0,
+    borderWidth: 0,
     flexDirection: "row",
-    gap: 12,
-    minHeight: 84,
-    paddingHorizontal: 16,
+    gap: 10,
+    minHeight: 50,
+    paddingHorizontal: 0,
     shadowColor: Colors.shadow,
     shadowOffset: { width: 0, height: 16 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0,
     shadowRadius: 26,
-    elevation: 18,
+    elevation: 0,
   },
   buttonPressed: {
     transform: [{ scale: 0.985 }],
@@ -152,46 +141,56 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   pendingButton: {
     alignItems: "center",
     backgroundColor: Colors.card,
-    borderColor: BRAND,
-    borderRadius: Radius.full,
+    borderColor: "rgba(126,120,176,.45)",
+    borderRadius: 16,
     borderWidth: 1.5,
-    flex: 1,
+    flexGrow: 0,
     flexDirection: "row",
     gap: 6,
     justifyContent: "center",
-    minHeight: 52,
+    height: 50,
     overflow: "hidden",
-    paddingHorizontal: 10,
+    paddingHorizontal: 16,
+  },
+  // Save-only (editing a paid bill): this is the single action, so it takes the
+  // whole row. Without an explicit grow/basis it keeps pendingButton's
+  // flexGrow: 0 and collapses to the padding, hiding its own label.
+  pendingButtonFull: {
+    alignSelf: "stretch",
+    flexBasis: 0,
+    flexGrow: 1,
+    flexShrink: 1,
+    width: "100%",
   },
   pendingButtonDisabled: {
-    backgroundColor: DISABLED_BG,
-    borderColor: DISABLED_BORDER,
+    backgroundColor: tone.disabledBg,
+    borderColor: tone.disabledBorder,
   },
   pendingButtonText: {
-    color: BRAND,
+    color: p.accentDeep,
     flexShrink: 1,
-    fontSize: 15,
-    fontWeight: "900",
+    fontSize: 14,
+    fontWeight: "700",
   },
   cta: {
     alignItems: "center",
-    backgroundColor: BRAND,
-    borderRadius: Radius.full,
+    backgroundColor: tone.brand,
+    borderRadius: 16,
     flex: 1,
     flexDirection: "row",
     gap: 8,
     justifyContent: "center",
-    minHeight: 52,
+    height: 50,
     overflow: "hidden",
-    paddingHorizontal: 10,
+    paddingHorizontal: 0,
   },
   ctaText: {
     color: "#FFFFFF",
     flexShrink: 1,
-    fontSize: 15,
-    fontWeight: "900",
+    fontSize: 15.5,
+    fontWeight: "700",
   },
   disabledText: {
     color: DISABLED_TEXT,
   },
-});
+}));

@@ -1,3 +1,5 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
@@ -12,11 +14,12 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { EmptyState, ErrorState } from "@/components/ui/StateViews";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { fetchUsageHistoryThunk } from "@/middleware/consumable/consumable.thunk";
 import { selectConsumableById } from "@/store/consumable/consumable.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ConsumableUsageDirection, ConsumableUsageHistoryItem } from "@/types/consumable";
 import { formatAppDateTime } from "@/utils/dateTime";
 
@@ -27,7 +30,7 @@ const DIRECTION_OPTIONS: { label: string; value: ConsumableUsageDirection | "" }
 ];
 
 export default function ConsumableUsageHistoryScreen() {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
@@ -77,13 +80,7 @@ export default function ConsumableUsageHistoryScreen() {
   const header = (
     <View>
       <View style={styles.header}>
-        <TouchableOpacity
-          hitSlop={12}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/consumables" as Href))}
-          style={styles.iconButton}
-        >
-          <Ionicons name="arrow-back" size={19} color={Colors.primaryText} />
-        </TouchableOpacity>
+        <AppBackButton hitSlop={12} onPress={() => (router.canGoBack() ? router.back() : router.replace("/consumables" as Href))} />
         <Text numberOfLines={1} style={styles.title}>
           {scopedConsumable ? `${scopedConsumable.name} — Usage` : "Usage History"}
         </Text>
@@ -100,7 +97,7 @@ export default function ConsumableUsageHistoryScreen() {
               onPress={() => setDirection(option.value)}
               style={[styles.chip, active && styles.chipActive]}
             >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{option.label}</Text>
+              <Text translate style={[styles.chipText, active && styles.chipTextActive]}>{option.label}</Text>
             </TouchableOpacity>
           );
         })}
@@ -121,7 +118,7 @@ export default function ConsumableUsageHistoryScreen() {
         keyExtractor={(item) => item.id}
         ListEmptyComponent={
           state.usageHistoryLoading ? (
-            <ActivityIndicator color={Colors.primaryText} style={styles.loadingIndicator} />
+            <ActivityIndicator color={pearl.accentDeep} style={styles.loadingIndicator} />
           ) : state.usageHistoryError ? (
             <ErrorState message={state.usageHistoryError} onRetry={refresh} />
           ) : (
@@ -154,10 +151,10 @@ export default function ConsumableUsageHistoryScreen() {
         onEndReachedThreshold={0.35}
         refreshControl={
           <RefreshControl
-            colors={[Colors.primary]}
+            colors={[pearl.accent]}
             onRefresh={refresh}
             refreshing={state.usageHistoryRefreshing}
-            tintColor={Colors.primary}
+            tintColor={pearl.accent}
           />
         }
         renderItem={({ item }) => <UsageHistoryRow item={item} />}
@@ -168,7 +165,7 @@ export default function ConsumableUsageHistoryScreen() {
 }
 
 function UsageHistoryRow({ item }: { item: ConsumableUsageHistoryItem }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const isReturn = item.direction === "return";
 

@@ -1,3 +1,4 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,8 +7,10 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import type { IconBadgeAccent } from "@/components/ui/IconBadge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
+import type { PearlColors } from "@/components/auth/pearl/usePearlColors";
 
 const ACCENT_KEYS = {
   blue: ["accentBlue", "accentBlueSoft"],
@@ -23,7 +26,7 @@ export function StateIllustration({
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   accent: IconBadgeAccent | "error";
-  Colors: ThemeColors;
+  Colors: PearlColors;
 }) {
   const [color, soft] = accent === "error" ? [Colors.error, Colors.errorBg] : ACCENT_KEYS[accent].map((k) => Colors[k]);
 
@@ -85,14 +88,14 @@ type EmptyStateProps = {
 };
 
 function EmptyStateComponent({ accent = "blue", description, icon, title }: EmptyStateProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.stateCard}>
       <StateIllustration Colors={Colors} accent={accent} icon={icon} />
-      <Text style={styles.stateTitle}>{title}</Text>
-      <Text style={styles.stateDescription}>{description}</Text>
+      <Text translate style={styles.stateTitle}>{title}</Text>
+      <Text translate style={styles.stateDescription}>{description}</Text>
     </View>
   );
 }
@@ -105,16 +108,16 @@ type ErrorStateProps = {
 };
 
 function ErrorStateComponent({ message, onRetry }: ErrorStateProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.stateCard}>
       <StateIllustration Colors={Colors} accent="error" icon="cloud-offline-outline" />
-      <Text style={styles.stateTitle}>Something went wrong</Text>
-      <Text style={styles.stateDescription}>{message}</Text>
+      <Text translate style={styles.stateTitle}>Something went wrong</Text>
+      <Text translate style={styles.stateDescription}>{message}</Text>
       <TouchableOpacity activeOpacity={0.85} onPress={onRetry} style={styles.retryButton}>
-        <Text style={styles.retryButtonText}>Retry</Text>
+        <Text translate style={styles.retryButtonText}>Retry</Text>
       </TouchableOpacity>
     </View>
   );
@@ -123,13 +126,13 @@ function ErrorStateComponent({ message, onRetry }: ErrorStateProps) {
 export const ErrorState = memo(ErrorStateComponent);
 
 function InlineLoaderComponent({ label }: { label?: string }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View style={styles.inlineLoader}>
-      <ActivityIndicator color={Colors.primaryText} size="small" />
-      {label ? <Text style={styles.inlineLoaderText}>{label}</Text> : null}
+      <ActivityIndicator color={pearl.accentDeep} size="small" />
+      {label ? <Text translate style={styles.inlineLoaderText}>{label}</Text> : null}
     </View>
   );
 }
@@ -137,7 +140,7 @@ function InlineLoaderComponent({ label }: { label?: string }) {
 export const InlineLoader = memo(InlineLoaderComponent);
 
 function SkeletonBlockComponent({ height, width }: { height: number; width: number | `${number}%` }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return <View style={[styles.skeletonBlock, { height, width }]} />;

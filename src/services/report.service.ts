@@ -1,5 +1,6 @@
 import { API_BASE_URL, api } from "@/services/api";
 import { REPORT } from "@/services/api/endpoints/report.endpoints";
+import { salesService } from "@/services/sales.service";
 import type { ApiResponse } from "@/types/auth";
 import type { ConsumableUsageReportResponse, ConsumableUsageReportRow } from "@/types/report";
 
@@ -46,10 +47,15 @@ const toReportNumber = (value: unknown): number => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+export type RevenueCategoryKey = "service" | "product" | "membership" | "packages";
+export type RevenueCategoryBreakdown = Record<RevenueCategoryKey, number | null>;
+
 export type GenericReportRequest = Record<string, unknown>;
 export type GenericReportResponse = Record<string, unknown>;
 
 export type SalesSummaryDetailItem = {
+  taxAmount?: number;
+  taxableAmount?: number;
   discountAmount: number;
   id: string;
   itemId: string | null;
@@ -136,14 +142,56 @@ export const reportService = {
       page: 1,
       limit: 1,
     });
-    const stats = response.stats as { receivedAmount?: unknown; totalSale?: unknown } | undefined;
+    const stats = response.stats as { receivedAmount?: unknown; totalSale?: unknown; totalGst?: unknown } | undefined;
     const toAmount = (value: unknown) => {
       const amount = typeof value === "string" ? Number(value) : value;
       return typeof amount === "number" && Number.isFinite(amount) ? amount : null;
     };
     const collected = toAmount(stats?.receivedAmount);
     if (collected === null) throw new Error("Revenue total is unavailable for the selected date range.");
-    return { collected, billed: toAmount(stats?.totalSale) };
+    return { collected, billed: toAmount(stats?.totalSale), gst: toAmount(stats?.totalGst) };
+  },
+  /** Collected revenue split by item type, for the Revenue breakdown sheet.
+   * Each item type has its own salon-wide report; the Sales Summary stats
+   * carry no per-category split. Shares are of the category total, which can
+   * differ slightly from Sales Summary's received amount (different bases).
+   * One failing category must not blank the sheet, so each resolves to null.
+   */
+  async getRevenueCategoryBreakdown(
+    range: { start_date: string; end_date: string },
+    onPartial?: (key: RevenueCategoryKey, value: number | null) => void,
+  ): Promise<RevenueCategoryBreakdown> {
+    const base = { ...range, page: 1, limit: 1 };
+    const amount = (value: unknown) => {
+      const parsed = typeof value === "string" ? Number(value) : value;
+      return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
+    };
+    const pick = async (
+      key: RevenueCategoryKey,
+      endpoint: `/api/report/${string}`,
+      read: (stats: Record<string, unknown>) => unknown,
+    ) => {
+      let value: number | null = null;
+      try {
+        const response = await this.getReport(endpoint, base);
+        value = amount(read((response.stats ?? {}) as Record<string, unknown>));
+      } catch {
+        value = null;
+      }
+      // Report the slice the moment it lands, so the sheet fills in rather
+      // than waiting on the slowest of the four reports.
+      onPartial?.(key, value);
+      return value;
+    };
+
+    const [service, product, membership, packages] = await Promise.all([
+      pick("service", REPORT.SERVICE_SALE, (s) => s.totalRevenue),
+      pick("product", REPORT.PRODUCT_RETAIL, (s) => s.totalRevenue),
+      pick("membership", REPORT.MEMBER_SALE, (s) => s.totalRevenue),
+      // Packages bill up front, so the collected figure is the right one here.
+      pick("packages", REPORT.PACKAGE_SALE, (s) => s.totalReceived ?? s.totalSaleValue),
+    ]);
+    return { service, product, membership, packages };
   },
   /** Same item-level revenue (including GST) as the Staff Performance drill-down.
    * The report endpoint resolves the salon from the authenticated session.
@@ -190,15 +238,35 @@ export const reportService = {
       request,
     );
 
-    return unwrap<GenericReportResponse>(response);
+    const report = unwrap<GenericReportResponse>(response);
+    if (endpoint !== REPORT.SALES_SUMMARY || !Array.isArray(report.rows)) return report;
+    const rows = await Promise.all(report.rows.map(async (row) => {
+      const item = row as Record<string, unknown>;
+      if (!item.id || toReportNumber(item.membershipWalletUsed) <= 0) return row;
+      const detailResponse = await api.get<ApiResponse<unknown>>(
+        `${getReportApiOrigin()}${REPORT.SALES_SUMMARY_DETAIL(String(item.id))}`,
+      );
+      const detail = unwrap<SalesSummaryDetailResponse>(detailResponse);
+      return detail.payment ? {
+        ...item,
+        membershipWalletUsed: detail.payment.membershipWalletUsed,
+        membershipLoyaltyUsed: detail.payment.membershipDiscountUsed ?? 0,
+      } : row;
+    }));
+    return { ...report, rows };
   },
 
   async getSalesSummaryDetail(saleId: string): Promise<SalesSummaryDetailResponse> {
-    const response = await api.get<ApiResponse<unknown>>(
-      `${getReportApiOrigin()}${REPORT.SALES_SUMMARY_DETAIL(saleId)}`,
-    );
-
-    return unwrap<SalesSummaryDetailResponse>(response);
+    const [response, invoice] = await Promise.all([
+      api.get<ApiResponse<unknown>>(`${getReportApiOrigin()}${REPORT.SALES_SUMMARY_DETAIL(saleId)}`),
+      salesService.getSale(saleId).catch(() => null),
+    ]);
+    const detail = unwrap<SalesSummaryDetailResponse>(response);
+    const lines = new Map(invoice?.lineItems.map(line => [line.id, line]));
+    return { ...detail, items: (detail.items ?? []).map(item => {
+      const line = lines.get(item.id);
+      return line ? { ...item, taxAmount: line.taxAmount, taxableAmount: line.taxableAmount } : item;
+    }) };
   },
 
   async getConsumableUsage(branchId: string): Promise<ConsumableUsageReportResponse> {

@@ -1,15 +1,17 @@
-import { Text } from "@/components/ui/AppTypography";
+import "@/global.css";
+import { canAccessLunox, hasBusinessDashboard } from "@/utils/staffExperience";
+import { RegionalPreferencesSync } from "@/localization/RegionalPreferencesSync";
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider, type Theme } from '@react-navigation/native';
 import { Stack, useNavigationContainerRef, usePathname, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Provider } from 'react-redux';
-import { AppState, LogBox, Pressable, View } from "react-native";
+import { AppState, LogBox } from "react-native";
 import { PaperProvider } from 'react-native-paper';
-import { Portal } from '@/components/ui/Portal';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import SimpleSplash from '../components/simple-splash';
+import { AndroidNavigationBarScrim } from '@/components/ui/AndroidNavigationBarScrim';
 import { AppToast } from '@/components/ui/AppToast';
 import { OfflineTouchNotice } from '@/components/ui/OfflineTouchNotice';
 import { AppAlertHost } from '@/components/ui/AppAlertHost';
@@ -19,16 +21,19 @@ import { UpdateAnnouncementModal } from '@/components/ui/UpdateAnnouncementModal
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppRatingPrompt } from '@/features/appRating/AppRatingPrompt';
 import { FirstLoginGuide } from '@/features/userGuide/UserGuide';
-import type { ThemeColors } from '@/constants/theme';
+import type { ThemeColors } from "@/theme/colors";
+import { useAppTimezone } from '@/hooks/useAppTimezone';
 import { useAppUpdateAnnouncement } from '@/hooks/useAppUpdateAnnouncement';
 import { useIsOnHomeScreen } from '@/hooks/useIsOnHomeScreen';
 import { useOtaUpdate } from '@/hooks/useOtaUpdate';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
+import { scheduleLunoxPromoNotification } from '@/services/lunoxPromoNotification';
 import { useNetworkMonitor } from '@/hooks/useNetworkMonitor';
 import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { useStaffCalendarAccessSync } from '@/hooks/useStaffCalendarAccess';
 import { useStaffProductAuditAccessSync } from '@/hooks/useStaffProductAuditAccess';
+import { useStaffClientNameAccessSync } from '@/hooks/useStaffClientNameAccess';
 import { fetchBranchesThunk } from '@/middleware/branch/branch.thunk';
 import { resolveCurrentStaffThunk } from '@/middleware/staff/staff.thunk';
 import { refreshOwnerProfilePhoto, resetOwnerProfilePhoto, usesSalonLogoAsProfilePhoto } from '@/features/profile/utils/ownerProfilePhoto';
@@ -109,7 +114,7 @@ function AuthNavigationHandler({ onReady }: { onReady: () => void }) {
   const rootNavigationState = useRootNavigationState();
   const navigationRef = useNavigationContainerRef();
   const router = useRouter();
-  const segments = useSegments();
+  const segments: string[] = useSegments();
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -185,15 +190,11 @@ function AuthNavigationHandler({ onReady }: { onReady: () => void }) {
         return;
       }
 
-      if (subscriptionCheck.status === "error") {
-        onReady();
-        return;
-      }
-      if (subscriptionCheck.status !== "ready") {
+      if (subscriptionCheck.status !== "ready" && subscriptionCheck.status !== "error") {
         return;
       }
 
-      if (!subscriptionCheck.isActive) {
+      if (subscriptionCheck.status === "ready" && !subscriptionCheck.isActive) {
         // Staff can't renew: sign them out, and the login screen says why.
         // Owners and admins get the "subscription ended" screen to renew.
         if (isStaffExperienceUser(user)) {
@@ -215,7 +216,8 @@ function AuthNavigationHandler({ onReady }: { onReady: () => void }) {
       const shouldUseStaffApp = isStaffExperienceUser(user);
       const isWrongAuthenticatedApp =
         (shouldUseStaffApp && !isStaffAllowedRoute(topLevelSegment, user)) ||
-        (!shouldUseStaffApp && isStaffRouteGroup(topLevelSegment));
+        (!shouldUseStaffApp && isStaffRouteGroup(topLevelSegment)) ||
+        (shouldUseStaffApp && hasBusinessDashboard(user) && isStaffRouteGroup(topLevelSegment) && String(segments[1]) === "home");
 
       if (isPublicRoute || isSubscriptionRoute || isWrongAuthenticatedApp) {
         router.replace(resolveAuthenticatedRoute(user));
@@ -246,26 +248,26 @@ function AuthNavigationHandler({ onReady }: { onReady: () => void }) {
     user,
   ]);
 
-  if (isAuthenticated && subscriptionCheck.status === "error") {
-    return (
-      <Portal>
-        <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#FFFFFF', justifyContent: 'center', padding: 28, gap: 16 }}>
-          <Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: '700', color: '#222222' }}>Unable to verify subscription</Text>
-          <Text style={{ fontSize: 16, color: '#555555' }}>We could not check your subscription right now. Please check your connection and try again.</Text>
-          <Pressable accessibilityRole="button" onPress={() => setSubscriptionRetry((value) => value + 1)} style={{ backgroundColor: '#AD568F', padding: 16, borderRadius: 12, alignItems: 'center' }}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Try Again</Text>
-          </Pressable>
-        </View>
-      </Portal>
-    );
-  }
+  // A failed subscription check no longer blocks the app. The routing effect
+  // above already calls onReady() on "error", so the user carries on into the
+  // app, and the 15s retry timer keeps re-checking in the background — so a
+  // genuinely expired subscription still gates once the API answers again.
   return null;
 }
 
 function PushNotificationsSetup() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   usePushNotifications(isAuthenticated);
+
+  // Queue the one-time "Meet Lunox AI" nudge for owners/managers who can use it.
+  // Runs at startup, so existing installs schedule it on their next launch after
+  // this update; a persisted flag keeps it to a single send per device.
+  useEffect(() => {
+    if (isAuthenticated && canAccessLunox(user)) {
+      void scheduleLunoxPromoNotification();
+    }
+  }, [isAuthenticated, user]);
 
   return null;
 }
@@ -325,8 +327,7 @@ function UpdateAnnouncements({ announcement, onHome, ota, ready, showsOtaUpdate 
         onReopen={ota.reopen}
         onUpdate={ota.apply}
         releaseNotes={ota.releaseNotes.notes}
-        reminderMessage="Tap Show Update whenever you're ready to update."
-        title={ota.releaseNotes.title ?? "SalonOX Update"}
+        title={ota.releaseNotes.title ?? "New Update Available"}
         visible={ota.visible}
       /> : null}
       </>
@@ -342,7 +343,6 @@ function UpdateAnnouncements({ announcement, onHome, ota, ready, showsOtaUpdate 
     <FirstLoginGuide enabled={ready && !isVisible} />
     {onHome ? <UpdateAnnouncementModal
       androidStoreUrl={updateInfo.androidStoreUrl}
-      currentVersion={updateInfo.currentVersion}
       description={updateInfo.message}
       iosStoreUrl={updateInfo.iosStoreUrl}
       isMandatory={updateInfo.isMandatory}
@@ -357,22 +357,29 @@ function UpdateAnnouncements({ announcement, onHome, ota, ready, showsOtaUpdate 
   );
 }
 
+function AppTimezoneBootstrap() {
+  useAppTimezone();
+  return null;
+}
+
 function BranchBootstrap() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const dispatch = useAppDispatch();
-  const wasAuthenticated = useRef(false);
+  const wasAuthenticated = useRef<string | null>(null);
+  const identity = isAuthenticated ? `${user?.id}:${user?.salonId}` : null;
 
   useEffect(() => {
-    if (isAuthenticated && !wasAuthenticated.current) {
-      wasAuthenticated.current = true;
+    if (identity && wasAuthenticated.current !== identity) {
+      wasAuthenticated.current = identity;
 
       void (async () => {
         const result = await dispatch(fetchBranchesThunk());
+        if (wasAuthenticated.current !== identity) return;
 
         if (fetchBranchesThunk.fulfilled.match(result)) {
           const branches = result.payload;
           const persistedBranchId = await branchStorage.getActiveBranchId();
-          const nextBranchId =
+          const nextBranchId = user?.salonId ??
             branches.find((branch) => branch.id === persistedBranchId)?.id ?? branches[0]?.id ?? null;
 
           if (nextBranchId) {
@@ -385,11 +392,11 @@ function BranchBootstrap() {
     }
 
     if (!isAuthenticated && wasAuthenticated.current) {
-      wasAuthenticated.current = false;
+      wasAuthenticated.current = null;
       dispatch(resetBranchState());
       void branchStorage.clearActiveBranchId();
     }
-  }, [dispatch, isAuthenticated]);
+  }, [dispatch, isAuthenticated, identity, user?.salonId]);
 
   return null;
 }
@@ -447,6 +454,7 @@ function OwnerProfilePhotoBootstrap() {
 function StaffCalendarAccessBootstrap() {
   useStaffCalendarAccessSync();
   useStaffProductAuditAccessSync();
+  useStaffClientNameAccessSync();
 
   return null;
 }
@@ -469,6 +477,8 @@ function AppShell() {
               <AppUpdateSetup ready={isThemeHydrated && isNavigationReady} />
               <PushNotificationsSetup />
               <RealtimeSyncSetup />
+              <RegionalPreferencesSync />
+              <AppTimezoneBootstrap />
               <BranchBootstrap />
               <StaffIdentityBootstrap />
               <OwnerProfilePhotoBootstrap />
@@ -479,6 +489,7 @@ function AppShell() {
               <Stack
                 initialRouteName="login"
                 screenOptions={{
+                  orientation: "default",
                   animation: "slide_from_right",
                   contentStyle: { backgroundColor: colors.bg },
                   headerShown: false,
@@ -495,16 +506,18 @@ function AppShell() {
                 <Stack.Screen name="notifications" />
                 <Stack.Screen name="inbox" />
                 <Stack.Screen name="today-revenue" />
-                <Stack.Screen name="change-password" />
+                <Stack.Screen name="change-password" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
                 <Stack.Screen name="salon-settings" />
-                <Stack.Screen name="appearance" />
-                <Stack.Screen name="notification-settings" />
+                <Stack.Screen name="region-settings" />
+                <Stack.Screen name="appearance" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
+                <Stack.Screen name="notification-settings" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
                 <Stack.Screen name="privacy-policy" />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="(staff)" />
                 <Stack.Screen name="index" />
               </Stack>
               </StaffAttendanceGate>
+              <AndroidNavigationBarScrim color={colors.bg} />
               </SafeAreaProvider>
               </OfflineTouchNotice>
               <SimpleSplash backgroundColor={colors.bg} isReady={isThemeHydrated && isNavigationReady} />

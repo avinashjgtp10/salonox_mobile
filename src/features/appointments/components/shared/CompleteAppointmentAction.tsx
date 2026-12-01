@@ -1,3 +1,4 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
@@ -48,11 +49,11 @@ export function CompleteAppointmentAction({ appointment }: { appointment: Appoin
         style={[styles.actionButton, completing && styles.disabledButton]}
       >
         {completing ? (
-          <ActivityIndicator color={Colors.primaryText} size="small" />
+          <ActivityIndicator color={pearl.accentDeep} size="small" />
         ) : (
           <Ionicons name="checkmark-done-circle-outline" size={18} color={Colors.primaryText} />
         )}
-        <Text style={styles.actionButtonText}>Complete</Text>
+        <Text translate style={styles.actionButtonText}>Complete</Text>
       </TouchableOpacity>
 
       <ConfirmationModal

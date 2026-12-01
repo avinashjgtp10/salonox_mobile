@@ -1,3 +1,4 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
 import { ConfirmationModal } from "@/components/ui/ConfirmationModal";
@@ -48,11 +49,11 @@ export function StartAppointmentAction({ appointment }: { appointment: Appointme
         style={[styles.actionButton, starting && styles.disabledButton]}
       >
         {starting ? (
-          <ActivityIndicator color={Colors.primaryText} size="small" />
+          <ActivityIndicator color={pearl.accentDeep} size="small" />
         ) : (
           <Ionicons name="play-circle-outline" size={18} color={Colors.primaryText} />
         )}
-        <Text style={styles.actionButtonText}>Start</Text>
+        <Text translate style={styles.actionButtonText}>Start</Text>
       </TouchableOpacity>
 
       <ConfirmationModal

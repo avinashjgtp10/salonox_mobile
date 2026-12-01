@@ -1,3 +1,4 @@
+import { scopeAttendanceToStaff } from "@/features/attendance/utils/attendanceMatching";
 import { api } from "@/services/api";
 import { attendanceDateKey, evaluateAttendanceCheckIn } from "@/features/attendance/utils/attendanceRules";
 import { parseAttendanceDateTime } from "@/features/attendance/utils/attendanceStatus";
@@ -214,11 +215,14 @@ export const normalizeAttendanceRecord = (entry: UnknownRecord): AttendanceRecor
     return null;
   }
 
-  if (!recordId) {
-    return null;
-  }
-
-  const id = recordId;
+  // /attendance/today returns a row for EVERY active staff member, with
+  // `attendance_id: null` for anyone who has no attendance row yet — someone who
+  // simply has not checked in, or who is off today. Dropping those entries lost
+  // the `is_off_day` and "not marked" information they carry, so the dashboard
+  // showed "Not Marked" for a staff member the owner had marked off. A staff id
+  // is enough to identify the row; the id is only synthetic until they punch in,
+  // and the edit action is unreachable without a real check-in time.
+  const id = recordId || `staff:${staffId}`;
 
   const staffName = toSafeString(
     firstValue(entry, ["staffName", "staff_name", "name", "fullName", "full_name"]),
@@ -254,7 +258,33 @@ export const normalizeAttendanceRecord = (entry: UnknownRecord): AttendanceRecor
     Math.max(0, totalSlots - jobsToday);
   const avatarTone = getAvatarTone(staffId);
 
+  // Earlier days this person checked in on and never checked out of. The owner's
+  // "Check out all previous days" action closes them; the web reads the same
+  // `previous_incomplete` array off this endpoint.
+  const previousIncompleteRaw = firstValue(entry, ["previousIncomplete", "previous_incomplete"]);
+  const previousIncomplete = Array.isArray(previousIncompleteRaw)
+    ? previousIncompleteRaw
+        .map((item) => {
+          const session = asRecord(item);
+          const attendanceId = toSafeString(firstValue(session, ["attendanceId", "attendance_id"]));
+          const checkIn = toSafeString(firstValue(session, ["checkIn", "check_in"]));
+          const date = toSafeString(firstValue(session, ["date"]));
+          if (!attendanceId || !checkIn || !date) return null;
+          const breakRecord = asRecord(firstValue(session, ["openBreak", "open_break"]));
+          const breakId = toSafeString(firstValue(breakRecord, ["id"]));
+          const breakStart = toSafeString(firstValue(breakRecord, ["actualStart", "actual_start"]));
+          return {
+            attendanceId,
+            checkIn,
+            date,
+            openBreak: breakId && breakStart ? { actualStart: breakStart, id: breakId } : null,
+          };
+        })
+        .filter((session): session is NonNullable<typeof session> => session !== null)
+    : [];
+
   return {
+    previousIncomplete,
     activity,
     avatarBg: avatarTone.background,
     avatarColor: avatarTone.color,
@@ -270,6 +300,7 @@ export const normalizeAttendanceRecord = (entry: UnknownRecord): AttendanceRecor
     hoursWorked,
     id,
     initials: getInitials(staffName),
+    isOffDay: firstValue(entry, ["isOffDay", "is_off_day"]) === true,
     jobsToday,
     rawStatus,
     scheduledHours,
@@ -302,6 +333,7 @@ const getSettingsFromEnvelope = (payload: AttendanceSettingsEnvelope): UnknownRe
 };
 
 const normalizeAttendanceSettings = (entry: UnknownRecord): AttendanceSettings => ({
+  requireCheckinForVisibility: entry.require_checkin_for_visibility === true,
   active: entry.active === true,
   thresholdHours: toSafeNumber(entry.threshold_hours ?? 2),
   minFullDayHours: toSafeNumber(entry.min_full_day_hours ?? 7),
@@ -344,7 +376,20 @@ const appendCoordinates = (
   requestBody.lng = longitude;
 };
 
+export type AttendanceTimeEdit = {
+  id: string; editor: string; edited_at: string;
+  old_in: string | null; new_in: string | null; old_out: string | null; new_out: string | null;
+};
+
 export const attendanceService = {
+  async getCorrectionRecords(date: string) {
+    const { data } = await api.get<ApiResponse<UnknownRecord[]>>("/attendance/corrections", { params: { date } });
+    return data.data.map(normalizeAttendanceRecord).filter((row): row is AttendanceRecord => row !== null);
+  },
+  async getEditHistory(id: string) {
+    const { data } = await api.get<ApiResponse<AttendanceTimeEdit[]>>(ATTENDANCE.RECORD(id) + "/edit-history");
+    return data.data;
+  },
   /**
    * Today's check-in state per staff, for hiding not-checked-in staff on the
    * Calendar (web: useStaffPresence). Never throws — on any failure presence is
@@ -375,6 +420,15 @@ export const attendanceService = {
   async getSettings(): Promise<AttendanceSettings> {
     const response = await api.get<AttendanceSettingsApiResponse>(ATTENDANCE.SETTINGS);
     return normalizeAttendanceSettings(getSettingsFromEnvelope(response.data.data));
+  },
+  /**
+   * Closes one earlier day that has a check-in and no check-out, at the given
+   * time on that day's own date. Same endpoint and same server-side checks the
+   * web's Attendance page uses, so an unfinished break or a time before the
+   * check-in is rejected here too rather than forced through.
+   */
+  async completeCheckout(attendanceId: string, checkOutIso: string): Promise<void> {
+    await api.post(ATTENDANCE.COMPLETE_CHECKOUT(attendanceId), { check_out: checkOutIso });
   },
   async exportCSV(year: number, month: number): Promise<string> {
     const response = await api.get<string>(ATTENDANCE.EXPORT, { params: { year, month }, responseType: "text" });
@@ -462,11 +516,25 @@ export const attendanceService = {
   // mobile staff API and reshapes it like /attendance/today's staff response.
   async getToday(salonId?: string | null, date?: string, options: { self?: boolean } = {}): Promise<AttendanceToday> {
     let payload: AttendanceTodayApiData;
+    let selfId: string | undefined;
     if (options.self) {
-      const response = await api.get<ApiResponse<UnknownRecord>>(MOBILE_STAFF.ATTENDANCE);
-      const selfAttendance = asRecord(asRecord(response.data.data).self_attendance);
-      const record = asRecord(selfAttendance.record);
-      payload = { staff: selfAttendance.record ? [{ ...record, staff_id: record.staff_id ?? selfAttendance.staff_id }] : [] };
+      const response = await api.get<ApiResponse<UnknownRecord>>(MOBILE_STAFF.ATTENDANCE, {
+        params: date ? { start_date: date, end_date: date } : undefined,
+      });
+      const data = asRecord(response.data.data);
+      const self = asRecord(data.self_attendance);
+      const recordDate = toSafeString(self.date);
+      const selectedDate = date || toSafeString(self.today_date) || recordDate;
+      const staffId = toSafeString(self.staff_id);
+      if (!staffId) throw new Error("Unable to load your attendance.");
+      selfId = staffId;
+      let rows = self.record && selectedDate === recordDate ? [asRecord(self.record)] : [];
+      if (date && !rows.length) {
+        const history = asRecord(data.history);
+        if (!Array.isArray(history.items)) throw new Error("Attendance history is unavailable.");
+        rows = history.items.map(asRecord).filter(row => toSafeString(row.staff_id) === staffId);
+      }
+      payload = { date: selectedDate, records: rows.map(row => ({ ...row, date: selectedDate, staff_id: staffId })) };
     } else {
       const response = await api.get<AttendanceTodayApiResponse>(ATTENDANCE.TODAY, {
         params: {
@@ -481,15 +549,40 @@ export const attendanceService = {
       .map(normalizeAttendanceRecord)
       .filter((record): record is AttendanceRecord => record !== null);
 
-    return {
+    const today = {
       date: getTodayDate(payload),
       records,
       summary: Array.isArray(payload)
         ? null
         : normalizeAttendanceSummary(getSummaryRecord(asRecord(payload))),
     };
+    return selfId ? scopeAttendanceToStaff(today, { id: selfId, name: "" }) : today;
   },
 
+  async getSelfHistory(startDate: string, endDate: string, staffId: string) {
+    const records: AttendanceRecord[] = [];
+    let page = 1;
+    let pages = 1;
+    do {
+      const response = await api.get<ApiResponse<UnknownRecord>>(MOBILE_STAFF.ATTENDANCE, {
+        params: { start_date: startDate, end_date: endDate, page, limit: 100 },
+      });
+      const data = asRecord(response.data.data);
+      const history = asRecord(data.history);
+      if (asRecord(data.self_attendance).staff_id !== staffId || !Array.isArray(history.items)) {
+        throw new Error("Attendance history is unavailable.");
+      }
+      for (const item of history.items) {
+        const record = normalizeAttendanceRecord(asRecord(item));
+        if (record?.staffId === staffId && record.date && record.date >= startDate && record.date <= endDate) {
+          records.push(record);
+        }
+      }
+      pages = toSafeNumber(asRecord(history.pagination).total_pages) || 1;
+      page++;
+    } while (page <= pages);
+    return records;
+  },
   async getMonthly(year: number, month: number, salonId?: string | null): Promise<AttendanceRecordList> {
     const response = await api.get<AttendanceListApiResponse>(ATTENDANCE.MONTHLY, {
       params: {
@@ -623,6 +716,9 @@ export const attendanceService = {
     updates: UpdateAttendanceSettingsRequest,
   ): Promise<UpdateAttendanceSettingsResponse> {
     const requestBody: Record<string, number | string | boolean | string[]> = {};
+    if (updates.requireCheckinForVisibility !== undefined) {
+      requestBody.require_checkin_for_visibility = updates.requireCheckinForVisibility;
+    }
 
     if (updates.workStartTime !== undefined) {
       requestBody.shift_start = updates.workStartTime;

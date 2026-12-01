@@ -5,11 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -17,6 +13,7 @@ import {
   fetchStaffScheduleThunk,
   updateStaffScheduleThunk,
 } from "@/middleware/staff/staffSchedule.thunk";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   selectStaffSchedule,
@@ -26,7 +23,7 @@ import {
   selectStaffScheduleSaveError,
   selectStaffScheduleSaving,
 } from "@/store/staff/staffSchedule.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { ScheduleDayEntry } from "@/types/staffSchedule";
 import { isValidStaffId } from "@/utils/staffIds";
 
@@ -48,7 +45,7 @@ const DAY_TO_BACKEND_INDEX: Record<string, number> = {
 const DEFAULT_DAYS: ScheduleDayEntry[] = WEEK_DAYS.map((day) => ({
   day,
   endTime: null,
-  isOff: day === "sunday",
+  isOff: true,
   startTime: null,
 }));
 
@@ -134,10 +131,14 @@ const toBackendTime = (value: string | null) => {
 };
 
 export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
+  const { can } = usePermissions();
+  // Owners/admins already pass can("manage_shifts"); non-privileged
+  // viewers (e.g. a staff member with view-only access) see a read-only card.
+  const canEdit = can("manage_shifts");
   const schedule = useAppSelector((state) => selectStaffSchedule(state, staffId));
   const loaded = useAppSelector((state) => selectStaffScheduleLoaded(state, staffId));
   const loading = useAppSelector((state) => selectStaffScheduleLoading(state, staffId));
@@ -314,11 +315,11 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
       <View style={styles.summaryRow}>
         <View style={styles.summaryCard}>
           <Text style={styles.summaryValue}>{summary.workingDays}</Text>
-          <Text style={styles.summaryLabel}>Working Days</Text>
+          <Text translate style={styles.summaryLabel}>Working Days</Text>
         </View>
         <View style={styles.summaryCard}>
           <Text style={styles.summaryValue}>{summary.totalHours}</Text>
-          <Text style={styles.summaryLabel}>Weekly Hours</Text>
+          <Text translate style={styles.summaryLabel}>Weekly Hours</Text>
         </View>
       </View>
       <View style={styles.list}>
@@ -343,11 +344,12 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
                 ) : null}
               </View>
               <TouchableOpacity
-                activeOpacity={0.84}
-                onPress={() => toggleDayOff(entry.day)}
-                style={[styles.offToggle, entry.isOff && styles.offToggleActive]}
+                activeOpacity={canEdit ? 0.84 : 1}
+                disabled={!canEdit}
+                onPress={() => canEdit && toggleDayOff(entry.day)}
+                style={[styles.offToggle, entry.isOff && styles.offToggleActive, !canEdit && styles.buttonDisabled]}
               >
-                <Text style={[styles.offToggleText, entry.isOff && styles.offToggleTextActive]}>
+                <Text translate style={[styles.offToggleText, entry.isOff && styles.offToggleTextActive]}>
                   {entry.isOff ? "Day Off" : "Working"}
                 </Text>
               </TouchableOpacity>
@@ -356,9 +358,9 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
               <View style={styles.timeRow}>
                 <View style={styles.timeField}>
                   <TimeDropdownField
-                    active={timePickerTarget?.day === entry.day && timePickerTarget.field === "startTime"}
+                    active={canEdit && timePickerTarget?.day === entry.day && timePickerTarget.field === "startTime"}
                     label="Start"
-                    onPress={() => openTimePicker(entry.day, "startTime")}
+                    onPress={() => canEdit && openTimePicker(entry.day, "startTime")}
                     onSelect={handleSelectPickerTime}
                     onDismiss={() => setTimePickerTarget(null)}
                     options={TIME_OPTIONS}
@@ -369,9 +371,9 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
                 </View>
                 <View style={styles.timeField}>
                   <TimeDropdownField
-                    active={timePickerTarget?.day === entry.day && timePickerTarget.field === "endTime"}
+                    active={canEdit && timePickerTarget?.day === entry.day && timePickerTarget.field === "endTime"}
                     label="End"
-                    onPress={() => openTimePicker(entry.day, "endTime")}
+                    onPress={() => canEdit && openTimePicker(entry.day, "endTime")}
                     onSelect={handleSelectPickerTime}
                     onDismiss={() => setTimePickerTarget(null)}
                     options={TIME_OPTIONS}
@@ -390,7 +392,7 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
                   onPress={() => handleApplySelectedTime(false)}
                   style={[styles.timePickerSecondaryButton, !selectedPickerTime && styles.buttonDisabled]}
                 >
-                  <Text style={styles.timePickerSecondaryText}>Use for this day</Text>
+                  <Text translate style={styles.timePickerSecondaryText}>Use for this day</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   activeOpacity={0.84}
@@ -398,7 +400,7 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
                   onPress={() => handleApplySelectedTime(true)}
                   style={[styles.timePickerPrimaryButton, !selectedPickerTime && styles.buttonDisabled]}
                 >
-                  <Text style={styles.timePickerPrimaryText}>Apply to all working days</Text>
+                  <Text translate style={styles.timePickerPrimaryText}>Apply to all working days</Text>
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -408,7 +410,7 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
 
       {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
 
-      <View style={styles.footer}>
+      {!canEdit ? null : <View style={styles.footer}>
         <TouchableOpacity
           activeOpacity={0.84}
           disabled={saving}
@@ -418,10 +420,10 @@ export function StaffScheduleSection({ staffId }: StaffScheduleSectionProps) {
           {saving ? (
             <ActivityIndicator color="#FFFFFF" size="small" />
           ) : (
-            <Text style={styles.saveButtonText}>Save Schedule</Text>
+            <Text translate style={styles.saveButtonText}>Save Schedule</Text>
           )}
         </TouchableOpacity>
-      </View>
+      </View>}
 
     </StaffSectionCard>
   );
@@ -448,7 +450,7 @@ function TimeDropdownField({
   selectedValue: string | null;
   value: string;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   const anchorRef = useRef<View>(null);
@@ -468,7 +470,7 @@ function TimeDropdownField({
 
   return (
     <View style={[styles.timeDropdownGroup, active && styles.timeDropdownGroupActive]}>
-      <Text style={styles.timeDropdownLabel}>{label}</Text>
+      <Text translate style={styles.timeDropdownLabel}>{label}</Text>
       <View ref={anchorRef} collapsable={false}>
       <TouchableOpacity activeOpacity={0.84} onPress={() => {
         if (active) {

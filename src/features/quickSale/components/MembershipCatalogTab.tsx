@@ -1,3 +1,6 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
+import { PearlCatalogRow } from "./PearlCatalogRow";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text } from "@/components/ui/AppTypography";
@@ -8,13 +11,15 @@ import Animated, { FadeInUp, LinearTransition } from "react-native-reanimated";
 
 import { Badge } from "@/components/ui/Badge";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
+import { getMembershipTypeLabel, membershipBenefitSummary } from "@/features/membership/membershipMeta";
 import { formatCurrency } from "@/features/quickSale/utils/money";
 import { clientMembershipService } from "@/services/clientMembership.service";
 import { membershipService } from "@/services/membership.service";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ClientMembershipAssignment } from "@/types/clientMembership";
 import type { Membership } from "@/types/membership";
 
@@ -27,10 +32,13 @@ type MembershipCatalogTabProps = {
   search: string;
   // Memberships already on the bill, shown ticked like selected services.
   selectedIds?: ReadonlySet<string>;
+  pearlStyle?: boolean;
 };
 
 function MembershipCardComponent({ item, onPress, selected }: { item: Membership; onPress: () => void; selected: boolean }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -49,8 +57,10 @@ function MembershipCardComponent({ item, onPress, selected }: { item: Membership
           <Text numberOfLines={1} style={styles.rowTitle}>{item.name}</Text>
           <View style={styles.rowMetaRow}>
             <Text style={styles.rowPrice}>{formatCurrency(item.price)}</Text>
+            <Badge bg={Colors.bg2} color={Colors.text2} label={getMembershipTypeLabel(item)} size="sm" />
             {item.validFor ? <Badge bg={Colors.bg2} color={Colors.text2} label={item.validFor} size="sm" /> : null}
           </View>
+          <Text numberOfLines={1} style={styles.rowBenefit}>{membershipBenefitSummary(item)}</Text>
         </View>
         <View style={[styles.addButton, selected && styles.addButtonSelected]}>
           <Ionicons name={selected ? "checkmark" : "add"} size={16} color={selected ? Colors.onPrimary : Colors.primaryText} />
@@ -62,8 +72,10 @@ function MembershipCardComponent({ item, onPress, selected }: { item: Membership
 
 const MembershipCard = memo(MembershipCardComponent);
 
-export function MembershipCatalogTab({ clientId, onSelect, salonId, search, selectedIds }: MembershipCatalogTabProps) {
-  const Colors = useThemeColors();
+export function MembershipCatalogTab({ clientId, onSelect, salonId, search, selectedIds , pearlStyle = false }: MembershipCatalogTabProps) {
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const debouncedSearch = useDebouncedValue(search, 300);
   const [items, setItems] = useState<Membership[]>([]);
@@ -87,7 +99,11 @@ export function MembershipCatalogTab({ clientId, onSelect, salonId, search, sele
         clientId ? clientMembershipService.getClientAssignments(clientId, salonId) : Promise.resolve([]),
       ]);
 
-      setItems(memberships.items);
+      // Loyalty plans are free and unlock automatically off visit count — they
+      // have no price to charge, so they must never show up in a picker whose
+      // job is selling a plan to the client. Their discount is applied at
+      // checkout from the loyalty-eligibility endpoint instead.
+      setItems(memberships.items.filter((item) => item.pricingType !== "loyalty"));
       setClientMemberships(assignments.filter((assignment) => assignment.status === "active"));
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load memberships.");
@@ -107,12 +123,16 @@ export function MembershipCatalogTab({ clientId, onSelect, salonId, search, sele
     <View style={styles.wrap}>
       {clientMemberships.length > 0 ? (
         <View style={styles.activeCard}>
-          <Text style={styles.sectionLabel}>Active Client Memberships</Text>
+          <Text translate style={styles.sectionLabel}>Active Client Memberships</Text>
           {clientMemberships.slice(0, 3).map((item) => (
             <View key={`client-membership-${item.id}`} style={styles.activeRow}>
               <Text numberOfLines={1} style={styles.activeName}>{item.membershipName}</Text>
               <Text style={styles.activeMeta}>
-                {item.remainingBenefits === null ? "Active" : `${item.remainingBenefits} left`}
+                {item.unlimitedBenefits
+                  ? "Unlimited"
+                  : item.totalSessions !== null
+                    ? `${item.usedSessions ?? 0} used / ${item.totalSessions} total`
+                    : item.remainingBenefits === null ? "Active" : `${item.remainingBenefits} left`}
               </Text>
             </View>
           ))}
@@ -147,14 +167,14 @@ export function MembershipCatalogTab({ clientId, onSelect, salonId, search, sele
           keyExtractor={(item) => `membership-card-${item.id}`}
           refreshControl={
             <RefreshControl
-              colors={[Colors.primary]}
+              colors={[pearl.accent]}
               onRefresh={() => loadMemberships(true)}
               refreshing={refreshing}
-              tintColor={Colors.primary}
+              tintColor={pearl.accent}
             />
           }
-          renderItem={({ item }) => <MembershipCard item={item} onPress={() => onSelect(item)} selected={selectedIds?.has(item.id) ?? false} />}
-          ListFooterComponent={loading ? <ActivityIndicator color={Colors.primaryText} /> : null}
+          renderItem={({ item, index }) => pearlStyle ? <PearlCatalogRow first={index === 0} last={index === items.length - 1} name={item.name} detail={item.validFor} price={item.price} selected={selectedIds?.has(item.id) ?? false} onPress={() => onSelect(item)} /> : <MembershipCard item={item} onPress={() => onSelect(item)} selected={selectedIds?.has(item.id) ?? false} />}
+          ListFooterComponent={loading ? <ActivityIndicator color={pearl.accentDeep} /> : null}
           removeClippedSubviews
           windowSize={7}
         /></RefreshViewport>
@@ -231,9 +251,16 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     justifyContent: "center",
     width: 44,
   },
+  rowBenefit: {
+    color: Colors.text2,
+    fontSize: 11,
+    fontWeight: "600",
+    marginTop: 3,
+  },
   rowMetaRow: {
     alignItems: "center",
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: Spacing.sm,
     marginTop: 3,
   },

@@ -33,8 +33,11 @@ import type {
   ClientHistorySummary,
   ClientHistorySummaryApi,
   ClientMembershipRecord,
+  ClientCommunication,
+  ClientLedgerEntry,
   ClientNote,
   ClientNoteApi,
+  ClientReview,
   ClientPackageRecord,
   ClientPackageServiceRecord,
   ClientSaleItem,
@@ -327,9 +330,19 @@ const normalizeClient = (client: ClientApiItem): ClientListItem => {
   const birthdayYear = toSafeNumber(client.birthday_year);
 
   return {
+    address: toSafeString(client.address) || null,
+    hasWhatsapp: typeof client.has_whatsapp === "boolean" ? client.has_whatsapp : undefined,
+    smsNotifications: typeof client.sms_notifications === "boolean" ? client.sms_notifications : undefined,
+    emailNotifications: typeof client.email_notifications === "boolean" ? client.email_notifications : undefined,
+    whatsappNotifications: typeof client.whatsapp_notifications === "boolean" ? client.whatsapp_notifications : undefined,
+    smsMarketing: typeof client.sms_marketing === "boolean" ? client.sms_marketing : undefined,
+    emailMarketing: typeof client.email_marketing === "boolean" ? client.email_marketing : undefined,
+    whatsappMarketing: typeof client.whatsapp_marketing === "boolean" ? client.whatsapp_marketing : undefined,
     anniversary: toSafeString(client.anniversary).slice(0, 10) || null,
     birthdayDayMonth: toSafeString(client.birthday_day_month) || null,
     birthdayYear: birthdayYear > 0 ? birthdayYear : null,
+    clientCode: toSafeString(client.client_code) || null,
+    clientSource: toSafeString(client.client_source) || null,
     createdAt,
     createdDateLabel: formatCreatedDate(createdAt),
     email: toSafeString(client.email, "-"),
@@ -747,24 +760,34 @@ const normalizePackageRecord = (value: unknown): ClientPackageRecord => {
 
 const normalizeMembershipRecord = (value: unknown): ClientMembershipRecord => {
   const record = asRecord(value);
-  const totalSessions = toSafeNumber(record.total_sessions);
-  const usedSessions = toSafeNumber(record.used_sessions);
+  const membership = asRecord(record.membership);
+  const totalSessions = toSafeNumber(firstValue(record, ["total_sessions", "totalSessions"]));
+  const usedSessions = toSafeNumber(firstValue(record, ["used_sessions", "usedSessions"]));
+  const pricingType = toSafeString(firstValue(record, ["pricing_type", "pricingType"]) ?? firstValue(membership, ["pricing_type", "pricingType"])).toLowerCase();
+  const benefitType = toSafeString(firstValue(record, ["benefit_type", "benefitType"]) ?? firstValue(membership, ["benefit_type", "benefitType"])).toLowerCase();
+  const appliesTo = toSafeString(firstValue(record, ["applies_to", "appliesTo"]) ?? firstValue(membership, ["applies_to", "appliesTo"])).toLowerCase();
+  const discountPercentRaw = firstValue(record, ["discount_percent", "discountPercent"])
+    ?? firstValue(membership, ["discount_percent", "discountPercent"]);
 
   return {
-    id: toSafeString(record.id),
-    membershipName: toSafeString(record.membership_name, "Membership"),
-    status: toSafeString(record.status),
-    pricePaid: toSafeNumber(record.price_paid),
-    expiresAt: toNullableString(record.expires_at),
-    purchasedAt: toNullableString(record.purchased_at),
+    id: toSafeString(firstValue(record, ["id", "_id"])),
+    membershipName: toSafeString(firstValue(record, ["membership_name", "membershipName", "name"]), "Membership"),
+    status: toSafeString(firstValue(record, ["status", "state"])),
+    pricingType: pricingType === "percentage" || pricingType === "value" ? pricingType : null,
+    benefitType: benefitType === "validity" || benefitType === "discount_balance" ? benefitType : null,
+    discountPercent: discountPercentRaw === undefined ? null : toSafeNumber(discountPercentRaw),
+    appliesTo: appliesTo === "services" || appliesTo === "products" || appliesTo === "both" ? appliesTo : null,
+    pricePaid: toSafeNumber(firstValue(record, ["price_paid", "pricePaid"])),
+    expiresAt: toNullableString(firstValue(record, ["expires_at", "expiresAt"])),
+    purchasedAt: toNullableString(firstValue(record, ["purchased_at", "purchasedAt"])),
     totalSessions,
     usedSessions,
     remainingSessions: Math.max(0, totalSessions - usedSessions),
-    membershipWalletBalance: toSafeNumber(record.membership_wallet_balance),
-    discountBalanceRemaining: toSafeNumber(record.discount_balance_remaining),
-    staffId: toNullableString(record.staff_id),
-    saleId: toNullableString(record.sale_id),
-    appointmentId: toNullableString(record.appointment_id),
+    membershipWalletBalance: toSafeNumber(firstValue(record, ["membership_wallet_balance", "membershipWalletBalance"])),
+    discountBalanceRemaining: toSafeNumber(firstValue(record, ["discount_balance_remaining", "discountBalanceRemaining"])),
+    staffId: toNullableString(firstValue(record, ["staff_id", "staffId"])),
+    saleId: toNullableString(firstValue(record, ["sale_id", "saleId"])),
+    appointmentId: toNullableString(firstValue(record, ["appointment_id", "appointmentId"])),
   };
 };
 
@@ -800,6 +823,7 @@ const normalizeHistoryClient = (
       toSafeString(client.full_name) ||
       [toSafeString(client.first_name), toSafeString(client.last_name)].filter(Boolean).join(" "),
     email: toSafeString(client.email),
+    clientCode: toNullableString(client.client_code),
     phoneNumber: toSafeString(client.phone_number),
     phoneCountryCode: toNullableString(client.phone_country_code),
     avatarUrl: toNullableString(client.avatar_url),
@@ -1056,6 +1080,15 @@ export const clientService = {
     return normalizeClient(getCreatedClient(response.data.data));
   },
 
+  async getClientMemberships(clientId: string): Promise<ClientMembershipRecord[]> {
+    const response = await api.get<ApiResponse<unknown>>(`${CLIENT.DETAIL}/${clientId}`, {
+      params: { include: "memberships" },
+    });
+    const payload = asRecord(response.data.data);
+    const client = asRecord(firstValue(payload, ["client", "data"]) ?? payload);
+    return firstArray(client, ["memberships"]).map(normalizeMembershipRecord);
+  },
+
   async updateClient(
     clientId: string,
     payload: UpdateClientRequest,
@@ -1182,6 +1215,53 @@ export const clientService = {
       id: toSafeString(row?.id, `note-${index}`),
       note: toSafeString(row?.note),
       staffName: toSafeString(row?.staff_name),
+      createdAt: toNullableString(row?.created_at),
+    }));
+  },
+
+  /** E-wallet amounts and reward/referral points share one row shape (the web's LedgerEntry). */
+  async getClientLedger(kind: "ewallet" | "rewardPoints" | "referral", clientId: string): Promise<ClientLedgerEntry[]> {
+    const url = kind === "ewallet" ? CLIENT.EWALLET_LEDGER(clientId)
+      : kind === "rewardPoints" ? CLIENT.REWARD_POINTS_LEDGER(clientId) : CLIENT.REFERRAL_LEDGER(clientId);
+    const response = await api.get<ApiResponse<Record<string, unknown>[] | null>>(url);
+    const rows = Array.isArray(response.data.data) ? response.data.data : [];
+    return rows.map((row, index) => ({
+      id: toSafeString(row?.id, `${kind}-${index}`),
+      type: toSafeString(row?.type),
+      amount: toSafeNumber(row?.amount ?? row?.points),
+      balanceAfter: toSafeNumber(row?.balance_after),
+      sourceType: toNullableString(row?.source_type),
+      note: toNullableString(row?.note),
+      createdAt: toNullableString(row?.created_at),
+    }));
+  },
+
+  async getClientCommunications(clientId: string): Promise<ClientCommunication[]> {
+    const response = await api.get<ApiResponse<Record<string, unknown>[] | null>>(CLIENT.COMMUNICATIONS(clientId));
+    const rows = Array.isArray(response.data.data) ? response.data.data : [];
+    return rows.map((row, index) => ({
+      id: `communication-${index}`,
+      label: toSafeString(row?.label),
+      source: toSafeString(row?.source),
+      status: toSafeString(row?.status),
+      sentAt: toNullableString(row?.sent_at) ?? toNullableString(row?.created_at),
+    }));
+  },
+
+  async getClientReviews(clientId: string): Promise<ClientReview[]> {
+    const response = await api.get<ApiResponse<Record<string, unknown>[] | null>>(CLIENT.REVIEWS(clientId));
+    const rows = Array.isArray(response.data.data) ? response.data.data : [];
+    return rows.map((row, index) => ({
+      id: toSafeString(row?.id, `review-${index}`),
+      rating: toSafeNumber(row?.rating),
+      staffName: toNullableString(row?.staff_name),
+      comments: toNullableString(row?.additional_comments),
+      improvementTags: Array.isArray(row?.improvement_tags) ? row.improvement_tags.map((tag) => toSafeString(tag)).filter(Boolean) : [],
+      serviceRatings: (Array.isArray(row?.service_ratings) ? row.service_ratings : []).map((entry: Record<string, unknown>) => ({
+        serviceName: toSafeString(entry?.service_name),
+        staffName: toNullableString(entry?.staff_name),
+        rating: toSafeNumber(entry?.rating),
+      })),
       createdAt: toNullableString(row?.created_at),
     }));
   },

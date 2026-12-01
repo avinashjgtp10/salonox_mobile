@@ -1,11 +1,13 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { Text } from "@/components/ui/AppTypography";
 import { memo, useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
-import { DashboardRadius as Radius, type ThemeColors } from "@/constants/theme";
+import { Radius } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { uniqueByKey } from "@/features/quickSale/utils/unique";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 export type CategoryChipOption = {
   categoryId?: string | null;
@@ -14,13 +16,14 @@ export type CategoryChipOption = {
 };
 
 type CategoryChipsProps = {
+  pearlStyle?: boolean;
   onSelect: (id: string | null) => void;
   options: CategoryChipOption[];
   selectedId: string | null;
 };
 
-function CategoryChipsComponent({ onSelect, options, selectedId }: CategoryChipsProps) {
-  const Colors = useThemeColors();
+function CategoryChipsComponent({ onSelect, options, selectedId, pearlStyle = false }: CategoryChipsProps) {
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const visibleOptions = useMemo(
     () => uniqueByKey(options, (option) => option.id ?? "__all__"),
@@ -46,9 +49,9 @@ function CategoryChipsComponent({ onSelect, options, selectedId }: CategoryChips
             <Pressable
               android_ripple={{ color: "rgba(28, 25, 23, 0.08)" }}
               onPress={() => onSelect(option.id)}
-              style={({ pressed }) => [styles.chip, isActive && styles.chipActive, pressed && styles.chipPressed]}
+              style={({ pressed }) => [styles.chip, isActive && styles.chipActive, pressed && styles.chipPressed, pearlStyle && { borderRadius: 14, backgroundColor: isActive ? pearl.accent : pearl.glass, borderColor: pearl.glassBorder, elevation: 0, shadowOpacity: 0 }]}
             >
-              <Text numberOfLines={1} style={[styles.chipText, isActive && styles.chipTextActive]}>
+              <Text translate numberOfLines={1} style={[styles.chipText, isActive && styles.chipTextActive, pearlStyle && { color: isActive ? "#fff" : pearl.accentDeep }]}>
                 {option.label}
               </Text>
             </Pressable>

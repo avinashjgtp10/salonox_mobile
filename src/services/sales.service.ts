@@ -1,8 +1,9 @@
 import { api, CHECKOUT_REQUEST_TIMEOUT_MS } from "@/services/api";
+import { appointmentService } from "@/services/appointment.service";
 import { SALES } from "@/services/api/endpoints";
 import type { ApiResponse } from "@/types/auth";
 import { normalizeSaleId, toOptionalNumber } from "@/utils/apiNormalize";
-import { formatAppDateTime } from "@/utils/dateTime";
+import { formatAppDateTime, parseAppDateTime } from "@/utils/dateTime";
 import type {
   CheckoutSaleRequest,
   CheckoutSaleResponse,
@@ -361,6 +362,7 @@ const normalizeSaleListItem = (entry: UnknownRecord): SaleListItem => {
 
   return {
     clientName: getSaleClientName(entry),
+    createdAt: toSafeString(firstValue(entry, ["created_at", "createdAt"])),
     createdDateLabel: formatSaleTime(firstValue(entry, ["created_at", "createdAt"])),
     id: normalizeSaleId({ sale: entry }) ?? "",
     itemCount: lineItems.length || toSafeNumber(firstValue(entry, ["item_count", "itemCount"])),
@@ -374,11 +376,15 @@ const normalizeSaleListItem = (entry: UnknownRecord): SaleListItem => {
 const normalizeSaleDetail = (entry: UnknownRecord): SaleDetail => {
   const clientValue = firstValue(entry, ["client", "customer"]);
   const clientRecord = asRecord(clientValue);
+  const appointmentRecord = asRecord(entry.appointment);
+  const invoiceDate = toSafeString(firstValue(entry, ["invoice_date", "invoiceDate", "sale_date", "saleDate", "scheduled_at"])) ||
+    toSafeString(firstValue(appointmentRecord, ["scheduled_at", "start_time"]));
   const lineItems = firstArray(entry, ["items", "line_items", "lineItems"]).map(normalizeSaleLineItem);
   const total = toSafeNumber(firstValue(entry, ["total_amount", "totalAmount", "total"]));
-  const amountPaid = toSafeNumber(firstValue(entry, ["amount_paid", "amountPaid"]));
+  const amountPaid = toSafeNumber(firstValue(entry, ["amount_paid", "amountPaid", "paid_amount", "paidAmount"]));
 
   return {
+    invoiceDate: parseAppDateTime(invoiceDate) ? invoiceDate : undefined,
     amountPaid,
     clientId:
       toSafeString(firstValue(entry, ["client_id", "clientId"])) ||
@@ -508,10 +514,7 @@ const buildCheckoutRequestBody = (payload: CheckoutSaleRequest) => {
   const paymentReference =
     payload.paymentMethod === "split" && payload.splitEntries?.length
       ? JSON.stringify(
-          payload.splitEntries.reduce<Record<string, number>>((accumulator, entry) => {
-            accumulator[entry.method] = entry.amount;
-            return accumulator;
-          }, {}),
+          Object.fromEntries(payload.splitEntries.map(entry => [entry.method, entry.amount])),
         )
       : payload.paymentReference;
 
@@ -590,9 +593,16 @@ export const salesService = {
     });
 
     const search = query.search.trim().toLocaleLowerCase();
-    const sales = allSales.filter((sale) =>
-      !search || [sale.clientName, sale.receiptNumber].some((value) => value.toLocaleLowerCase().includes(search)),
-    );
+    const sales = allSales.filter((sale) => {
+      if (query.startDate || query.endDate) {
+        const date = parseAppDateTime(sale.createdAt);
+        if (!date) return false;
+        // Compare local calendar days so the entire end date is included.
+        const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+        if ((query.startDate && day < query.startDate) || (query.endDate && day > query.endDate)) return false;
+      }
+      return !search || [sale.clientName, sale.receiptNumber].some((value) => value.toLocaleLowerCase().includes(search));
+    });
     if (query.sort_by === "total" || query.sort_by === "total_amount") {
       const direction = query.sort_order === "asc" ? 1 : -1;
       sales.sort((left, right) => direction * (left.total - right.total) || left.id.localeCompare(right.id));
@@ -631,8 +641,54 @@ export const salesService = {
 
   async getSale(saleId: string): Promise<SaleDetail> {
     const response = await api.get<SaleApiResponse>(SALES.DETAIL(saleId));
+    const entry = getSaleFromEnvelope(response.data.data);
+    const sale = normalizeSaleDetail(entry);
+    const appointmentId = toSafeString(firstValue(entry, ["appointment_id", "appointmentId"])) ||
+      toSafeString(firstValue(asRecord(entry.appointment), ["id", "_id"]));
+    const hasPaidAmount = toOptionalNumber(firstValue(entry, ["amount_paid", "amountPaid", "paid_amount", "paidAmount"])) !== null;
+    const hasOutstandingAmount = toOptionalNumber(firstValue(entry, ["outstanding_amount", "outstandingAmount", "due_amount", "dueAmount"])) !== null;
+    if (appointmentId && (!sale.invoiceDate || !hasPaidAmount || !hasOutstandingAmount)) {
+      try {
+        const { appointment } = await appointmentService.getAppointment(appointmentId);
+        if (!sale.invoiceDate && parseAppDateTime(appointment.scheduledAt)) sale.invoiceDate = appointment.scheduledAt ?? undefined;
+        // Sales rows may omit payment aggregates; the linked booking reads
+        // actual recorded payments, including split and partial collections.
+        if (!hasPaidAmount) sale.amountPaid = appointment.paidAmount;
+        if (!hasOutstandingAmount) {
+          sale.outstandingAmount = appointment.dueAmount ?? Math.max(0, sale.total - sale.amountPaid);
+        }
+      } catch {
+        // The invoice remains readable if its linked booking is unavailable.
+      }
+    }
+    return sale;
+  },
 
-    return normalizeSaleDetail(getSaleFromEnvelope(response.data.data));
+  /**
+   * The completed sale billed for an appointment. Partial (and some paid)
+   * appointments never get appointments.sale_id stamped, but their sale row
+   * points back via appointment_id and is dated the day the bill was taken —
+   * so search that client's sales around the appointment day.
+   */
+  async findSaleIdForAppointment(appointment: { clientId?: string | null; id: string; scheduledAt?: string | null }): Promise<string | null> {
+    const day = appointment.scheduledAt ? new Date(appointment.scheduledAt) : null;
+    if (!day || Number.isNaN(day.getTime())) return null;
+    const dateKey = (offset: number) => {
+      const value = new Date(day);
+      value.setDate(value.getDate() + offset);
+      return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+    };
+    const response = await api.get<SalesListApiResponse>(SALES.LIST, {
+      params: {
+        ...(appointment.clientId ? { client_id: appointment.clientId } : {}),
+        end_date: dateKey(1),
+        limit: 100,
+        start_date: dateKey(-1),
+      },
+    });
+    const match = getSaleArray(response.data.data).find((sale) =>
+      String(sale.appointment_id ?? "") === appointment.id && String(sale.status ?? "").toLowerCase() !== "draft");
+    return match?.id ? String(match.id) : null;
   },
 
   async deleteSale(saleId: string): Promise<DeleteSaleResponse> {

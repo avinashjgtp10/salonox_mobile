@@ -1,3 +1,4 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,8 +7,9 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ConsumableUnitConversion, ConsumableUnitConversionRequestItem } from "@/types/consumable";
 
 type DraftRow = {
@@ -50,7 +52,7 @@ export function UnitConversionsSheet({
   saving,
   visible,
 }: UnitConversionsSheetProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [rows, setRows] = useState<DraftRow[]>(() => toDraftRows(conversions));
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -106,7 +108,7 @@ export function UnitConversionsSheet({
           onPress={handleSave}
           style={[styles.saveButton, saving && styles.saveButtonDisabled]}
         >
-          {saving ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text style={styles.saveButtonText}>Save</Text>}
+          {saving ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Text translate style={styles.saveButtonText}>Save</Text>}
         </TouchableOpacity>
       }
       onClose={onClose}
@@ -115,7 +117,7 @@ export function UnitConversionsSheet({
       visible={visible}
     >
       {loading ? (
-        <ActivityIndicator color={Colors.primaryText} />
+        <ActivityIndicator color={pearl.accentDeep} />
       ) : (
         <>
           {rows.map((row) => (
@@ -147,11 +149,11 @@ export function UnitConversionsSheet({
 
           <TouchableOpacity activeOpacity={0.84} onPress={addRow} style={styles.addButton}>
             <Ionicons color={Colors.primaryText} name="add" size={16} />
-            <Text style={styles.addButtonText}>Add conversion</Text>
+            <Text translate style={styles.addButtonText}>Add conversion</Text>
           </TouchableOpacity>
 
           {rows.length === 0 ? (
-            <Text style={styles.emptyText}>No unit conversions yet. Add one above.</Text>
+            <Text translate style={styles.emptyText}>No unit conversions yet. Add one above.</Text>
           ) : null}
         </>
       )}

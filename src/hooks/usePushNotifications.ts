@@ -1,4 +1,3 @@
-import { appAlert as Alert } from "@/services/appAlert";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef } from "react";
 import { Platform } from "react-native";
@@ -19,9 +18,9 @@ import {
 } from "@/services/notificationPreferencesStorage";
 import {
   ensureAndroidNotificationChannel,
+  ensureNotificationPermission,
   getExpoPushToken,
   PushPermissionDeniedError,
-  requestNotificationPermission,
 } from "@/services/pushNotifications";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
@@ -32,6 +31,7 @@ import { selectCurrentStaff, selectCurrentStaffLoading } from "@/store/staff/sta
 import { selectCurrentUser } from "@/store/user/user.slice";
 import { appEnv } from "@/config/environment";
 import { isNotificationRegistrationPaused } from "@/services/notificationRegistrationLifecycle";
+import { lunoxLauncher } from "@/services/lunoxLauncher";
 import { resolveRouteFromPushData } from "@/utils/notificationRouting";
 import { isStaffExperienceUser } from "@/utils/routeResolver";
 import { canReceivePush } from "@/utils/staffAccess";
@@ -52,7 +52,6 @@ export const usePushNotifications = (isAuthenticated: boolean) => {
   const currentStaffLoadingRef = useRef(currentStaffLoading);
   const isAuthenticatedRef = useRef(isAuthenticated);
   const hydratedStoredTokenRef = useRef(false);
-  const hasWarnedPermissionRef = useRef(false);
   const handledResponseIdsRef = useRef(new Set<string>());
   const pendingNotificationResponseRef = useRef<Notifications.NotificationResponse | null>(null);
   const confirmedRegistrationSignatureRef = useRef<string | null>(null);
@@ -99,7 +98,7 @@ export const usePushNotifications = (isAuthenticated: boolean) => {
       }
 
       await ensureAndroidNotificationChannel();
-      await requestNotificationPermission();
+      await ensureNotificationPermission();
 
       const token = await getExpoPushToken();
       const expoPushToken = token.trim();
@@ -140,14 +139,9 @@ export const usePushNotifications = (isAuthenticated: boolean) => {
         })
         .catch(() => {});
     } catch (error) {
+      // ensureNotificationPermission has already shown the prompt, or the way to
+      // settings, or deliberately stayed quiet because the user said no before.
       if (error instanceof PushPermissionDeniedError) {
-        if (!hasWarnedPermissionRef.current) {
-          hasWarnedPermissionRef.current = true;
-          Alert.alert(
-            "Notifications are off",
-            "Turn on notifications in your device settings so SalonOX can alert you about new appointments, sales, and client activity in real time.",
-          );
-        }
         return;
       }
 
@@ -209,12 +203,22 @@ export const usePushNotifications = (isAuthenticated: boolean) => {
     }
 
     handledResponseIdsRef.current.add(responseId);
-    if (!canReceivePush(currentUserRef.current, response.notification.request.content.data)) return;
+    const data = response.notification.request.content.data;
+    if (!canReceivePush(currentUserRef.current, data)) return;
     const href = resolveRouteFromPushData(
-      response.notification.request.content.data,
+      data,
       isStaffExperienceUser(currentUserRef.current) ? "staff" : "owner",
     );
     router.push(href);
+
+    // Lunox AI is a sheet, not a route: after landing on the dashboard, ask the
+    // owner-tabs layout to open it (replayed once mounted on a cold start).
+    const pushType = String((data as { type?: unknown; event_key?: unknown })?.event_key ??
+      (data as { type?: unknown })?.type ?? "").toLowerCase();
+    if (pushType === "lunox") {
+      const seed = (data as { seed?: unknown })?.seed;
+      lunoxLauncher.open(typeof seed === "string" ? seed : null);
+    }
     void dispatch(fetchNotificationsThunk());
     void dispatch(fetchUnreadCountThunk());
   }, [dispatch]);

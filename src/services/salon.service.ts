@@ -137,6 +137,8 @@ const normalizeSalon = (salon: SalonApiItem): SalonListItem => {
   const name = toSafeString(salon.name) || toSafeString(salon.business_name, "Salon");
 
   return {
+    currency: toSafeString(salon.currency),
+    language: toSafeString(salon.language),
     address: toSafeString(salon.address),
     businessName: toSafeString(salon.business_name) || name,
     city: toSafeString(salon.city),
@@ -151,7 +153,7 @@ const normalizeSalon = (salon: SalonApiItem): SalonListItem => {
     name,
     ownerId: toSafeString(salon.owner_id) || null,
     phone: toSafeString(salon.phone) || toSafeString(salon.phone_number),
-    postalCode: toSafeString(salon.postal_code),
+    postalCode: toSafeString(salon.pincode) || toSafeString(salon.postal_code),
     state: toSafeString(salon.state),
     status: toSafeString(salon.status, "Active"),
     timezone: toSafeString(salon.timezone),
@@ -208,6 +210,8 @@ export const mapSalonFormFieldsToUpdateRequest = (
   formFields: UpdateSalonFormFields,
 ): UpdateSalonRequest => {
   const payload: UpdateSalonRequest = {};
+  setDefined(payload, "currency", formFields.currency);
+  setDefined(payload, "language", formFields.language);
 
   setDefined(payload, "address", formFields.address);
   setDefined(payload, "business_name", formFields.businessName);
@@ -215,13 +219,13 @@ export const mapSalonFormFieldsToUpdateRequest = (
   setDefined(payload, "country", formFields.country);
   setDefined(payload, "country_code", formFields.countryCode);
   setDefined(payload, "email", formFields.email);
+  setDefined(payload, "gst_number", formFields.gstin);
   setDefined(payload, "latitude", formFields.latitude);
   setDefined(payload, "longitude", formFields.longitude);
-  setDefined(payload, "name", formFields.name);
   setDefined(payload, "phone", formFields.phone);
   setDefined(payload, "phone_number", formFields.phoneNumber);
+  setDefined(payload, "pincode", formFields.postalCode);
   setDefined(payload, "place_id", formFields.placeId);
-  setDefined(payload, "postal_code", formFields.postalCode);
   setDefined(payload, "primary_category_id", formFields.primaryCategoryId);
   setDefined(payload, "referral_source", formFields.referralSource);
   setDefined(payload, "related_category_ids", formFields.relatedCategoryIds);
@@ -249,8 +253,8 @@ export const salonService = {
     };
   },
 
-  async getSalonMe(): Promise<GetSalonResponse> {
-    if (cachedSalonMe) {
+  async getSalonMe(options?: { refresh?: boolean }): Promise<GetSalonResponse> {
+    if (cachedSalonMe && !options?.refresh) {
       return cachedSalonMe;
     }
 

@@ -4,14 +4,13 @@ import { WeekDayStrip } from "@/features/appointments/components/shared/WeekDayS
 import { STATUS_FILTERS } from "@/features/appointments/constants/appointmentConstants";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { formatTimeLabel, todayIsoDate } from "@/features/appointments/utils/appointmentDateTime";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentListItem, AppointmentStatus } from "@/types/appointment";
 import { formatAppDate } from "@/utils/dateTime";
 import { Ionicons } from "@expo/vector-icons";
-import type { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import DateTimePicker from "@react-native-community/datetimepicker";
+import { AppDatePickerModal } from "@/components/ui/AppDatePickerModal";
 import { useMemo, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, TouchableOpacity, View } from "react-native";
+import { ScrollView, TouchableOpacity, View } from "react-native";
 
 export function FilterBar({
   compact,
@@ -37,35 +36,13 @@ export function FilterBar({
   searchResults?: AppointmentListItem[];
   status: "All" | AppointmentStatus;
 }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isDatePickerVisible, setIsDatePickerVisible] = useState(false);
   const [isStatusRowVisible, setIsStatusRowVisible] = useState(true);
   const showDropdown =
     isSearchFocused && search.trim().length > 0 && searchResults !== undefined;
-
-  const dateValue = useMemo(() => {
-    const parsed = new Date(`${date || todayIsoDate()}T00:00:00`);
-
-    return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
-  }, [date]);
-
-  const handleDateChange = (event: DateTimePickerEvent, selected?: Date) => {
-    if (Platform.OS === "android") {
-      setIsDatePickerVisible(false);
-    }
-
-    if (event.type === "dismissed" || !selected) {
-      return;
-    }
-
-    const year = selected.getFullYear();
-    const month = String(selected.getMonth() + 1).padStart(2, "0");
-    const day = String(selected.getDate()).padStart(2, "0");
-
-    onDateChange(`${year}-${month}-${day}`);
-  };
 
   return (
     <View style={styles.filterPanel}>
@@ -96,7 +73,7 @@ export function FilterBar({
               <View style={styles.appointmentSearchDropdown}>
                 {searchResults.length === 0 ? (
                   <View style={styles.appointmentSearchEmpty}>
-                    <Text style={styles.appointmentSearchEmptyText}>
+                    <Text translate style={styles.appointmentSearchEmptyText}>
                       No matching appointments.
                     </Text>
                   </View>
@@ -159,39 +136,13 @@ export function FilterBar({
         <Text style={styles.dateInput}>{date ? formatAppDate(`${date}T00:00:00`) : "DD-MM-YY"}</Text>
       </TourButton>
 
-      {isDatePickerVisible && Platform.OS === "android" ? (
-        <DateTimePicker mode="date" onChange={handleDateChange} value={dateValue} />
-      ) : null}
-
-      {Platform.OS === "ios" ? (
-        <Modal
-          animationType="fade"
-          onRequestClose={() => setIsDatePickerVisible(false)}
-          transparent
-          visible={isDatePickerVisible}
-        >
-          <Pressable onPress={() => setIsDatePickerVisible(false)} style={styles.modalBackdrop}>
-            <Pressable style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Select Date</Text>
-              <DateTimePicker
-                display="spinner"
-                mode="date"
-                onChange={handleDateChange}
-                value={dateValue}
-              />
-              <View style={styles.modalActions}>
-                <TouchableOpacity
-                  activeOpacity={0.88}
-                  onPress={() => setIsDatePickerVisible(false)}
-                  style={styles.primaryButtonCompact}
-                >
-                  <Text style={styles.primaryButtonText}>Done</Text>
-                </TouchableOpacity>
-              </View>
-            </Pressable>
-          </Pressable>
-        </Modal>
-      ) : null}
+      <AppDatePickerModal
+        subtitle="Tap the day to show appointments for."
+        visible={isDatePickerVisible}
+        value={date || null}
+        onChange={onDateChange}
+        onClose={() => setIsDatePickerVisible(false)}
+      />
 
       {isStatusRowVisible || compact ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -202,7 +153,7 @@ export function FilterBar({
                 onPress={() => onStatusChange("All")}
                 style={[styles.chip, status === "All" && styles.chipActive]}
               >
-                <Text style={[styles.chipText, status === "All" && styles.chipTextActive]}>
+                <Text translate style={[styles.chipText, status === "All" && styles.chipTextActive]}>
                   All
                 </Text>
               </TouchableOpacity>
@@ -212,7 +163,7 @@ export function FilterBar({
               onPress={() => onDateChange(todayIsoDate())}
               style={[styles.chip, date === todayIsoDate() && styles.chipActive]}
             >
-              <Text style={[styles.chipText, date === todayIsoDate() && styles.chipTextActive]}>
+              <Text translate style={[styles.chipText, date === todayIsoDate() && styles.chipTextActive]}>
                 Today
               </Text>
             </TouchableOpacity>

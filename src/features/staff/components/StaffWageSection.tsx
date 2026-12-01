@@ -1,14 +1,11 @@
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
+import { AppSwitch } from "@/components/ui/AppSwitch";
 import { Text } from "@/components/ui/AppTypography";
 import { appAlert as Alert } from "@/services/appAlert";
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, TouchableOpacity, Switch, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { StaffTextField } from "@/features/staff/components/StaffTextField";
@@ -23,7 +20,7 @@ import {
   selectStaffWageSaveError,
   selectStaffWageSaving,
 } from "@/store/staff/staffWages.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { isValidStaffId } from "@/utils/staffIds";
 
 type StaffWageSectionProps = {
@@ -33,7 +30,7 @@ type StaffWageSectionProps = {
 const WAGE_TYPES = ["none", "hourly", "salary", "commission"] as const;
 
 export function StaffWageSection({ staffId }: StaffWageSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
@@ -124,8 +121,8 @@ export function StaffWageSection({ staffId }: StaffWageSectionProps) {
   return (
     <StaffSectionCard title="Wages">
       <View style={styles.typeGrid}>
-        <Text>Wages enabled</Text>
-        <Switch value={enabled} onValueChange={setEnabled} />
+        <Text translate>Wages enabled</Text>
+        <AppSwitch value={enabled} onValueChange={setEnabled} />
       </View>
       <View style={styles.typeGrid}>
         {WAGE_TYPES.map((wageType) => {
@@ -155,7 +152,7 @@ export function StaffWageSection({ staffId }: StaffWageSectionProps) {
 
       {saveError ? <Text style={styles.errorText}>{saveError}</Text> : null}
       {!isValid ? (
-        <Text style={styles.hintText}>Enter a valid amount of 0 or more to save.</Text>
+        <Text translate style={styles.hintText}>Enter a valid amount of 0 or more to save.</Text>
       ) : null}
 
       <TouchableOpacity
@@ -167,7 +164,7 @@ export function StaffWageSection({ staffId }: StaffWageSectionProps) {
         {saving ? (
           <ActivityIndicator color="#FFFFFF" size="small" />
         ) : (
-          <Text style={styles.saveButtonText}>Save Wage</Text>
+          <Text translate style={styles.saveButtonText}>Save Wage</Text>
         )}
       </TouchableOpacity>
     </StaffSectionCard>

@@ -68,7 +68,9 @@ export const formatAppDate = (value: DateTimeInput, fallback = "-") => {
     return fallback;
   }
 
-  return `${padTwo(date.getDate())}-${padTwo(date.getMonth() + 1)}-${padTwo(date.getFullYear() % 100)}`;
+  // DD-MM-YYYY, with the full year: the web app's app-wide format, and the one
+  // a two-digit year was being mistaken for ("09-10-26" reads as 2026 or 1926).
+  return `${padTwo(date.getDate())}-${padTwo(date.getMonth() + 1)}-${date.getFullYear()}`;
 };
 
 export const formatAppTime = (value: DateTimeInput, fallback = "-") => {
@@ -86,12 +88,12 @@ export const formatAppTime = (value: DateTimeInput, fallback = "-") => {
   return `${padTwo(hours12)}:${minutes} ${meridiem}`;
 };
 
-export const formatAppDateTime = (value: DateTimeInput, fallback = "-") => {
+export const formatAppDateTime = (value: DateTimeInput, fallback = "-", separator = " \u2022 ") => {
   const date = parseAppDateTime(value);
 
   if (!date) {
     return fallback;
   }
 
-  return `${formatAppDate(date, fallback)} • ${formatAppTime(date, fallback)}`;
+  return `${formatAppDate(date, fallback)}${separator}${formatAppTime(date, fallback)}`;
 };

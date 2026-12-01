@@ -1,7 +1,11 @@
-
 export type InboxMessageDirection = "INBOUND" | "OUTBOUND";
 
-export type InboxMessageStatus = "SENT" | "DELIVERED" | "READ" | "FAILED" | string;
+export type InboxMessageStatus =
+  | "SENT"
+  | "DELIVERED"
+  | "READ"
+  | "FAILED"
+  | string;
 
 export type InboxConversation = {
   contactName: string | null;
@@ -24,6 +28,19 @@ export type InboxMessage = {
   wamid: string | null;
   mediaType?: string | null;
   mediaUrl?: string | null;
+  reaction?: string | null;
+};
+
+export type InboxTemplate = {
+  id: string;
+  name: string;
+  body: string;
+  header: string;
+  footer: string;
+  language: string;
+  category: string;
+  needsCoupon: boolean;
+  needsExpiry: boolean;
 };
 
 export type InboxCustomer = {
@@ -51,6 +68,23 @@ export type SendInboxReplyRequest = {
 
 export type SendInboxReplyResponse = {
   message: InboxMessage | null;
+};
+
+export type InboxMediaFile = {
+  /** Local file URI from the image or document picker. */
+  uri: string;
+  /** Filename sent to Meta; WhatsApp shows it as the document title. */
+  name: string;
+  /** MIME type the backend uses to classify image/video/audio/document. */
+  type: string;
+  /** Byte size, so the per-type limit is enforced before the upload starts. */
+  size: number | null;
+};
+
+export type SendInboxMediaRequest = {
+  phone: string;
+  file: InboxMediaFile;
+  caption?: string;
 };
 
 export type InboxMessageEvent = {

@@ -1,5 +1,6 @@
 export type SaleStatus = "draft" | "completed" | "cancelled" | "refunded";
-export type SalePaymentMethod = "cash" | "card" | "gift_card" | "split" | "upi";
+// Custom names are snapshotted into each transaction, as on the web.
+export type SalePaymentMethod = "cash" | "card" | "gift_card" | "split" | "upi" | (string & {});
 export type SaleItemType = "service" | "product" | "membership" | "gift_card" | "quick" | "package";
 
 export type PosStaffMember = {
@@ -101,6 +102,7 @@ export type StaffSaleItem = SaleLineItem & {
 };
 
 export type SaleListItem = {
+  createdAt?: string;
   clientName: string;
   createdDateLabel: string;
   id: string;
@@ -112,6 +114,7 @@ export type SaleListItem = {
 };
 
 export type SaleDetail = {
+  invoiceDate?: string;
   amountPaid: number;
   clientId: string | null;
   clientName: string;
@@ -141,6 +144,8 @@ export type SaleDetail = {
 export type SalesSortOrder = "asc" | "desc";
 
 export type SalesListQuery = {
+  startDate?: string | null;
+  endDate?: string | null;
   limit: number;
   offset: number;
   search: string;

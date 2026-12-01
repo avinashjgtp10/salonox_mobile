@@ -4,8 +4,9 @@ import { memo, useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 type PackageEligibilityBannerProps = {
   error: string | null;
@@ -13,19 +14,19 @@ type PackageEligibilityBannerProps = {
 };
 
 function PackageEligibilityBannerComponent({ error, onRetry }: PackageEligibilityBannerProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
     <View accessibilityLiveRegion="polite" style={styles.banner}>
       <Ionicons color={Colors.error} name="alert-circle-outline" size={18} />
       <View style={styles.copy}>
-        <Text style={styles.title}>Package eligibility unavailable</Text>
-        <Text style={styles.message}>
+        <Text translate style={styles.title}>Package eligibility unavailable</Text>
+        <Text translate style={styles.message}>
           Package pricing could not be verified. You can continue checkout or retry package loading.
         </Text>
         {error ? (
-          <Text numberOfLines={2} style={styles.detail}>
+          <Text translate numberOfLines={2} style={styles.detail}>
             {error}
           </Text>
         ) : null}
@@ -37,7 +38,7 @@ function PackageEligibilityBannerComponent({ error, onRetry }: PackageEligibilit
         style={styles.retryButton}
       >
         <Ionicons color={Colors.onPrimary} name="refresh" size={15} />
-        <Text style={styles.retryText}>Retry</Text>
+        <Text translate style={styles.retryText}>Retry</Text>
       </TouchableOpacity>
     </View>
   );

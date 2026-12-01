@@ -1,3 +1,5 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
+import { useRegionalPreferences } from "@/localization/preferences";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
@@ -11,7 +13,8 @@ import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { PaginationControls } from "@/components/ui/PaginationControls";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/components/ui/StateViews";
 import { AppLayout, AppRadius } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import {
   ConsumableFilterSheet,
   type ConsumableFilterValue,
@@ -20,7 +23,7 @@ import { fetchConsumablesThunk } from "@/middleware/consumable/consumable.thunk"
 import { selectConsumableState } from "@/store/consumable/consumable.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ConsumableListItem } from "@/types/consumable";
 import { canViewConsumableInventory } from "@/utils/permissions";
 import { formatCurrency as money } from "@/utils/currency";
@@ -33,7 +36,9 @@ const DEFAULT_FILTERS: ConsumableFilterValue = {
 };
 
 export default function ConsumablesScreen() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const dispatch = useAppDispatch();
   const insets = useSafeAreaInsets();
@@ -104,7 +109,7 @@ export default function ConsumablesScreen() {
         <AppStatusBar />
         <View style={styles.header}>
           <AppBackButton fallbackHref="/more" />
-          <Text style={styles.title}>Consumables</Text>
+          <Text translate style={styles.title}>Consumables</Text>
           <AppBackButtonPlaceholder />
         </View>
         <EmptyState
@@ -121,7 +126,7 @@ export default function ConsumablesScreen() {
     <View>
       <View style={styles.header}>
         <AppBackButton fallbackHref="/more" />
-        <Text style={styles.title}>Consumables</Text>
+        <Text translate style={styles.title}>Consumables</Text>
         <TouchableOpacity
           accessibilityLabel="Usage history"
           onPress={() => router.push("/consumables/usage-history" as Href)}
@@ -164,7 +169,7 @@ export default function ConsumablesScreen() {
         style={styles.filterButton}
       >
         <Ionicons name="options-outline" size={16} color={Colors.primaryText} />
-        <Text style={styles.filterButtonText}>Filters &amp; Sort</Text>
+        <Text translate style={styles.filterButtonText}>Filters &amp; Sort</Text>
         {activeFilterCount > 0 ? (
           <View style={styles.filterBadge}>
             <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
@@ -219,7 +224,7 @@ export default function ConsumablesScreen() {
         onEndReached={loadMore}
         onEndReachedThreshold={0.35}
         refreshControl={
-          <RefreshControl colors={[Colors.primary]} onRefresh={refresh} refreshing={state.refreshing} tintColor={Colors.primary} />
+          <RefreshControl colors={[pearl.accent]} onRefresh={refresh} refreshing={state.refreshing} tintColor={pearl.accent} />
         }
         renderItem={({ item }) => <ConsumableCard item={item} />}
         showsVerticalScrollIndicator={false}
@@ -238,7 +243,9 @@ export default function ConsumablesScreen() {
 }
 
 function KpiCard({ label, value, warning }: { label: string; value: string; warning?: boolean }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -246,13 +253,15 @@ function KpiCard({ label, value, warning }: { label: string; value: string; warn
       <Text numberOfLines={1} style={[styles.kpiValue, warning && styles.warning]}>
         {value}
       </Text>
-      <Text style={styles.kpiLabel}>{label}</Text>
+      <Text translate style={styles.kpiLabel}>{label}</Text>
     </View>
   );
 }
 
 function ConsumableCard({ item }: { item: ConsumableListItem }) {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const outOfStock = item.status ? item.status === "out_of_stock" : item.amount <= 0;
   const lowStock = item.status ? item.status === "low_stock" : !outOfStock && item.amount <= item.qtyAlert;
@@ -272,7 +281,7 @@ function ConsumableCard({ item }: { item: ConsumableListItem }) {
             {item.name}
           </Text>
           <View style={[styles.badge, item.isActive ? styles.activeBadge : styles.inactiveBadge]}>
-            <Text style={[styles.badgeText, !item.isActive && styles.inactiveText]}>
+            <Text translate style={[styles.badgeText, !item.isActive && styles.inactiveText]}>
               {item.isActive ? "Active" : "Inactive"}
             </Text>
           </View>
@@ -293,7 +302,9 @@ function ConsumableCard({ item }: { item: ConsumableListItem }) {
 }
 
 function LoadingCards() {
-  const Colors = useThemeColors();
+  "use no memo";
+  useRegionalPreferences();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
@@ -313,6 +324,8 @@ function LoadingCards() {
 }
 
 function Empty({ error, onRetry, searching }: { error: string | null; onRetry: () => void; searching: boolean }) {
+  "use no memo";
+  useRegionalPreferences();
   if (error) {
     return <ErrorState message={error} onRetry={onRetry} />;
   }

@@ -5,9 +5,10 @@ import { Modal, StyleSheet, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppLayout } from "@/constants/layout";
-import { DashboardRadius as Radius, DashboardSpacing as Spacing, type ThemeColors } from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
+import { type ThemeColors } from "@/theme/colors";
 import { ServiceCatalogTab } from "@/features/quickSale/components/ServiceCatalogTab";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ServiceListItem } from "@/types/service";
 
 type ChangeServiceModalProps = {
@@ -17,7 +18,7 @@ type ChangeServiceModalProps = {
 };
 
 export function ChangeServiceModal({ onClose, onSelect, visible }: ChangeServiceModalProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [search, setSearch] = useState("");
 
@@ -28,7 +29,7 @@ export function ChangeServiceModal({ onClose, onSelect, visible }: ChangeService
           <TouchableOpacity activeOpacity={0.84} onPress={onClose} style={styles.closeButton}>
             <Ionicons name="close" size={18} color={Colors.primaryText} />
           </TouchableOpacity>
-          <Text style={styles.title}>Change Service</Text>
+          <Text translate style={styles.title}>Change Service</Text>
           <View style={styles.closeButtonPlaceholder} />
         </View>
 

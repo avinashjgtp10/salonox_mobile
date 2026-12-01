@@ -5,11 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMemo } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
-import {
-  DashboardRadius as Radius,
-  DashboardSpacing as Spacing,
-  type ThemeColors,
-} from "@/constants/theme";
+import { Radius, Spacing } from "@/theme/metrics";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
@@ -19,7 +15,7 @@ import { useAppToast } from "@/hooks/useAppToast";
 import { selectStaffAddressDeleting } from "@/store/staff/staff.slice";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import type { StaffAddressListItem } from "@/types/staff";
 import { canManageStaffLifecycle } from "@/utils/userProfile";
 
@@ -37,7 +33,7 @@ type AddressRowProps = {
 };
 
 function AddressRow({ address, canDelete, onDelete, onEdit, staffId }: AddressRowProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const deleting = useAppSelector((state) => selectStaffAddressDeleting(state, staffId, address.id));
 
@@ -48,7 +44,7 @@ function AddressRow({ address, canDelete, onDelete, onEdit, staffId }: AddressRo
           <Text style={styles.addressType}>{address.type}</Text>
           {address.isPrimary ? (
             <View style={styles.primaryPill}>
-              <Text style={styles.primaryPillText}>Primary</Text>
+              <Text translate style={styles.primaryPillText}>Primary</Text>
             </View>
           ) : null}
         </View>
@@ -63,7 +59,7 @@ function AddressRow({ address, canDelete, onDelete, onEdit, staffId }: AddressRo
           onPress={() => onEdit(address)}
           style={[styles.editButton, (!canDelete || deleting) && styles.deleteButtonDisabled]}
         >
-          <Text style={styles.editButtonText}>Edit</Text>
+          <Text translate style={styles.editButtonText}>Edit</Text>
         </TouchableOpacity>
         <TouchableOpacity
           activeOpacity={0.84}
@@ -74,7 +70,7 @@ function AddressRow({ address, canDelete, onDelete, onEdit, staffId }: AddressRo
           {deleting ? (
             <ActivityIndicator color={Colors.error} size="small" />
           ) : (
-            <Text style={styles.deleteButtonText}>Delete</Text>
+            <Text translate style={styles.deleteButtonText}>Delete</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -84,7 +80,7 @@ function AddressRow({ address, canDelete, onDelete, onEdit, staffId }: AddressRo
 }
 
 export function StaffAddressSection({ readOnly = false, staffId }: StaffAddressSectionProps) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const controller = useStaffAddresses(staffId);
   const toast = useAppToast();
@@ -132,7 +128,7 @@ export function StaffAddressSection({ readOnly = false, staffId }: StaffAddressS
           style={styles.addButton}
         >
           <Ionicons name="add" size={16} color="#FFFFFF" />
-          <Text style={styles.addButtonText}>Add</Text>
+          <Text translate style={styles.addButtonText}>Add</Text>
         </TouchableOpacity>
       }
       title="Staff Address"
@@ -195,7 +191,7 @@ export function StaffAddressSection({ readOnly = false, staffId }: StaffAddressS
 
         {controller.error ? <Text style={styles.errorText}>{controller.error}</Text> : null}
         {!controller.isFormValid ? (
-          <Text style={styles.hintText}>Enter an address name and full address to continue.</Text>
+          <Text translate style={styles.hintText}>Enter an address name and full address to continue.</Text>
         ) : null}
 
         <View style={styles.footer}>
@@ -205,7 +201,7 @@ export function StaffAddressSection({ readOnly = false, staffId }: StaffAddressS
             onPress={controller.closeForm}
             style={styles.cancelButton}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text translate style={styles.cancelButtonText}>Cancel</Text>
           </TouchableOpacity>
           <TouchableOpacity
             activeOpacity={0.84}
@@ -219,7 +215,7 @@ export function StaffAddressSection({ readOnly = false, staffId }: StaffAddressS
             {controller.saving ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
-              <Text style={styles.saveButtonText}>
+              <Text translate style={styles.saveButtonText}>
                 {controller.editingAddress ? "Update" : "Save"}
               </Text>
             )}

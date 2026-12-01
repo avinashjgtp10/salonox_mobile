@@ -1,4 +1,5 @@
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
+import { PortalProvider } from "@/components/ui/PortalProvider";
 import { Text } from "@/components/ui/AppTypography";
 import { AppointmentDateField } from "@/features/appointments/components/form/AppointmentDateField";
 import { TextField } from "@/features/appointments/components/form/TextField";
@@ -133,7 +134,7 @@ export function RescheduleAppointmentForm({
       {error ? (
         <View style={styles.inlineAlert}>
           <Ionicons name="alert-circle-outline" size={18} color={Colors.error} />
-          <Text style={styles.inlineAlertText}>{error}</Text>
+          <Text translate style={styles.inlineAlertText}>{error}</Text>
         </View>
       ) : null}
 
@@ -144,7 +145,7 @@ export function RescheduleAppointmentForm({
         style={[styles.primaryButton, mutating && styles.disabledButton]}
       >
         {mutating ? <ActivityIndicator color={Colors.onPrimary} /> : <Ionicons name="calendar-outline" size={18} color={Colors.onPrimary} />}
-        <Text style={styles.primaryButtonText}>Reschedule Appointment</Text>
+        <Text translate style={styles.primaryButtonText}>Reschedule Appointment</Text>
       </TouchableOpacity>
     </View>
   );
@@ -164,11 +165,13 @@ export function RescheduleAppointmentModal({
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
+      {/* Own portal host, so the date picker lands on top of this modal. */}
+      <PortalProvider>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.stylistModalBackdrop}>
         <Pressable accessibilityLabel="Close reschedule" onPress={onClose} style={styles.rescheduleBackdropTap} />
         <View style={[styles.stylistModalCard, styles.rescheduleModalCard]}>
           <View style={styles.stylistModalHeader}>
-            <Text style={styles.stylistModalTitle}>Reschedule</Text>
+            <Text translate style={styles.stylistModalTitle}>Reschedule</Text>
             <TouchableOpacity accessibilityLabel="Close" onPress={onClose}>
               <Ionicons name="close" size={26} color={Colors.appointmentMuted} />
             </TouchableOpacity>
@@ -179,6 +182,7 @@ export function RescheduleAppointmentModal({
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
+      </PortalProvider>
     </Modal>
   );
 }

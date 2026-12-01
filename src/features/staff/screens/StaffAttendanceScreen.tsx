@@ -1,233 +1,127 @@
-import { RefreshViewport } from "@/components/ui/RefreshViewport";
-import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
-import { AttendanceBreakModal } from "@/features/attendance/components/AttendanceBreakModal";
-import { AttendanceActivityDetails } from "@/features/attendance/components/AttendanceActivityDetails";
-import { appAlert } from "@/services/appAlert";
-import { useStaffSelfAttendance } from "@/features/attendance/components/StaffAttendanceGate";
-import { useAppToast } from "@/hooks/useAppToast";
-import { getApiErrorMessage } from "@/services/api";
+import { TeamAttendanceCorrections } from "@/features/attendance/components/TeamAttendanceCorrections";
+import { isManagerAccount } from "@/utils/staffExperience";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { TouchableOpacity, View } from "react-native";
 import { Text } from "@/components/ui/AppTypography";
-import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { DateField } from "@/components/ui/DateField";
+import { StaffAttendanceCard } from "@/features/attendance/components/StaffAttendanceExperience";
+import { useStaffSelfAttendance } from "@/features/attendance/components/StaffAttendanceGate";
+import { AttendanceActivityDetails } from "@/features/attendance/components/AttendanceActivityDetails";
+import { EditAttendanceModal } from "@/features/attendance/components/EditAttendanceModal";
+import { formatAttendanceTime, getTodayAttendanceDateKey } from "@/features/attendance/utils/attendanceStatus";
+import { useSettingsStyles } from "@/features/settings/SettingsUI";
+import { attendanceService } from "@/services/attendance.service";
+import { getApiErrorMessage } from "@/services/api";
+import { useAppSelector } from "@/store/hooks";
+import { selectCurrentUser } from "@/store/user/user.slice";
+import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
+import type { AttendanceRecord } from "@/types/attendance";
+import { formatAppDate } from "@/utils/dateTime";
+import { StaffPage } from "../components/StaffScreen";
 
-import { AppLayout } from "@/constants/layout";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
-import { findAttendanceRecordForStaff } from "@/features/attendance/utils/attendanceMatching";
-import {
-  formatAttendanceDate,
-  formatAttendanceTime,
-  getAttendanceBadgeConfig,
-  getTodayAttendanceDateKey,
-  getWorkingHoursLabel,
-} from "@/features/attendance/utils/attendanceStatus";
-import {
-  fetchAttendanceOverviewThunk,
-} from "@/middleware/attendance/attendance.thunk";
-import {
-  selectAttendanceRecords,
-  selectAttendanceRecordsError,
-  selectAttendanceRecordsLoading,
-  selectAttendanceRecordsRefreshing,
-} from "@/store/attendance/attendance.slice";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  selectCurrentStaff,
-  selectCurrentStaffError,
-  selectCurrentStaffLoading,
-} from "@/store/staff/staff.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
-
-const formatValue = (value?: string | number | null) =>
-  value === null || value === undefined || value === "" ? "—" : String(value);
-
-const getResponsiveHorizontalPadding = (width: number) => {
-  if (width < 360) {
-    return 16;
-  }
-
-  if (width >= 768) {
-    return 40;
-  }
-
-  if (width >= 600) {
-    return 32;
-  }
-
-  return AppLayout.contentHorizontalPadding;
-};
+type HistoryResult = { revision: number; staffId: string; start: string; end: string; records?: AttendanceRecord[]; error?: string };
 
 export function StaffAttendanceScreen() {
-  const selfAttendance = useStaffSelfAttendance();
-  const [breakVisible, setBreakVisible] = useState(false);
-  const toast = useAppToast();
-  const Colors = useThemeColors();
-  const { width } = useWindowDimensions();
-  const horizontalPadding = getResponsiveHorizontalPadding(width);
-  const titleSize = width < 360 ? 28 : width >= 768 ? 36 : 32;
-  const dispatch = useAppDispatch();
-  const currentStaff = useAppSelector(selectCurrentStaff);
-  const currentStaffLoading = useAppSelector(selectCurrentStaffLoading);
-  const currentStaffError = useAppSelector(selectCurrentStaffError);
-  const records = useAppSelector(selectAttendanceRecords);
-  const recordsError = useAppSelector(selectAttendanceRecordsError);
-  const recordsLoading = useAppSelector(selectAttendanceRecordsLoading);
-  const recordsRefreshing = useAppSelector(selectAttendanceRecordsRefreshing);
+  const attendance = useStaffSelfAttendance();
+  const ui = useSettingsStyles();
+  const pearl = usePearlPalette();
+  const [selection, setSelection] = useState("");
+  const [rangeEnd, setRangeEnd] = useState("");
+  const [page, setPage] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const [history, setHistory] = useState<HistoryResult | null>(null);
+  const [editing, setEditing] = useState<{ date: string; record: AttendanceRecord } | null>(null);
+  const currentUser = useAppSelector(selectCurrentUser);
+  const state = attendance?.state;
+  const [correcting, setCorrecting] = useState(false);
+  const today = state?.today_date || state?.date || getTodayAttendanceDateKey();
+  const date = selection || today;
+  const staffId = state?.staff_id;
+  const end = rangeEnd > date ? rangeEnd : date;
+  const dayMs = 86400000;
+  const count = Math.round((Date.parse(end) - Date.parse(date)) / dayMs) + 1;
+  const offset = Math.min(page, Math.floor((count - 1) / 31)) * 31;
+  const days = Array.from({ length: Math.min(31, count - offset) }, (_, index) =>
+    new Date(Date.parse(end) - (offset + index) * dayMs).toISOString().slice(0, 10));
+  const first = days[days.length - 1];
+  const last = days[0];
+  const live = first === last && first === state?.date;
+  const refresh = attendance?.refresh;
 
-  const todayKey = selfAttendance?.state?.date ?? getTodayAttendanceDateKey();
-  const currentStaffId = currentStaff?.id ?? null;
-  const overviewRecord = useMemo(
-    () => (currentStaff ? findAttendanceRecordForStaff(records, currentStaff) : undefined),
-    [currentStaff, records],
-  );
-  const selfRecord = selfAttendance?.record ?? overviewRecord;
-  const badge = getAttendanceBadgeConfig(selfRecord, Colors);
-  const loading = currentStaffLoading || recordsLoading;
-  const error = currentStaffError ?? recordsError;
-
-  const loadAttendance = useCallback(() => {
-    if (!currentStaffId) {
-      return;
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (live || !staffId) {
+      void refresh?.();
+    } else {
+      setHistory(null);
+      attendanceService.getSelfHistory(first, last, staffId).then(records => {
+        if (active) setHistory({ revision, start: first, end: last, staffId, records });
+      }).catch(error => {
+        if (active) setHistory({ revision, start: first, end: last, staffId, error: getApiErrorMessage(error) });
+      });
     }
+    return () => { active = false; };
+  }, [first, last, live, refresh, revision, staffId]));
 
-    void dispatch(fetchAttendanceOverviewThunk(todayKey));
-  }, [currentStaffId, dispatch, todayKey]);
-
-  useEffect(() => {
-    loadAttendance();
-  }, [loadAttendance]);
-
-  const refreshSelf = selfAttendance?.refresh;
-  const handleRefresh = useCallback(() => {
-    loadAttendance(); void refreshSelf?.();
-  }, [loadAttendance, refreshSelf]);
-
+  const result = history?.revision === revision && history.start === first && history.end === last && history.staffId === staffId ? history : null;
+  const error = live || !staffId ? attendance?.error : result?.error;
+  const loading = live ? !!attendance?.refreshing : !result && !error;
+  const canCorrectTeam = isManagerAccount(currentUser) && currentUser?.effective_permissions?.edit_attendance === true;
+  if (correcting && canCorrectTeam) return <TeamAttendanceCorrections onClose={() => { setCorrecting(false); setRevision(n => n + 1); }} />;
   return (
-    <SafeAreaView edges={["top"]} style={[styles.safeArea, { backgroundColor: Colors.bg }]}>
-      <RefreshViewport><ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingHorizontal: horizontalPadding,
-            paddingTop: width < 360 ? Spacing.sm : Spacing.md,
-          },
-        ]}
-        refreshControl={
-          <RefreshControl
-            colors={[Colors.primary]}
-            onRefresh={handleRefresh}
-            refreshing={recordsRefreshing}
-            tintColor={Colors.primary}
-          />
-        }
-      >
-        <View style={styles.header}>
-          <Text style={[styles.eyebrow, { color: Colors.text2 }]}>MY ATTENDANCE</Text>
-          <Text style={[styles.title, { color: Colors.heading, fontSize: titleSize }]}>Today’s status</Text>
-          <Text style={[styles.subtitle, { color: Colors.text2 }]}>
-            {formatAttendanceDate(todayKey)}
-          </Text>
-        </View>
-
-        {selfAttendance?.state?.current_status === "ON_BREAK" ? (
-          <TouchableOpacity disabled={selfAttendance.busy} accessibilityRole="button" onPress={() => void selfAttendance.checkIn().then(() => { toast.showSuccess("Welcome back. You are working."); loadAttendance(); }).catch(error => toast.showError(getApiErrorMessage(error)))} style={{ backgroundColor: Colors.primary, borderRadius: 14, padding: 16, alignItems: "center" }}>
-            {selfAttendance.busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontWeight: "700" }}>Check In</Text>}
-          </TouchableOpacity>
-        ) : selfAttendance?.state?.checked_in && !selfAttendance.state.record?.check_out ? (
-          <TouchableOpacity disabled={selfAttendance.busy} accessibilityRole="button" onPress={() => appAlert.alert("Check Out", "Do you need a break, or are you done for today?", [
-            { text: "Cancel", style: "cancel" },
-            { text: "Take a Break", onPress: () => setBreakVisible(true) },
-            { text: "Final Checkout", style: "destructive", onPress: () => void selfAttendance.checkOut().then(() => { toast.showSuccess("Shift completed."); loadAttendance(); }).catch(error => toast.showError(getApiErrorMessage(error))) },
-          ])} style={{ backgroundColor: Colors.primary, borderRadius: 14, padding: 16, alignItems: "center" }}>
-            {selfAttendance.busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontWeight: "700" }}>Check Out</Text>}
-          </TouchableOpacity>
-        ) : null}
-        <View style={[styles.card, { backgroundColor: Colors.card, borderColor: Colors.border }]}>
-          {loading && !selfRecord ? (
-            <View style={styles.centerState}>
-              <ActivityIndicator color={Colors.primaryText} />
-              <Text style={[styles.stateText, { color: Colors.text2 }]}>Loading attendance…</Text>
-            </View>
-          ) : error && !selfRecord ? (
-            <View style={styles.centerState}>
-              <Ionicons name="alert-circle-outline" size={28} color={Colors.error} />
-              <Text style={[styles.stateTitle, { color: Colors.heading }]}>Unable to load attendance</Text>
-              <Text style={[styles.stateText, { color: Colors.text2 }]}>{error}</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleRefresh}
-                style={[styles.retryButton, { backgroundColor: Colors.primaryDark }]}
-              >
-                <Text style={styles.primaryButtonText}>Retry</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              <View style={styles.statusRow}>
-                <View style={[styles.statusIcon, { backgroundColor: badge.bg }]}>
-                  <Ionicons name={badge.icon} size={24} color={badge.color} />
-                </View>
-                <View style={styles.statusCopy}>
-                  <Text style={[styles.statusTitle, { color: Colors.heading }]}>{badge.label}</Text>
-                  <Text style={[styles.statusSubtitle, { color: Colors.text2 }]}>
-                    {currentStaff?.name ?? "Your attendance"} is scoped to your staff profile.
-                  </Text>
-                </View>
-              </View>
-
-              <AttendanceActivityDetails activity={selfRecord?.activity} finalCheckout={selfRecord?.checkOutTime} />
-              <View style={[styles.detailsGrid, { borderColor: Colors.border }]}>
-                <Detail label="Check In" value={formatAttendanceTime(selfRecord?.checkInTime)} />
-                <Detail label="Check Out" value={formatAttendanceTime(selfRecord?.checkOutTime)} />
-                <Detail label="Hours" value={getWorkingHoursLabel(selfRecord)} />
-                <Detail label="Schedule" value={formatValue(selfRecord?.scheduledHours)} />
-              </View>
-
-
-            </>
-          )}
-        </View>
-      </ScrollView></RefreshViewport>
-      <AttendanceBreakModal visible={breakVisible} state={selfAttendance?.state ?? null} busy={selfAttendance?.busy ?? false} onClose={() => setBreakVisible(false)} onSubmit={async body => {
-        if (!selfAttendance) throw new Error("Attendance is unavailable. Please refresh.");
-        await selfAttendance.startBreak(body); toast.showSuccess("Break started. Check in when you return."); loadAttendance();
+    <StaffPage title="Attendance activity" refreshing={loading} onRefresh={() => setRevision(n => n + 1)}>
+      {canCorrectTeam && <TouchableOpacity accessibilityRole="button" onPress={() => setCorrecting(true)}><Text translate style={ui.title}>Edit staff attendance</Text></TouchableOpacity>}
+      <DateField pearlStyle label="From date" value={date} onChange={value => {
+        setSelection(value);
+        if (!value || value > end) setRangeEnd("");
+        setPage(0);
       }} />
-    </SafeAreaView>
+      <DateField pearlStyle label="To date" value={end} minimumDate={new Date(date + "T00:00:00")} onChange={value => {
+        setRangeEnd(value);
+        setPage(0);
+      }} />
+      {error ? <Text style={ui.body}>{error}</Text> : loading && !(live && attendance?.record) ?
+        <Text translate style={ui.body}>Loading attendance…</Text> : days.map(day => {
+          const record = live ? attendance?.record : result?.records?.find(row => row.date === day);
+          return <View key={day} style={ui.formCard}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Text style={[ui.title, { flex: 1 }]}>{formatAppDate(day)}</Text>
+              {/* normalizeAttendanceRecord invents a `staff:<id>` id for days with no
+                  attendance row, so a real check-in is what makes a day editable —
+                  there is no punch to correct otherwise, and PATCH needs a real id. */}
+              {record?.checkInTime && !record.id.startsWith("staff:") ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit attendance times for ${formatAppDate(day)}`}
+                  onPress={() => setEditing({ date: day, record })}
+                >
+                  <Text translate style={[ui.title, { color: pearl.accentDeep }]}>Edit</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            <Text style={ui.body}>Check-in · {record?.checkInTime ? formatAttendanceTime(record.checkInTime) : "Not checked in"}</Text>
+            <Text style={ui.body}>Check-out · {record?.checkOutTime ? formatAttendanceTime(record.checkOutTime) : "Not checked out"}</Text>
+            {record?.activity && <AttendanceActivityDetails activity={record.activity} finalCheckout={record.checkOutTime} />}
+          </View>;
+        })}
+      {offset > 0 && <TouchableOpacity accessibilityRole="button" onPress={() => setPage(page - 1)}><Text translate style={ui.title}>Newer days</Text></TouchableOpacity>}
+      {offset + days.length < count && <TouchableOpacity accessibilityRole="button" onPress={() => setPage(page + 1)}><Text translate style={ui.title}>Older days</Text></TouchableOpacity>}
+      {first <= today && today <= last && <StaffAttendanceCard />}
+      <EditAttendanceModal
+        selfEdit
+        visible={!!editing}
+        attendanceDate={editing?.date ?? date}
+        record={editing?.record ?? null}
+        staffMember={staffId ? { id: staffId, name: currentUser?.fullName || "You" } : null}
+        onClose={() => setEditing(null)}
+        // The live day comes from the attendance gate and history days from the
+        // range fetch, so refresh both rather than guessing which one is showing.
+        onSaved={() => {
+          setRevision(n => n + 1);
+          void attendance?.refresh?.();
+        }}
+      />
+    </StaffPage>
   );
 }
-
-function Detail({ label, value }: { label: string; value: string }) {
-  const Colors = useThemeColors();
-
-  return (
-    <View style={styles.detail}>
-      <Text style={[styles.detailLabel, { color: Colors.text2 }]}>{label}</Text>
-      <Text style={[styles.detailValue, { color: Colors.heading }]}>{value}</Text>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  card: { borderRadius: 28, borderWidth: 1, padding: 20 },
-  centerState: { alignItems: "center", gap: 10, paddingVertical: 32 },
-  content: { gap: 18, paddingBottom: 120 },
-  detail: { gap: 6, width: "50%" },
-  detailLabel: { fontSize: 12, fontWeight: "700", letterSpacing: 0.4, textTransform: "uppercase" },
-  detailValue: { fontSize: 18, fontWeight: "800" },
-  detailsGrid: { borderTopWidth: 1, flexDirection: "row", flexWrap: "wrap", gap: 18, marginTop: 20, paddingTop: 20 },
-  eyebrow: { fontSize: 12, fontWeight: "800", letterSpacing: 1.8 },
-  header: { gap: 6 },
-  primaryButtonText: { color: "#FFFFFF", fontSize: 15, fontWeight: "800" },
-  retryButton: { borderRadius: 16, marginTop: 8, paddingHorizontal: 18, paddingVertical: 12 },
-  safeArea: { flex: 1 },
-  stateText: { fontSize: 14, fontWeight: "600", textAlign: "center" },
-  stateTitle: { fontSize: 17, fontWeight: "800", textAlign: "center" },
-  statusCopy: { flex: 1, gap: 4 },
-  statusIcon: { alignItems: "center", borderRadius: 22, height: 54, justifyContent: "center", width: 54 },
-  statusRow: { alignItems: "center", flexDirection: "row", gap: 14 },
-  statusSubtitle: { fontSize: 14, fontWeight: "600" },
-  statusTitle: { fontSize: 24, fontWeight: "900" },
-  subtitle: { fontSize: 15, fontWeight: "600" },
-  title: { fontWeight: "900" },
-});

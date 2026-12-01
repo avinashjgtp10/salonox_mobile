@@ -1,6 +1,6 @@
 import { AppLayout, AppRadius } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
+import { Spacing } from "@/theme/metrics";
 import { StyleSheet } from 'react-native';
 
 export const createSharedStyles = (Colors: ThemeColors) => StyleSheet.create({
@@ -218,6 +218,26 @@ export const createSharedStyles = (Colors: ThemeColors) => StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  addJobCardItemButton: {
+    alignItems: "center",
+    borderColor: Colors.heading,
+    borderRadius: AppRadius.pill,
+    borderStyle: "dashed",
+    borderWidth: 1,
+    marginTop: Spacing.sm,
+    paddingVertical: 12,
+  },
+  addJobCardItemLabel: {
+    color: Colors.heading,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  jobCardErrorText: {
+    color: "#B23A4D",
+    fontSize: 12,
+    lineHeight: 18,
     marginTop: Spacing.sm,
   },
   sectionTitle: {
@@ -506,6 +526,11 @@ export const createSharedStyles = (Colors: ThemeColors) => StyleSheet.create({
     flexDirection: "row",
     gap: Spacing.md,
     paddingVertical: Spacing.md,
+  },
+  // Last row in a card: no divider, so the card does not draw a stray line
+  // just above its own rounded bottom edge.
+  detailRowLast: {
+    borderBottomWidth: 0,
   },
   detailValue: {
     color: Colors.heading,

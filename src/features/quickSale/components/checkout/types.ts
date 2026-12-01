@@ -8,6 +8,15 @@ export type CheckoutStep = "review" | "payment";
 export type DiscountApplyTarget = "service" | "product" | "package" | "membership" | "entireBill";
 export type ExtraChargeKey = "convenienceFee" | "otherCharges" | "serviceCharge";
 
+/** The client's package as an opt-in "Package" benefit (web parity). */
+export type PackageBenefit = {
+  checked: boolean;
+  onToggle: (value: boolean) => void;
+  packageName: string;
+  remainingSessions: number;
+  totalSessions: number;
+};
+
 export type CheckoutSheetProps = {
   appliedCoupon: ValidateCouponResult | null;
   consumableProductNames: Record<string, string>;
@@ -23,11 +32,13 @@ export type CheckoutSheetProps = {
   isApplyingCoupon: boolean;
   isCheckingOut: boolean;
   isPricingLoading: boolean;
+  isPricingPending: boolean;
   isSaving: boolean;
   isSuccess: boolean;
   pricingError: string | null;
   items: CartItem[];
-  onAddMore: () => void;
+  /** Omit to hide "Add More" (payment-only checkout has no cart to go back to). */
+  onAddMore?: () => void;
   onApplyCoupon: () => void;
   onAssignStaff: (lineId: string, staffId: string | null, staffName: string | null) => void;
   onChangeCouponCode: (value: string) => void;
@@ -45,13 +56,21 @@ export type CheckoutSheetProps = {
   onRemoveCoupon: () => void;
   onRemoveItem: (lineId: string) => void;
   onRequireClientDetails?: () => void;
-  onSavePending: () => void;
+  /**
+   * Omit to hide the save button entirely. A brand-new Quick Sale has no save
+   * step at all (web parity: AppointmentModal hides its whole footer while
+   * `quickSale && !showPaymentSection`) — only an existing draft or booking
+   * can be saved, which is web's "Update Appointment".
+   */
+  onSavePending?: () => void;
   onSetConsumableActualQty: (lineId: string, productId: string, actualQty: number) => void;
   onSetQuantity: (lineId: string, quantity: number) => void;
   onToggleIncludeGst: () => void;
   overallDiscountInput: string;
   overallDiscountPercent: number;
   overallDiscountType: "flat" | "percentage";
+  /** Shown only while a client package covers a service on the bill. */
+  packageBenefit?: PackageBenefit | null;
   productStockErrors: Record<string, string>;
   redemptions: ReturnType<typeof useRedemptions>;
   renderInline?: boolean;

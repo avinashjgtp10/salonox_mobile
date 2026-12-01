@@ -9,7 +9,7 @@ import { ENVIRONMENTS, resolveAppEnv } from "./config/environments";
 const appEnv = resolveAppEnv(process.env.APP_ENV);
 const env = ENVIRONMENTS[appEnv];
 
-const APP_VERSION = "1.0.1";
+const APP_VERSION = "2.0.0";
 
 const existsInProject = (relativePath: string) => fs.existsSync(path.resolve(__dirname, relativePath));
 
@@ -43,6 +43,15 @@ if (!googleServicesFile) {
       `google-services.json is placed at ${env.googleServicesFile}.`,
   );
 }
+
+// Native Google sign-in. iOS opens Google's sheet through a URL scheme that is the
+// reversed iOS OAuth client ID; Android needs no native config. Until the iOS client
+// ID is set the plugin is left out, so builds keep working (the app then explains
+// Google sign-in isn't available on iOS).
+const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim();
+const googleIosUrlScheme = googleIosClientId
+  ? `com.googleusercontent.apps.${googleIosClientId.replace(/\.apps\.googleusercontent\.com$/, "")}`
+  : undefined;
 
 const withSalonOxLargeNotificationIcon: ConfigPlugin = (config) => {
   const resourceName = "notification_large_icon";
@@ -91,7 +100,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: env.appName,
     slug: "SalonOX",
     version: APP_VERSION,
-    orientation: "portrait",
+    orientation: "default",
     icon,
     scheme: env.scheme,
     userInterfaceStyle: "automatic",
@@ -112,6 +121,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         foregroundImage: adaptiveIconForeground,
         backgroundImage: "./assets/images/android-launcher-background.png",
       },
+      // Edge-to-edge (SDK 54 default) must stay ON. Turning it off made
+      // Android reserve opaque status/navigation bars painted with the flat
+      // theme colour (#F6F7FA), which does not match the Pearl gradient — so
+      // release builds showed a pale strip under the tab bar and an unmerged
+      // band behind the status bar, while dev clients (built before the flag)
+      // looked correct. The tab bar already offsets itself by
+      // insets.bottom (AppTabLayout) and screens use SafeAreaView/
+      // useSafeAreaInsets, so content stays clear of both bars.
+      // Android 15+ forces edge-to-edge for targetSdk 35+ regardless.
       predictiveBackGestureEnabled: false,
       softwareKeyboardLayoutMode: "resize",
       permissions: [
@@ -141,17 +159,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         "expo-splash-screen",
         {
-          backgroundColor: "#f8f5fb",
+          backgroundColor: "#f8f7fc",
           dark: {
-            backgroundColor: "#f8f5fb",
+            backgroundColor: "#f8f7fc",
           },
         },
       ],
       [
         "expo-image-picker",
         {
-          photosPermission: "Allow SalonOX to access your photos so you can set a profile picture.",
-          cameraPermission: "Allow SalonOX to use your camera so you can take a profile picture.",
+          photosPermission: "Allow SalonOX to access your photos so you can set a profile picture and send photos in WhatsApp chats.",
+          cameraPermission: "Allow SalonOX to use your camera so you can take a profile picture and send photos in WhatsApp chats.",
         },
       ],
       [
@@ -161,6 +179,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         },
       ],
       "@react-native-community/datetimepicker",
+      ...(googleIosUrlScheme
+        ? [["@react-native-google-signin/google-signin", { iosUrlScheme: googleIosUrlScheme }] as [string, { iosUrlScheme: string }]]
+        : []),
       [
         "expo-notifications",
         {

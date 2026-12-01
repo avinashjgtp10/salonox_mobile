@@ -8,6 +8,7 @@ import { appointmentServicesToSelectedServices, appointmentToForm, getSelectedSe
 import { APPOINTMENT_VALIDATION_FIELD_ORDER, getAppointmentPaymentStatus } from "@/features/appointments/utils/appointmentScreenHelpers";
 import { fetchServiceCatalog } from "@/features/appointments/utils/serviceCatalog";
 import { realtimePayloadMatchesStaff, staffIdMatches } from "@/features/appointments/utils/staffAssignment";
+import { sequenceStartTimes } from "@/features/appointments/utils/serviceTimeSequencing";
 import { localItemTime } from "@/features/quickSale/utils/itemTime";
 import { useAppForeground } from "@/hooks/useAppForeground";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -24,8 +25,10 @@ import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import { selectClients } from "@/store/client/client.slice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectStaffMembers } from "@/store/staff/staff.slice";
+import { useStaffPresence } from "@/features/attendance/hooks/useStaffPresence";
+import { pickableStaff } from "@/features/attendance/utils/staffPresence";
 import { selectStaffAvailability, selectStaffAvailabilityError, selectStaffAvailabilityLoading } from "@/store/staff/staffAvailability.slice";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { CreateAppointmentRequest, UpdateAppointmentRequest } from "@/types/appointment";
 import type { ClientListItem } from "@/types/client";
 import type { ServiceListItem } from "@/types/service";
@@ -39,7 +42,7 @@ export type AppointmentFormSlot = { date: string; time: string; staffId?: string
 
 // `embedded` is set when the form opens in the Calendar's slot-tap modal.
 export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initialSlot: AppointmentFormSlot; onRequestClose: () => void }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   const dispatch = useAppDispatch();
@@ -52,7 +55,7 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
   const mutating = useAppSelector(selectAppointmentMutating);
   const mutationError = useAppSelector(selectAppointmentMutationError);
   const clients = useAppSelector(selectClients);
-  const staffMembers = useAppSelector(selectStaffMembers);
+  const allStaffMembers = useAppSelector(selectStaffMembers);
   const activeBranchId = useAppSelector(selectActiveBranchId);
   const { scrollToField, scrollToFirstError, scrollViewRef, setFieldRef } = useValidationScroll(APPOINTMENT_VALIDATION_FIELD_ORDER);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -87,6 +90,20 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
   const [servicePickerVisible, setServicePickerVisible] = useState(false);
   const [serviceCatalogRetryKey, setServiceCatalogRetryKey] = useState(0);
   const [selectedServices, setSelectedServices] = useState<AppointmentSelectedService[]>([]);
+  // Same rule Quick Sale and the Calendar already follow: with the salon's
+  // "show only checked-in staff" setting on, today's pickers offer only staff
+  // who have checked in. Anyone already assigned on this booking is kept, so an
+  // existing assignment never turns blank, and other dates are never filtered.
+  const { presence: staffPresence } = useStaffPresence();
+  const staffMembers = useMemo(
+    () => pickableStaff(
+      allStaffMembers,
+      staffPresence,
+      [form.staffId, ...selectedServices.map((service) => service.staffId)],
+      form.date,
+    ),
+    [allStaffMembers, form.date, form.staffId, selectedServices, staffPresence],
+  );
   const [sendAppointmentSms, setSendAppointmentSms] = useState(true);
   const [sendAppointmentEmail, setSendAppointmentEmail] = useState(true);
   const [availabilityRefreshKey, setAvailabilityRefreshKey] = useState(0);
@@ -118,10 +135,24 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
     [selectedServices],
   );
   const totalServicePrice = servicePricingTotals.grandTotal;
+  // Back-to-back timing: each row's start time is computed from the booking
+  // start and the durations of the earlier services sharing its staff member.
+  // A row the user timed by hand keeps its time and anchors the ones after it.
+  const sequencedServices = useMemo(() => {
+    const times = sequenceStartTimes(
+      selectedServices.map((service) => ({
+        durationMinutes: service.durationMinutes,
+        id: service.id,
+        manualStartTime: service.isManualTime ? localItemTime(service.startTime) : undefined,
+        occupiesTime: !service.itemKind,
+        staffId: service.staffId || form.staffId,
+      })),
+      form.startTime,
+    );
+
+    return selectedServices.map((service) => ({ ...service, startTime: times[service.id] ?? service.startTime ?? null }));
+  }, [form.staffId, form.startTime, selectedServices]);
   const defaultTimeSlots = useMemo(() => getDefaultTimeSlots(form.date), [form.date]);
-  const allowedPastEditDate = mode === "edit" && existingAppointment
-    ? toInputDate(existingAppointment.scheduledAt)
-    : undefined;
   const originalEditSlot = useMemo<StaffAvailabilitySlot | null>(() => {
     if (!existingAppointment || mode !== "edit") return null;
 
@@ -261,6 +292,27 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
     staffAvailabilityStatus,
     workingHoursLabel,
   ]);
+  // The booking-level staff picker was replaced by per-row assignment, but
+  // validateForm, the availability fetch and the create payload all still read
+  // form.staffId. Without this it stays empty on a booking started from scratch:
+  // every row names a staff member while the card still reports "Select the
+  // staff." and no slots are ever loaded. Web parity - useAppointment.ts sends
+  // `staff_id: firstRow?.staffId ?? booking.staffId`, so the first assigned row
+  // is the booking's staff, and re-picking that row moves the anchor with it.
+  useEffect(() => {
+    const rowStaffIds = selectedServices
+      .map((service) => service.staffId)
+      .filter((staffId): staffId is string => Boolean(staffId));
+    if (!rowStaffIds.length) return;
+    // Aliases: a row can carry the staff id while the form holds the user id.
+    const stillAssigned = rowStaffIds.some((staffId) => (selectedStaff
+      ? staffIdMatches(selectedStaff, staffId)
+      : staffId === form.staffId));
+    if (stillAssigned) return;
+    setForm((current) => ({ ...current, staffId: rowStaffIds[0] }));
+    setErrors((current) => ({ ...current, staffId: undefined }));
+  }, [form.staffId, selectedServices, selectedStaff]);
+
   const refreshStaffAvailability = useCallback(() => {
     setAvailabilityRefreshKey((current) => current + 1);
   }, []);
@@ -633,7 +685,7 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
   // Products / memberships / packages: tap to add, tap again to remove.
   const handleToggleCatalogItem = (
     kind: AppointmentItemKind,
-    item: { categoryId?: string | null; id: string; name: string; price: number },
+    item: { categoryId?: string | null; id: string; name: string; price: number; unitSize?: string },
   ) => {
     setSelectedServices((current) => {
       const existing = current.find(
@@ -657,6 +709,7 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
           name: item.name,
           price: Math.max(0, Number(item.price) || 0),
           quantity: 1,
+          unitSize: item.unitSize || undefined,
         },
       ];
     });
@@ -667,13 +720,52 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
     setSelectedServices((current) => current.filter((service) => service.id !== serviceId));
   };
 
+  // Per-line quantity stepper (Quick Sale parity). Dropping below 1 removes the
+  // line; the catalog total is cleared so pricing recomputes from price x qty.
+  const handleSetItemQuantity = (serviceId: string, quantity: number) => {
+    setSelectedServices((current) => {
+      if (quantity < 1) {
+        return current.filter((service) => service.id !== serviceId);
+      }
+
+      return current.map((service) =>
+        service.id === serviceId
+          ? { ...service, quantity, total: service.price * quantity }
+          : service,
+      );
+    });
+  };
+
+  // Per-line Price / Discount, revealed by the row's Edit link (Quick Sale
+  // parity). The booking's own price field is derived from these lines by the
+  // effect above, so an edit here flows into the total and the saved payload.
+  const handleSetItemPrice = (itemId: string, price: number) => {
+    setSelectedServices((current) => current.map((service) => {
+      if (service.id !== itemId) return service;
+      const quantity = Math.max(1, Math.trunc(service.quantity ?? 1));
+      const nextPrice = Math.max(0, price);
+      return { ...service, isPricingEdited: true, price: nextPrice, total: nextPrice * quantity };
+    }));
+  };
+
+  // Written to three fields on purpose: `discountAmount` is what the pricing
+  // totals read, `discount` is what the payload sends, and a percentage left
+  // over from the catalog would otherwise win over the amount just typed.
+  const handleSetItemDiscount = (itemId: string, discount: number) => {
+    setSelectedServices((current) => current.map((service) => {
+      if (service.id !== itemId) return service;
+      const nextDiscount = Math.min(Math.max(0, discount), Math.max(0, service.price));
+      return { ...service, discount: nextDiscount, discountAmount: nextDiscount, discountPercent: 0, isPricingEdited: true };
+    }));
+  };
+
   // Per-row staff / time, like the web's Services & Items table.
   const handleSetItemStaff = (itemId: string, staffId: string, staffName: string) => {
     setSelectedServices((current) => current.map((item) => item.id === itemId ? { ...item, staffId, staffName } : item));
   };
 
   const handleSetItemTime = (itemId: string, startTime: string) => {
-    setSelectedServices((current) => current.map((item) => item.id === itemId ? { ...item, startTime } : item));
+    setSelectedServices((current) => current.map((item) => item.id === itemId ? { ...item, startTime, isManualTime: true } : item));
   };
 
   const handleSelectStaff = (staffId: string) => {
@@ -686,11 +778,7 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
   };
 
   const handleServicePickerContinue = () => {
-    if (!form.staffId) {
-      setErrors((current) => ({ ...current, staffId: "Select the staff." }));
-      return;
-    }
-
+    // Staff is assigned per item on the booking form, after choosing the catalog items.
     setServicePickerVisible(false);
   };
 
@@ -716,10 +804,7 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
 
     const clientId = form.clientId;
     const isWalkInClient = mode === "create" && clientBookingMode === "walkIn";
-    const nextErrors = validateForm(form, {
-      allowedPastDate: allowedPastEditDate,
-      requireClient: !isWalkInClient,
-    });
+    const nextErrors = validateForm(form, { requireClient: !isWalkInClient });
     // Web parity: a product / membership / package-only booking is valid.
     const hasCatalogItems = selectedServices.some((service) => service.itemKind);
     if (hasCatalogItems) {
@@ -791,7 +876,7 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
     );
     const calculatedEndTime = selectedSlot.endTime ?? form.endTime;
     const itemTime = (item: AppointmentSelectedService) => localItemTime(item.startTime);
-    const serviceItems = selectedServices
+    const serviceItems = sequencedServices
       .filter((service) => !service.itemKind)
       .map((service) => {
         const serviceId = getSelectedServiceCatalogId(service).trim();
@@ -830,10 +915,18 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
 
     const itemStartTime = combineDateTime(form.date, selectedSlot.value);
     // Only a row's own staff / time, so an untouched edit-mode row keeps its saved values.
-    const rowOverrides = (item: AppointmentSelectedService) => ({
-      ...(item.staffId ? { staff_id: item.staffId, staff_name: item.staffName ?? undefined } : {}),
-      ...(itemTime(item) ? { start_time: combineDateTime(form.date, itemTime(item)!) } : {}),
-    });
+    const rowOverrides = (item: AppointmentSelectedService) => {
+      const quantity = Math.max(1, Math.trunc(item.quantity ?? 1));
+      return {
+        ...(item.staffId ? { staff_id: item.staffId, staff_name: item.staffName ?? undefined } : {}),
+        ...(itemTime(item) ? { start_time: combineDateTime(form.date, itemTime(item)!) } : {}),
+        // A hand-edited price has to beat the row's saved copy, which is spread
+        // in first precisely so untouched server fields survive.
+        ...(item.isPricingEdited
+          ? { discount: item.discount ?? 0, price: item.price, quantity, total: item.total ?? item.price * quantity }
+          : {}),
+      };
+    };
     const toCatalogLine = (item: AppointmentSelectedService) => {
       const quantity = Math.max(1, Math.trunc(item.quantity ?? 1));
       return {
@@ -849,7 +942,7 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
       };
     };
     const catalogLines = (kind: AppointmentItemKind) =>
-      selectedServices.filter((item) => item.itemKind === kind);
+      sequencedServices.filter((item) => item.itemKind === kind);
     const productItems = catalogLines("product").map((item) => ((item.rawItem ? { ...item.rawItem, ...rowOverrides(item) } : null) ?? {
       ...toCatalogLine(item),
       ...(item.categoryId ? { category_id: item.categoryId } : {}),
@@ -921,19 +1014,27 @@ export function useAppointmentForm(mode: 'create' | 'edit', embedded?: { initial
     }
 
     const savedId = result.payload.appointment.id;
-    // Booked from the Calendar: the new appointment appearing on the grid is
-    // the confirmation, so just close without a toast.
+    const successMessage = mode === "create" ? "Appointment created successfully." : "Appointment updated successfully.";
+    // Booked from the Calendar: close the modal and confirm with the app-wide
+    // footer toast. The mutation sets a centered slice toast (shown by the
+    // in-modal AppointmentSnackbar) whose auto-clear timer dies when the modal
+    // unmounts — leaving it stuck mid-screen — so clear it and use the global
+    // toast that sits at the footer and dismisses itself like every other one.
     if (embedded) {
       dispatch(clearAppointmentToast());
       embedded.onRequestClose();
+      toast.showSuccess(successMessage);
       return;
     }
-    toast.showSuccess(mode === "create" ? "Appointment created successfully." : "Appointment updated successfully.");
+    // Confirm with the footer toast only; clear the mutation's centered slice
+    // toast so the details screen doesn't show a second, stuck one.
+    dispatch(clearAppointmentToast());
+    toast.showSuccess(successMessage);
     // Mutation thunks already refresh the list and dashboard. Navigate using
     // their cached appointment without repeating requests on the outgoing form.
     router.replace(`/appointments/${savedId}` as Href);
   };
 
 
-  return { styles, activeBranchId, handleToggleCatalogItem, serviceCatalogError, serviceCatalogLoading, setServicePickerVisible, handleServicePickerContinue, handleSelectService, handleSelectStaff, handleSetItemStaff, handleSetItemTime, form, selectedServices, errors, staffMembers, serviceCatalog, servicePickerVisible, scrollViewRef, clientDropdownOpen, serviceDropdownOpen, dismissClientDropdown, dismissServiceDropdown, setFieldRef, clientBookingMode, handleNewClient, handleClientSearchChange, handleSelectClient, handleSelectExistingClientMode, handleSelectWalkInClient, clientResults, clientResultsError, clientResultsLoading, clientSearch, clientSearchInputRef, selectedClient, updateForm, slotDisabledReason, schedulerLoading, handleSelectSlot, availableSlots, Colors, handleRemoveSelectedService, servicePricingTotals, totalServiceDuration, totalServicePrice, selectedStaff, setSendAppointmentSms, sendAppointmentSms, setSendAppointmentEmail, sendAppointmentEmail, formSubmitError, mutationError, mutating, handleSubmit };
+  return { styles, activeBranchId, handleToggleCatalogItem, serviceCatalogError, serviceCatalogLoading, setServicePickerVisible, handleServicePickerContinue, handleSelectService, handleSelectStaff, handleSetItemStaff, handleSetItemTime, handleSetItemQuantity, handleSetItemPrice, handleSetItemDiscount, form, selectedServices: sequencedServices, errors, staffMembers, serviceCatalog, servicePickerVisible, scrollViewRef, clientDropdownOpen, serviceDropdownOpen, dismissClientDropdown, dismissServiceDropdown, setFieldRef, clientBookingMode, handleNewClient, handleClientSearchChange, handleSelectClient, handleSelectExistingClientMode, handleSelectWalkInClient, clientResults, clientResultsError, clientResultsLoading, clientSearch, clientSearchInputRef, selectedClient, updateForm, slotDisabledReason, schedulerLoading, handleSelectSlot, availableSlots, Colors, handleRemoveSelectedService, servicePricingTotals, totalServiceDuration, totalServicePrice, selectedStaff, setSendAppointmentSms, sendAppointmentSms, setSendAppointmentEmail, sendAppointmentEmail, formSubmitError, mutationError, mutating, handleSubmit };
 }

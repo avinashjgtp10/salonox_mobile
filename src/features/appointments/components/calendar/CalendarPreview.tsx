@@ -1,8 +1,12 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { useFooterClearance } from "@/hooks/useFooterClearance";
+import { PortalProvider } from "@/components/ui/PortalProvider";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
 import { Text } from "@/components/ui/AppTypography";
 import { useClientPrivacy } from "@/hooks/useClientPrivacy";
-import { getAppointmentBillLabel } from "@/utils/clientPrivacy";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { fetchBlockedTimesThunk } from "@/middleware/staff/staffBlockedTimes.thunk";
+import { fetchStaffAvailabilityThunk } from "@/middleware/staff/staffAvailability.thunk";
 import { AppointmentPreviewSheet } from "@/features/appointments/components/calendar/AppointmentPreviewSheet";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { ANY_STAFF_COLUMN_ID, getAppointmentItemSegments, getAppointmentRange, getCalendarAppointmentTitle, getWebCalendarChipStyle, hasCalendarInteractionFlag, isAnyStaffAppointment, isReadonlyCalendarAppointment } from "@/features/appointments/utils/appointmentCalendar";
@@ -12,15 +16,14 @@ import { maskPhone } from "@/features/appointments/utils/appointmentScreenHelper
 import type { CalendarStaffOption } from "@/features/appointments/utils/calendarStaff";
 import type { QuickSaleSlot } from "@/features/quickSale/screens/QuickSaleScreen";
 import QuickSaleScreen from "@/features/quickSale/screens/QuickSaleScreen";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { AppointmentListItem } from "@/types/appointment";
 import { formatAppDate, formatAppTime } from "@/utils/dateTime";
 import { Ionicons } from "@expo/vector-icons";
 import { AppointmentFormScreen } from "@/features/appointments/screens/AppointmentFormScreen";
 import type { AppointmentFormSlot } from "@/features/appointments/hooks/useAppointmentForm";
 import { LinearGradient } from "expo-linear-gradient";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
-import { consumeQuickSaleLaunch, getQuickSaleLaunch, subscribeQuickSaleLaunch } from "@/features/quickSale/utils/quickSaleLaunch";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Animated, Modal, Pressable, RefreshControl, ScrollView, View, type GestureResponderEvent } from "react-native";
 
 type CalendarStyles = ReturnType<typeof createStyles>;
@@ -112,7 +115,6 @@ export function CalendarPreview({
   viewMode = "week",
   readOnly = false,
   quickSaleEnabled = !readOnly,
-  expandSingleColumn = false,
 }: {
   appointments: AppointmentListItem[];
   date: string;
@@ -132,10 +134,9 @@ export function CalendarPreview({
   // (read-only staff). Defaults to !readOnly; staff get it
   // from the owner's Calendar & Quick Sale switch while the rest stays read-only.
   quickSaleEnabled?: boolean;
-  expandSingleColumn?: boolean;
 }) {
-  const { staffMode, clientName } = useClientPrivacy();
-  const Colors = useThemeColors();
+  const { staffMode, clientName, billLabel } = useClientPrivacy();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const [previewAppointment, setPreviewAppointment] = useState<AppointmentListItem | null>(null);
   const [quickSaleSlot, setQuickSaleSlot] = useState<QuickSaleSlot | null>(null);
@@ -149,8 +150,8 @@ export function CalendarPreview({
     setQuickSaleDraft(null);
   }, []);
   const continueToPayment = useCallback((appointment: AppointmentListItem) => {
-    // A Quick Sale booking reopens its pending bill; any other booking is
-    // billed directly (web parity: save → pay → checkout the appointment).
+    // "Start sale" goes straight to the Payment sheet, layered over the still-open
+    // appointment details sheet. A pending-bill draft reopens the same way.
     setQuickSaleDraft(appointment.pendingSaleId
       ? { draftId: appointment.pendingSaleId, openPayment: true }
       : { appointmentId: appointment.id, openPayment: true });
@@ -172,8 +173,12 @@ export function CalendarPreview({
   // No staff to show (e.g. nobody has checked in yet): like the web, one
   // full-width grid with no staff header instead of an "All Staff" column.
   const staffless = viewMode === "day" && staffColumns.length === 0;
+  // A day view with a single column always fills the width, like the web —
+  // whether that column is a staff member viewing only themselves, the salon's
+  // only staff member, or the staffless grid. A fixed width is only needed once
+  // there are several columns to scroll side by side.
   const columnWidth = viewMode === "day"
-    ? (expandSingleColumn || staffless) && columns.length === 1 && viewportWidth > 0
+    ? columns.length === 1 && viewportWidth > 0
       ? Math.max(0, viewportWidth - TIME_COLUMN_WIDTH)
       : 156
     : 118;
@@ -219,6 +224,74 @@ export function CalendarPreview({
       return !segments.length && leadStaffId === column.staffId ? [whole] : [];
     })));
   }, [appointments, canonicalStaffId, columns, resolveStaffId]);
+
+  // Owner-blocked slots (web DayView's "Add Block Time"): fetched per staff column, like web's
+  // SchedulerContext, and loaded once per staff id rather than re-fetched on every date change.
+  const dispatch = useAppDispatch();
+  const blockedTimesByStaffId = useAppSelector((state) => state.staffBlockedTimes.blockedTimesByStaffId);
+  const blockedLoadedStaffIds = useAppSelector((state) => state.staffBlockedTimes.loadedStaffIds);
+  const blockedLoadingStaffIds = useAppSelector((state) => state.staffBlockedTimes.loadingStaffIds);
+  useEffect(() => {
+    if (viewMode !== "day") return;
+    columns.forEach((column) => {
+      const staffId = column.staffId;
+      if (!staffId || staffId === ANY_STAFF_COLUMN_ID) return;
+      if (blockedLoadedStaffIds.includes(staffId) || blockedLoadingStaffIds.includes(staffId)) return;
+      void dispatch(fetchBlockedTimesThunk(staffId));
+    });
+  }, [blockedLoadedStaffIds, blockedLoadingStaffIds, columns, dispatch, viewMode]);
+  const blockedByColumn = useMemo(() => {
+    if (viewMode !== "day") return columns.map(() => []);
+    return columns.map((column) => {
+      if (!column.staffId || column.staffId === ANY_STAFF_COLUMN_ID) return [];
+      const entries = blockedTimesByStaffId[column.staffId] ?? [];
+      return entries.flatMap((entry) => {
+        if (!entry.startAt || !entry.endAt || entry.startAt.slice(0, 10) !== column.key) return [];
+        const start = new Date(entry.startAt);
+        const end = new Date(entry.endAt);
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return [];
+        const startMin = start.getHours() * 60 + start.getMinutes();
+        const endMin = Math.max(end.getHours() * 60 + end.getMinutes(), startMin + 1);
+        return [{ endMin, id: entry.id, reason: entry.reason, startMin }];
+      });
+    });
+  }, [blockedTimesByStaffId, columns, viewMode]);
+
+  // Fetch staff availability per column per date (day view only) so we can shade
+  // the off-shift hours (before shift start, after shift end) as a soft gray band.
+  const availabilityState = useAppSelector((state) => state.staffAvailability);
+  useEffect(() => {
+    if (viewMode !== "day") return;
+    columns.forEach((column) => {
+      const { staffId } = column;
+      if (!staffId || staffId === ANY_STAFF_COLUMN_ID) return;
+      const key = `${staffId}:${date}`;
+      if (availabilityState.availabilityByKey[key] !== undefined || availabilityState.loadingKeys.includes(key)) return;
+      void dispatch(fetchStaffAvailabilityThunk({ staffId, date }));
+    });
+  }, [availabilityState, columns, date, dispatch, viewMode]);
+
+  const shiftOverlayByColumn = useMemo<{ endMin: number; startMin: number }[][]>(() => {
+    if (viewMode !== "day") return columns.map(() => []);
+    return columns.map((column) => {
+      const { staffId } = column;
+      if (!staffId || staffId === ANY_STAFF_COLUMN_ID) return [];
+      const avail = availabilityState.availabilityByKey[`${staffId}:${date}`];
+      if (!avail) return [];
+      const overlays: { endMin: number; startMin: number }[] = [];
+      if (avail.shiftStartTime) {
+        const [h, m] = avail.shiftStartTime.split(":").map(Number);
+        const shiftStartMin = h * 60 + m;
+        if (shiftStartMin > 0) overlays.push({ startMin: 0, endMin: shiftStartMin });
+      }
+      if (avail.shiftEndTime) {
+        const [h, m] = avail.shiftEndTime.split(":").map(Number);
+        const shiftEndMin = h * 60 + m;
+        if (shiftEndMin < 24 * 60) overlays.push({ startMin: shiftEndMin, endMin: 24 * 60 });
+      }
+      return overlays;
+    });
+  }, [availabilityState.availabilityByKey, columns, date, viewMode]);
   const now = new Date();
   const currentMinuteOffset = now.getHours() * 60 + now.getMinutes() - START_HOUR * 60;
   const showCurrentTime = viewMode === "day" && date === todayIsoDate() && currentMinuteOffset >= 0 && currentMinuteOffset < HOURS.length * 60;
@@ -254,21 +327,6 @@ export function CalendarPreview({
     setAppointmentSlot({ date: column.key, staffId: column.staffId || undefined, time: `${pad2(hour)}:${pad2(minute)}` });
   }, [quickSaleEnabled]);
 
-  // Dashboard "Quick Sale": open it now, as if today's current slot were
-  // tapped, with a Staff dropdown since no column chose the staff.
-  const quickSaleLaunch = useSyncExternalStore(subscribeQuickSaleLaunch, getQuickSaleLaunch);
-  useEffect(() => {
-    if (!quickSaleLaunch || !quickSaleEnabled) return;
-    consumeQuickSaleLaunch();
-    const now = new Date();
-    const minutes = Math.floor(now.getMinutes() / SLOT_MINUTES) * SLOT_MINUTES;
-    setQuickSaleDraft(null);
-    setQuickSaleSlot({
-      date: `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`,
-      pickStaff: true,
-      time: `${pad2(now.getHours())}:${pad2(minutes)}`,
-    });
-  }, [quickSaleEnabled, quickSaleLaunch]);
 
   useEffect(() => {
     if (viewMode === "list") return;
@@ -289,14 +347,14 @@ export function CalendarPreview({
             <View key={appointment.id} style={styles.dinggListTimelineRow}>
               <View style={styles.dinggListTimeRail}><Text style={styles.dinggListHour}>{formatTimeLabel(appointment.scheduledAt)}</Text><View style={styles.dinggListRailLine} /></View>
               <Pressable onPress={() => openAppointment(appointment)} style={[styles.dinggListAppointment, appointment.status === "Completed" && styles.dinggListCompleted, appointment.status === "Confirmed" && styles.dinggListConfirmed]}>
-                <View style={styles.dinggListClientRow}><View style={styles.dinggListAvatar}><Ionicons name="person-outline" size={24} color={Colors.appointmentTextSecondary} /></View><View style={styles.dinggListClientCopy}><Text numberOfLines={1} style={styles.dinggListClientName}>{staffMode ? getAppointmentBillLabel(appointment) : appointment.clientName}</Text><Text style={styles.dinggListPhone}>{maskPhone(appointment.phone)}</Text></View><Ionicons name="male-outline" size={22} color={Colors.appointmentText} /><Ionicons name="gift-outline" size={22} color={Colors.appointmentText} /></View>
+                <View style={styles.dinggListClientRow}><View style={styles.dinggListAvatar}><Ionicons name="person-outline" size={24} color={Colors.appointmentTextSecondary} /></View><View style={styles.dinggListClientCopy}><Text numberOfLines={1} style={styles.dinggListClientName}>{staffMode ? billLabel(appointment) : appointment.clientName}</Text><Text style={styles.dinggListPhone}>{maskPhone(appointment.phone)}</Text></View><Ionicons name="male-outline" size={22} color={Colors.appointmentText} /><Ionicons name="gift-outline" size={22} color={Colors.appointmentText} /></View>
                 <View style={styles.dinggListCopy}><Text numberOfLines={1} style={styles.dinggAppointmentName}>{appointment.serviceName}</Text><Text numberOfLines={1} style={styles.dinggAppointmentClient}>{clientName(appointment.clientName)} · {appointment.staffName}</Text></View>
                 <View style={styles.dinggListDetailRow}><Ionicons name="cut-outline" size={19} color={Colors.primaryText} /><Text numberOfLines={2} style={styles.dinggListService}>{appointment.serviceName}</Text></View>
-                <View style={styles.dinggListDetailRow}><Ionicons name="time-outline" size={19} color={Colors.primaryText} /><Text style={styles.dinggListTimeRange}>{formatTimeLabel(appointment.scheduledAt)} - {formatTimeLabel(appointment.endTime)}</Text><View style={styles.dinggListStaffWrap}><Text style={styles.dinggListWith}>with</Text><Text numberOfLines={1} style={styles.dinggListStaff}>{appointment.staffName || "-"}</Text></View></View>
+                <View style={styles.dinggListDetailRow}><Ionicons name="time-outline" size={19} color={Colors.primaryText} /><Text style={styles.dinggListTimeRange}>{formatTimeLabel(appointment.scheduledAt)} - {formatTimeLabel(appointment.endTime)}</Text><View style={styles.dinggListStaffWrap}><Text translate style={styles.dinggListWith}>with</Text><Text numberOfLines={1} style={styles.dinggListStaff}>{appointment.staffName || "-"}</Text></View></View>
                 <View style={styles.dinggListStatusRow}><View style={[styles.dinggListStatusDot, appointment.status === "Completed" && styles.dinggStatusCompleted, appointment.status === "Confirmed" && styles.dinggStatusConfirmed]} /><Text style={styles.dinggListStatus}>{appointment.status}</Text></View>
               </Pressable>
             </View>
-          )) : <Text style={styles.calendarEmpty}>No appointments found.</Text>}
+          )) : <Text translate style={styles.calendarEmpty}>No appointments found.</Text>}
         </View>
         <AppointmentPreviewSheet appointment={previewAppointment} onClose={() => setPreviewAppointment(null)} readOnly={readOnly} />
       </>
@@ -312,7 +370,7 @@ export function CalendarPreview({
       >
         <View style={{ height: "100%", width: calendarContentWidth }}>
           <View style={styles.dinggCalendarHeader}>
-            <Animated.View style={[styles.dinggTimeHeader, styles.dinggCalendarHeaderPinned, pinnedLeft]}>{viewMode === "day" && !staffless ? <Text style={styles.dinggStaffHeader}>Staff</Text> : null}</Animated.View>
+            <Animated.View style={[styles.dinggTimeHeader, styles.dinggCalendarHeaderPinned, pinnedLeft]}>{viewMode === "day" && !staffless ? <Text translate style={styles.dinggStaffHeader}>Staff</Text> : null}</Animated.View>
             {columns.map((column, index) => (
               <View key={`${column.key}-${column.label}-${index}`} style={[styles.dinggDayHeader, { width: columnWidth }]}>
                 {staffless ? null : viewMode === "day" ? (
@@ -320,7 +378,7 @@ export function CalendarPreview({
                     <Text style={styles.calendarStaffInitials}>{column.staffId === ANY_STAFF_COLUMN_ID ? "A" : initials(column.staffName || column.label)}</Text>
                   </View>
                 ) : null}
-                {staffless ? null : <Text numberOfLines={2} style={styles.dinggDayHeaderText}>{column.label}</Text>}
+                {staffless ? null : <Text translate numberOfLines={2} style={styles.dinggDayHeaderText}>{column.label}</Text>}
               </View>
             ))}
           </View>
@@ -329,7 +387,7 @@ export function CalendarPreview({
             ref={verticalScrollRef}
             contentContainerStyle={{ paddingBottom: footerClearance }}
             removeClippedSubviews={false}
-            refreshControl={onRefresh ? <RefreshControl colors={[Colors.primary]} onRefresh={onRefresh} refreshing={refreshing} tintColor={Colors.primary} /> : undefined}
+            refreshControl={onRefresh ? <RefreshControl colors={[pearl.accent]} onRefresh={onRefresh} refreshing={refreshing} tintColor={pearl.accent} /> : undefined}
             showsVerticalScrollIndicator
             style={styles.dinggVerticalScroller}
           >
@@ -344,6 +402,7 @@ export function CalendarPreview({
                 const columnChips = chipsByColumn[columnIndex];
                 return (
                   <CalendarDayColumn
+                    blocked={blockedByColumn[columnIndex]}
                     chips={columnChips}
                     column={column}
                     highlightedId={previewId && columnChips.some((chip) => chip.appointment.id === previewId) ? previewId : null}
@@ -352,6 +411,7 @@ export function CalendarPreview({
                     onSlotPress={openQuickSaleAt}
                     // No staff schedule sits behind "Any Available", so slots there can't be booked (web parity).
                     readOnly={!quickSaleEnabled || column.staffId === ANY_STAFF_COLUMN_ID}
+                    shiftOverlay={shiftOverlayByColumn[columnIndex]}
                     styles={styles}
                     width={columnWidth}
                   />
@@ -368,7 +428,7 @@ export function CalendarPreview({
           <Text style={styles.calendarEmptyTitle}>
             {emptyTitle ?? (viewMode === "week" ? "No appointments this week" : date === todayIsoDate() ? "No appointments today" : "No appointments on this day")}
           </Text>
-          {quickSaleEnabled && !emptyTitle && <Text style={styles.calendarEmptyHint}>Tap a time slot to add one</Text>}
+          {quickSaleEnabled && !emptyTitle && <Text translate style={styles.calendarEmptyHint}>Tap a time slot to add one</Text>}
         </View>
       ) : null}
       <AppointmentPreviewSheet
@@ -384,8 +444,9 @@ export function CalendarPreview({
         transparent
         visible={Boolean(quickSaleSlot || quickSaleDraft)}
       >
-        <View style={styles.quickSaleModalBackdrop}>
-          <View style={styles.quickSaleModalSurface}>
+        {/* Continue to Payment shows only the payment sheet, full screen — no Quick Sale card. */}
+        <View style={quickSaleDraft?.openPayment ? styles.quickSalePaymentOnly : styles.quickSaleModalBackdrop}>
+          <View style={quickSaleDraft?.openPayment ? styles.quickSalePaymentOnly : styles.quickSaleModalSurface}>
             {quickSaleDraft ? (
               <QuickSaleScreen
                 appointmentId={quickSaleDraft.appointmentId}
@@ -406,19 +467,23 @@ export function CalendarPreview({
         </View>
       </Modal>
       <Modal
-        animationType="fade"
+        animationType="slide"
         onRequestClose={closeAppointmentForm}
         statusBarTranslucent
         transparent
         visible={Boolean(appointmentSlot)}
       >
-        <View style={styles.quickSaleModalBackdrop}>
-          <View style={styles.quickSaleModalSurface}>
-            {appointmentSlot ? (
-              <AppointmentFormScreen initialSlot={appointmentSlot} mode="create" onRequestClose={closeAppointmentForm} />
-            ) : null}
+        {/* Own portal host: a sheet opened from inside this form must land on top
+            of the modal, not behind it in the app-root host. */}
+        <PortalProvider>
+          <View style={styles.bookingModalBackdrop}>
+            <View style={styles.bookingModalSurface}>
+              {appointmentSlot ? (
+                <AppointmentFormScreen initialSlot={appointmentSlot} mode="create" onRequestClose={closeAppointmentForm} />
+              ) : null}
+            </View>
           </View>
-        </View>
+        </PortalProvider>
       </Modal>
     </View>
   );
@@ -435,7 +500,7 @@ const CalendarTimeColumn = memo(function CalendarTimeColumn({
     <Animated.View style={[styles.dinggTimeColumn, pinnedStyle]}>
       {TIME_SLOTS.map(({ hour, label, minute }) => (
         <View key={`${hour}-${minute}`} style={[styles.dinggTimeCell, { position: "absolute", left: 0, right: 0, top: (hour + minute / 60) * HOUR_HEIGHT, height: SLOT_HEIGHT }]}>
-          <Text style={[styles.dinggTimeText, minute === 0 && styles.dinggHourText]}>{label}</Text>
+          <Text translate style={[styles.dinggTimeText, minute === 0 && styles.dinggHourText]}>{label}</Text>
         </View>
       ))}
     </Animated.View>
@@ -468,25 +533,29 @@ const CalendarGridLines = memo(function CalendarGridLines({
 });
 
 const CalendarDayColumn = memo(function CalendarDayColumn({
+  blocked,
   chips,
   column,
   highlightedId,
   onAppointmentPress,
   onSlotPress,
   readOnly,
+  shiftOverlay,
   styles,
   width,
 }: {
+  blocked: { endMin: number; id: string; reason: string | null; startMin: number }[];
   chips: CalendarChip[];
   column: CalendarColumn;
   highlightedId: string | null;
   onAppointmentPress: (appointment: AppointmentListItem) => void;
   onSlotPress: (column: CalendarColumn, locationY: number) => void;
   readOnly: boolean;
+  shiftOverlay: { endMin: number; startMin: number }[];
   styles: CalendarStyles;
   width: number;
 }) {
-  const { staffMode } = useClientPrivacy();
+  const { staffMode, billLabel } = useClientPrivacy();
   const handleSlotPress = useCallback(
     (event: GestureResponderEvent) => onSlotPress(column, event.nativeEvent.locationY),
     [column, onSlotPress],
@@ -503,6 +572,39 @@ const CalendarDayColumn = memo(function CalendarDayColumn({
         onPress={handleSlotPress}
         style={styles.dinggQuickSaleLayer}
       />}
+      {shiftOverlay.map((band, index) => {
+        const offsetMinutes = band.startMin - START_HOUR * 60;
+        if (offsetMinutes >= HOURS.length * 60) return null;
+        const clampedStart = Math.max(offsetMinutes, 0);
+        const clampedEnd = Math.min(band.endMin - START_HOUR * 60, HOURS.length * 60);
+        const height = Math.max((clampedEnd - clampedStart) / 60 * HOUR_HEIGHT, 0);
+        const top = (clampedStart / 60) * HOUR_HEIGHT;
+        return (
+          <Pressable
+            accessibilityLabel="Outside working hours"
+            key={`shift-${index}`}
+            onPress={() => {}}
+            style={{ position: "absolute", left: 0, right: 0, top, height, backgroundColor: "rgba(0,0,0,0.055)", zIndex: 1 }}
+          />
+        );
+      })}
+      {blocked.map((block) => {
+        const offsetMinutes = block.startMin - START_HOUR * 60;
+        if (offsetMinutes < 0 || offsetMinutes >= HOURS.length * 60) return null;
+        const height = Math.max(((block.endMin - block.startMin) / 60) * HOUR_HEIGHT, SLOT_HEIGHT);
+        const top = (offsetMinutes / 60) * HOUR_HEIGHT;
+        return (
+          // Absorbs taps so a blocked slot can't be booked, matching web (not bookable while blocked).
+          <Pressable
+            accessibilityLabel={`Blocked, ${block.reason || "Blocked"}, ${column.label}`}
+            key={block.id}
+            onPress={() => {}}
+            style={[styles.dinggBlockedOverlay, { height, top }]}
+          >
+            <Text numberOfLines={2} style={styles.dinggBlockedLabel}>🚫 {block.reason || "Blocked"}</Text>
+          </Pressable>
+        );
+      })}
       {chips.map((chip) => {
         const { appointment } = chip;
         const offsetMinutes = chip.startMin - START_HOUR * 60;
@@ -512,7 +614,7 @@ const CalendarDayColumn = memo(function CalendarDayColumn({
         const laneWidth = innerWidth / chip.totalCols;
         const chipStyle = getWebCalendarChipStyle(appointment, now);
         const compact = height < SLOT_HEIGHT * 1.5;
-        const client = staffMode ? getAppointmentBillLabel(appointment) : appointment.clientName || "Walk-In";
+        const client = staffMode ? billLabel(appointment) : appointment.clientName || "Walk-In";
         const isReadonly = isReadonlyCalendarAppointment(appointment);
         const isHighlighted = highlightedId === appointment.id || hasCalendarInteractionFlag(appointment, "isHighlighted", "is_highlighted");
         return (
@@ -532,7 +634,7 @@ const CalendarDayColumn = memo(function CalendarDayColumn({
               <Text numberOfLines={1} style={styles.webChipTime}>
                 {minutesToDisplayTime(chip.startMin)} – {minutesToDisplayTime(chip.endMin)}{compact ? `  ${client}` : ""}
               </Text>
-              <Text numberOfLines={compact ? 1 : Math.max(1, Math.floor((height - 34) / 14))} style={styles.webChipService}>{chip.title}</Text>
+              <Text translate numberOfLines={compact ? 1 : Math.max(1, Math.floor((height - 34) / 14))} style={styles.webChipService}>{chip.title}</Text>
               {!compact ? (
                 <View style={styles.webChipClientRow}>
                   <Ionicons name="person" size={10} color="#1f2937" />

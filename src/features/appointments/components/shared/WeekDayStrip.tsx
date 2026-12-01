@@ -1,12 +1,12 @@
 import { Text } from "@/components/ui/AppTypography";
 import { createStyles } from "@/features/appointments/styles/appointmentStyles";
 import { todayIsoDate } from "@/features/appointments/utils/appointmentDateTime";
-import { useThemeColors } from "@/theme/ThemeProvider";
+import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import { useMemo } from "react";
 import { ScrollView, TouchableOpacity } from "react-native";
 
 export function WeekDayStrip({ date, onSelect }: { date: string; onSelect: (value: string) => void }) {
-  const Colors = useThemeColors();
+  const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const days = useMemo(() => {
     const anchor = new Date(`${date || todayIsoDate()}T00:00:00`);
@@ -48,7 +48,7 @@ export function WeekDayStrip({ date, onSelect }: { date: string; onSelect: (valu
             onPress={() => onSelect(day.key)}
             style={[styles.weekDayPill, isActive && styles.weekDayPillActive]}
           >
-            <Text style={[styles.weekDayLabel, isActive && styles.weekDayLabelActive]}>{day.label}</Text>
+            <Text translate style={[styles.weekDayLabel, isActive && styles.weekDayLabelActive]}>{day.label}</Text>
             <Text style={[styles.weekDayNumber, isActive && styles.weekDayNumberActive]}>{day.dayNumber}</Text>
           </TouchableOpacity>
         );

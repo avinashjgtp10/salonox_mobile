@@ -1,6 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-import { fetchDashboardThunk } from "@/middleware/dashboard/dashboard.thunk";
+import { fetchDashboardThunk, hydrateDashboardFromCacheThunk } from "@/middleware/dashboard/dashboard.thunk";
 import {
   cancelAppointmentThunk,
   confirmAppointmentThunk,
@@ -34,6 +34,9 @@ const EMPTY_DASHBOARD_METRICS: DashboardMetrics = {
 };
 
 type DashboardState = {
+  isModuleLocked: boolean;
+  /** Showing the previous session's snapshot while the live figures load. */
+  isFromCache: boolean;
   appointments: DashboardAppointment[];
   error: string | null;
   inventoryAlerts: DashboardInventoryAlert[];
@@ -48,6 +51,8 @@ type DashboardState = {
 };
 
 const initialState: DashboardState = {
+  isModuleLocked: false,
+  isFromCache: false,
   appointments: [],
   error: null,
   inventoryAlerts: [],
@@ -68,13 +73,33 @@ const dashboardSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchDashboardThunk.pending, (state) => {
-        const hasExistingData = state.lastFetchedAt !== null;
+        // A snapshot counts as something to show, so the screen refreshes over
+        // it instead of falling back to skeletons.
+        const hasExistingData = state.lastFetchedAt !== null || state.isFromCache;
 
         state.error = null;
         state.isRefreshing = hasExistingData;
         state.status = hasExistingData ? "succeeded" : "loading";
       })
+      .addCase(hydrateDashboardFromCacheThunk.fulfilled, (state, action) => {
+        // Live data may have landed while the snapshot was being read.
+        if (!action.payload || state.lastFetchedAt !== null) return;
+
+        state.appointments = action.payload.todayAppointments;
+        state.inventoryAlerts = action.payload.inventoryAlerts;
+        state.isFromCache = true;
+        state.metrics = action.payload.metrics;
+        state.quickSaleRevenueToday = action.payload.quickSaleRevenueToday;
+        state.quickSaleServices = action.payload.quickSaleServices;
+        state.requestedDate = action.payload.requestedDate;
+        state.topClient = action.payload.topClient;
+        // `lastFetchedAt` stays null: this is a starting picture, not a fetch,
+        // so the request in flight still replaces it and the screen still
+        // reports that it is refreshing.
+      })
       .addCase(fetchDashboardThunk.fulfilled, (state, action) => {
+        state.isModuleLocked = false;
+        state.isFromCache = false;
         state.error = null;
         state.isRefreshing = false;
         state.lastFetchedAt = Date.now();
@@ -88,6 +113,10 @@ const dashboardSlice = createSlice({
         state.topClient = action.payload.topClient;
       })
       .addCase(fetchDashboardThunk.rejected, (state, action) => {
+        if (action.payload?.code === "MODULE_LOCKED") {
+          // Discard previously loaded data when the salon loses dashboard access.
+          return { ...initialState, isModuleLocked: true, status: "failed" };
+        }
         if (action.payload?.silent) {
           state.error = null;
           state.isRefreshing = false;
@@ -120,11 +149,8 @@ const dashboardSlice = createSlice({
 });
 
 export const selectDashboardMetrics = (state: RootState) => state.dashboard.metrics;
-export const selectDashboardAppointments = (state: RootState) => state.dashboard.appointments;
-export const selectDashboardError = (state: RootState) => state.dashboard.error;
-export const selectDashboardRequestedDate = (state: RootState) => state.dashboard.requestedDate;
+export const selectDashboardModuleLocked = (state: RootState) => state.dashboard.isModuleLocked;
 export const selectDashboardStatus = (state: RootState) => state.dashboard.status;
-export const selectDashboardRefreshing = (state: RootState) => state.dashboard.isRefreshing;
 export const selectDashboardIsLoading = (state: RootState) =>
   state.dashboard.status === "loading";
 export const selectDashboardLastFetchedAt = (state: RootState) => state.dashboard.lastFetchedAt;

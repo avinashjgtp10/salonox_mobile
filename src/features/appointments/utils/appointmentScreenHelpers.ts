@@ -1,6 +1,6 @@
 import { AppLayout } from "@/constants/layout";
-import type { ThemeColors } from "@/constants/theme";
-import { DashboardSpacing as Spacing } from "@/constants/theme";
+import type { ThemeColors } from "@/theme/colors";
+import { Spacing } from "@/theme/metrics";
 import type { AppointmentFormState } from "@/features/appointments/types/appointmentForm";
 import { minutesToDisplayTime, parseAppointmentDateTime, parseClockToMinutes } from "@/features/appointments/utils/appointmentDateTime";
 import type { AppointmentListItem, AppointmentStatus } from "@/types/appointment";
@@ -197,12 +197,6 @@ export const formatItemTime = (value: string | null) => {
   const minutes = /^\d{1,2}:\d{2}$/.test(value.trim()) ? parseClockToMinutes(value) : null;
   return minutes !== null ? minutesToDisplayTime(minutes) : formatBusinessTime(value);
 };
-
-export const getPaymentStatusStyles =(Colors: ThemeColors): Record<AppointmentPaymentStatus, { bg: string; color: string }> => ({
-  Paid: { bg: Colors.successBg, color: Colors.success },
-  Partial: { bg: Colors.accentIndigoSoft, color: Colors.accentIndigo },
-  Unpaid: { bg: Colors.warningBg, color: Colors.goldDark },
-});
 
 export const getRejectedMessage =(payload: unknown, fallback: string) => {
   if (payload && typeof payload === "object" && "message" in payload) {

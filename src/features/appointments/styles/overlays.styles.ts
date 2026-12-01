@@ -1,9 +1,9 @@
 import { AppLayout, AppRadius } from "@/constants/layout";
-import type { ThemeColors } from '@/constants/theme';
-import { DashboardSpacing as Spacing } from "@/constants/theme";
-import { StyleSheet } from 'react-native';
+import type { ThemeColors } from "@/theme/colors";
+import { Spacing } from "@/theme/metrics";
+import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
-export const createOverlaysStyles = (Colors: ThemeColors) => StyleSheet.create({
+export const createOverlaysStyles = (Colors: ThemeColors) => themedStyles((p) => ({
   quickSaleModalBackdrop: {
     alignItems: "center",
     backgroundColor: "rgba(15, 23, 42, 0.58)",
@@ -11,6 +11,34 @@ export const createOverlaysStyles = (Colors: ThemeColors) => StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 28,
+  },
+  // The booking form is a bottom-attached sheet, like the appointment detail
+  // overlay — not a floating card centred in the screen.
+  bookingModalBackdrop: {
+    backgroundColor: "rgba(35, 33, 52, 0.35)",
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  bookingModalSurface: {
+    backgroundColor: p.bgMid,
+    // Edge to edge and flush with the bottom: any side or bottom gap shows the
+    // calendar behind, including its red "now" marker, which reads as a stray
+    // red background once a sheet opens on top.
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    elevation: 6,
+    // An explicit height, not maxHeight: the form inside is flex:1, so against a
+    // bounded-but-unsized parent it would collapse to nothing.
+    height: "94%",
+    overflow: "hidden",
+    shadowColor: "#000000",
+    shadowOffset: { height: -8, width: 0 },
+    shadowOpacity: 0.16,
+    shadowRadius: 20,
+  },
+  quickSalePaymentOnly: {
+    flex: 1,
+    width: "100%",
   },
   quickSaleModalSurface: {
     backgroundColor: Colors.bg,
@@ -48,4 +76,4 @@ export const createOverlaysStyles = (Colors: ThemeColors) => StyleSheet.create({
     fontSize: 18,
     fontWeight: "900",
   }
-});
+}));
