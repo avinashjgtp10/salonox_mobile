@@ -62,13 +62,13 @@ export function StaffAttendanceGate({ children }: { children: ReactNode }) {
   useEffect(() => NetInfo.addEventListener(info => { if (info.isConnected) void refresh(); }), [refresh]);
   useAppForeground(() => { setNow(new Date()); void refresh(); });
 
-  const punch = useCallback(async (kind: "checkIn" | "checkOut" | "startBreak", body?: StartBreakRequest, pendingAttendanceId?: string) => {
+  const punch = useCallback(async (kind: "checkIn" | "checkOut" | "startBreak", body?: StartBreakRequest, pendingAttendanceId?: string, time?: string) => {
     if (!identity || punchLock.current) throw new Error("An attendance action is already in progress.");
     punchLock.current = true; ++requestVersion.current; setRefreshing(false); setBusy(true); setError(null);
     try {
       let next: StaffSelfAttendance;
       try {
-        next = kind === "startBreak" ? await staffSelfAttendanceService.startBreak(body!) : kind === "checkOut" ? await staffSelfAttendanceService.checkOut(pendingAttendanceId) : await staffSelfAttendanceService.checkIn();
+        next = kind === "startBreak" ? await staffSelfAttendanceService.startBreak(body!) : kind === "checkOut" ? await staffSelfAttendanceService.checkOut(pendingAttendanceId, time) : await staffSelfAttendanceService.checkIn(time);
       } catch (failure) {
         // The server can save a punch after the app stops waiting (timeout, dropped
         // response). A retry then fails with "You are already working", so ask the
@@ -111,7 +111,7 @@ export function StaffAttendanceGate({ children }: { children: ReactNode }) {
   // An unknown attendance state is not evidence that a check-in is required.
   const checkingAttendance = locked && !state && !error;
   return (
-    <StaffAttendanceContext.Provider value={{ state, record, refresh, checkIn: () => punch("checkIn"), startBreak: body => punch("startBreak", body), checkOut: pendingAttendanceId => punch("checkOut", undefined, pendingAttendanceId), bulkCheckOut, busy, error, refreshing }}>
+    <StaffAttendanceContext.Provider value={{ state, record, refresh, checkIn: time => punch("checkIn", undefined, undefined, time), startBreak: body => punch("startBreak", body), checkOut: (pendingAttendanceId, time) => punch("checkOut", undefined, pendingAttendanceId, time), bulkCheckOut, busy, error, refreshing }}>
       {children}
       {enabled && <StaffCheckoutReminder key={identity} state={state} refresh={refresh} busy={busy} unavailable={!!error || locked} />}
       {checkingAttendance ? (
@@ -124,7 +124,7 @@ export function StaffAttendanceGate({ children }: { children: ReactNode }) {
           remains locked until the staff member punches in. */}
       <Modal visible={locked && !checkingAttendance} animationType="fade" transparent onRequestClose={() => {}}>
         <StaffCheckInOverlay state={state} busy={busy} refreshing={refreshing} error={error}
-          onCheckIn={() => void punch("checkIn").catch(() => undefined)} onRetry={() => void refresh()}
+          onCheckIn={time => void punch("checkIn", undefined, undefined, time).catch(() => undefined)} onRetry={() => void refresh()}
           onSignOut={() => void signOut().catch(failure => setError(getApiErrorMessage(failure)))} />
       </Modal>
     </StaffAttendanceContext.Provider>

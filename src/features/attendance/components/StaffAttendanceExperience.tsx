@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { StaffTimeField } from "@/features/staff/components/StaffTimeField";
 import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
@@ -21,6 +22,18 @@ import { AttendanceBreakModal } from "./AttendanceBreakModal";
 import { useStaffSelfAttendance } from "./StaffSelfAttendanceContext";
 import { AttendancePunchLocations } from "./AttendancePunchLocations";
 
+function punchClock(value: Date) {
+  return [value.getHours(), value.getMinutes()].map(n => String(n).padStart(2, "0")).join(":");
+}
+
+function selectedTime(value: string) {
+  if (!value) return undefined;
+  const date = new Date();
+  const [hour, minute] = value.split(":").map(Number);
+  date.setHours(hour, minute, 0, 0);
+  return date.toISOString();
+}
+
 /**
  * Check-in prompt shown over the staff dashboard until the staff member punches in.
  * It replaces the former full-page StaffCheckInScreen: the dashboard stays visible
@@ -29,13 +42,14 @@ import { AttendancePunchLocations } from "./AttendancePunchLocations";
  */
 export function StaffCheckInOverlay({ state, busy, refreshing, error, onCheckIn, onRetry, onSignOut }: {
   state: StaffSelfAttendance | null; busy: boolean; refreshing: boolean; error: string | null;
-  onCheckIn: () => void; onRetry: () => void; onSignOut: () => void;
+  onCheckIn: (time?: string) => void; onRetry: () => void; onSignOut: () => void;
 }) {
   const p = usePearlPalette(), ui = useSettingsStyles();
   const { user } = useAuth();
   const { bottom } = useSafeAreaInsets();
   const staff = useAppSelector(selectCurrentStaff);
   const name = (staff?.name || getUserFullName(user)).split(" ")[0];
+  const [time, setTime] = useState("");
   const hour = new Date().getHours();
   return (
     <View style={overlayStyles.root}>
@@ -55,7 +69,7 @@ export function StaffCheckInOverlay({ state, busy, refreshing, error, onCheckIn,
             </View>
           </View>
           <View style={[ui.formCard, { gap: 14 }]}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text translate style={ui.muted}>Time</Text><Text style={ui.title}>{formatAttendanceTime(new Date().toISOString())}</Text></View>
+            <StaffTimeField label="Check-in time" value={time || punchClock(new Date())} onChange={setTime} disabled={busy || refreshing} />
             <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 14 }}><Text translate style={ui.muted}>Location</Text><Text style={[ui.title, { flex: 1, textAlign: "right" }]}>{user?.businessName || "Your salon"}</Text></View>
           </View>
           <Text translate style={ui.muted}>Your location is recorded only at check-in and check-out, to confirm you’re at the salon.</Text>
@@ -64,7 +78,7 @@ export function StaffCheckInOverlay({ state, busy, refreshing, error, onCheckIn,
         </ScrollView>
         <View style={{ gap: 10, paddingTop: 14 }}>
           <SettingsButton label={state ? "Check in" : "Retry connection"} loading={busy || refreshing} disabled={!!state && !state.can_check_in}
-            onPress={state ? onCheckIn : onRetry} />
+            onPress={state ? () => onCheckIn(selectedTime(time)) : onRetry} />
           {!!error && !!state && <SettingsButton label="Retry connection" secondary onPress={onRetry} disabled={busy || refreshing} />}
           <TouchableOpacity onPress={onSignOut} disabled={busy} style={{ padding: 10, alignItems: "center" }}>
             <Text style={ui.muted}>Not {name}? <Text translate style={{ color: p.accentDeep }}>Sign out</Text></Text>
@@ -91,9 +105,10 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
   const attendance = useStaffSelfAttendance();
   const { user } = useAuth();
   const p = usePearlPalette(), ui = useSettingsStyles();
-  const [sheet, setSheet] = useState<"checkout" | "activity" | "break" | "pending" | null>(null);
+  const [sheet, setSheet] = useState<"checkin" | "checkout" | "activity" | "break" | "pending" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Success confirmation after a checkout, shown on the card the sheet closes back to.
+  const [time, setTime] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -124,8 +139,8 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
     setError(null);
     setNotice(null);
     try {
-      if (kind === "checkOut") await attendance.checkOut(pending?.attendance_id);
-      else await attendance.checkIn();
+      if (kind === "checkOut") await attendance.checkOut(pending?.attendance_id, pending ? undefined : selectedTime(time));
+      else await attendance.checkIn(onBreak ? undefined : selectedTime(time));
       setSheet(null);
     } catch (failure) { setError(staffAttendanceErrorMessage(failure)); }
   };
@@ -168,8 +183,9 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
     // Active break always wins — staff must be able to return even with pending days.
     if (onBreak) { void punch("checkIn"); return; }
     if (hasPending) { pendingList.length === 1 ? void punch("checkOut") : setSheet("pending"); return; }
+    setTime("");
     if (working) setSheet("checkout");
-    else if (state.can_check_in) void punch("checkIn");
+    else if (state.can_check_in) setSheet("checkin");
   };
   const buttonLabel = !state ? "Refresh attendance"
     : onBreak ? "Check in — return from break"
@@ -212,6 +228,11 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
       {!!(error || attendance.error) && <Text accessibilityRole="alert" style={ui.error}>{error || attendance.error}</Text>}
     </View>
 
+    <BottomSheet pearlStyle centered={false} visible={sheet === "checkin"} title="Check in" onClose={() => { if (!attendance.busy) setSheet(null); }}>
+      <StaffTimeField label="Check-in time" value={time || punchClock(new Date())} onChange={setTime} disabled={attendance.busy} />
+      {!!error && <Text style={ui.error}>{error}</Text>}
+      <SettingsButton label="Check in" loading={attendance.busy} onPress={() => void punch("checkIn")} />
+    </BottomSheet>
     {/* Multi-day pending checkout sheet */}
     <BottomSheet pearlStyle centered={false} visible={sheet === "pending"} title="Pending checkouts" onClose={() => { if (!attendance.busy) { setSheet(null); setSelectedIds(new Set()); } }}>
       <View style={{ gap: 12 }}>
@@ -261,6 +282,7 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
     <BottomSheet pearlStyle centered={false} visible={sheet === "checkout"} title="Leaving the floor?" onClose={() => { if (!attendance.busy) setSheet(null); }}>
       <View style={{ gap: 12 }}>
         {!overdue && <TouchableOpacity disabled={attendance.busy} onPress={() => setSheet("break")} style={[ui.formCard, { flexDirection: "row", alignItems: "center" }]}><Ionicons name="cafe-outline" size={24} color={p.accentDeep} /><View style={{ flex: 1, gap: 4 }}><Text translate style={ui.title}>Take a break</Text><Text translate style={ui.muted}>Pause your time and come back</Text></View><Ionicons name="chevron-forward" size={18} color={p.muted} /></TouchableOpacity>}
+        <StaffTimeField label="Check-out time" value={time || punchClock(new Date())} onChange={setTime} disabled={attendance.busy} />
         <TouchableOpacity disabled={attendance.busy} onPress={() => void punch("checkOut")} style={[ui.formCard, { flexDirection: "row", alignItems: "center" }]}><Ionicons name="log-out-outline" size={24} color={p.accentDeep} /><View style={{ flex: 1, gap: 4 }}><Text translate style={ui.title}>Done for the day</Text><Text style={ui.muted}>Final check-out · {formatAttendanceDuration(seconds)} worked</Text></View><Ionicons name="chevron-forward" size={18} color={p.muted} /></TouchableOpacity>
         {!!error && <Text style={ui.error}>{error}</Text>}
         <TouchableOpacity disabled={attendance.busy} onPress={() => setSheet(null)} style={{ alignItems: "center", padding: 12 }}><Text translate style={{ color: p.accentDeep, fontWeight: "700" }}>Cancel</Text></TouchableOpacity>
