@@ -36,6 +36,37 @@ type ClientSummaryCardProps = {
 const initialsOf = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
 
+function planDate(raw?: string | null) {
+  if (!raw) return null;
+  const date = new Date(raw.length === 10 ? raw + "T00:00:00" : raw);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function displayDate(raw?: string | null) {
+  const d = planDate(raw);
+  return d ? [d.getDate(), d.getMonth() + 1, d.getFullYear()].map(n => String(n).padStart(2, "0")).join("-") : "—";
+}
+
+function planStatus(status: string, expiry?: string | null) {
+  const label = status.trim().toLowerCase().replace(/[_-]/g, " ");
+  if (label && !["active", "ongoing", "expiring soon"].includes(label)) return label[0].toUpperCase() + label.slice(1);
+  const date = planDate(expiry);
+  if (date) {
+    const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const remaining = (day(date) - day(new Date())) / 86400000;
+    if (remaining < 0) return "Expired";
+    if (remaining <= 7) return "Expiring Soon";
+  }
+  return label === "expiring soon" ? "Expiring Soon" : "Active";
+}
+
+function PlanHeading({ name, status }: { name: string; status: string }) {
+  return <View style={s.detailRow}>
+    <Text style={[s.detailName, s.flex]}>{name}</Text>
+    <Text translate style={[s.badge, status === "Expiring Soon" && s.expiring]}>{status}</Text>
+  </View>;
+}
+
 /** The selected client's details as on the web app's client card. */
 export function ClientSummaryCard({
   compact = false,
@@ -82,7 +113,7 @@ export function ClientSummaryCard({
   ].filter(Boolean);
   const membershipCount = activeMembershipRecords.length + (loyaltyMembership ? 1 : 0);
   const membershipLabel = activeMemberships.length ? activeMemberships.join(", ") : membership || "N/A";
-  const activePackageRecords = (metrics?.packages ?? []).filter((pkg) => pkg.status.trim().toLowerCase() === "active");
+  const activePackageRecords = (metrics?.packages ?? []).filter((pkg) => ["Active", "Expiring Soon"].includes(planStatus(pkg.status, pkg.expiryDate)));
 
   // Which detail popover is open (like the web client card's (i) hover).
   const [detail, setDetail] = useState<"package" | "membership" | null>(null);
@@ -97,17 +128,13 @@ export function ClientSummaryCard({
   // A stat with an (i) button that opens its details overlay, for package /
   // membership — the mobile twin of the web card's hover popover.
   const statWithInfo = (label: string, count: number, value: string, onInfo: () => void, wide = false) => (
-    <View key={label} style={[s.stat, wide && s.statWide]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} details`} onPress={onInfo} key={label} style={[s.stat, wide && s.statWide]}>
       <View style={s.statLabelRow}>
         <Text translate numberOfLines={1} style={s.label}>{count > 1 ? `${label} (${count})` : label}</Text>
-        {count > 0 ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${label} details`} hitSlop={8} onPress={onInfo}>
-            <Ionicons name="information-circle-outline" size={15} color={c.plum} />
-          </Pressable>
-        ) : null}
+        <Ionicons name="information-circle-outline" size={15} color={c.plum} />
       </View>
       <Text numberOfLines={2} style={[s.value, s.blue]}>{value}</Text>
-    </View>
+    </Pressable>
   );
 
   const detailRow = (rowLabel: string, rowValue: string) => (
@@ -154,10 +181,10 @@ export function ClientSummaryCard({
       <View style={s.grid}>
         {pending
           ? stat("Package", "…", "blue", true)
-          : statWithInfo("Package", activePackageRecords.length, activePackageRecords.length ? activePackageRecords.map((pkg) => pkg.packageName).join(", ") : "N/A", () => setDetail("package"), true)}
+          : statWithInfo("Package", activePackageRecords.length, activePackageRecords.length ? activePackageRecords.map((pkg) => pkg.packageName).join(", ") : "N/A", () => { retry(); setDetail("package"); }, true)}
         {pending
           ? stat("Membership", "…", "blue", true)
-          : statWithInfo("Membership", membershipCount, activeMemberships.length ? membershipLabel : "N/A", () => setDetail("membership"), true)}
+          : statWithInfo("Membership", membershipCount, activeMemberships.length ? membershipLabel : "N/A", () => { retry(); setDetail("membership"); }, true)}
       </View>
 
       {error ? (
@@ -188,26 +215,37 @@ export function ClientSummaryCard({
               </Pressable>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} style={s.overlayScroll}>
-              {detail === "package" ? (
-                activePackageRecords.length ? activePackageRecords.map((pkg) => (
+              {loading ? <Text translate style={s.detailEmpty}>Loading...</Text> : error ? <Pressable onPress={retry}><Text translate style={s.error}>Could not load client details. Tap to retry.</Text></Pressable> : detail === "package" ? (
+                metrics?.packages.length ? metrics.packages.map((pkg) => (
                   <View key={pkg.id} style={s.detailGroup}>
-                    <Text style={s.detailName}>{pkg.packageName}</Text>
-                    {detailRow("Status", pkg.status || "—")}
-                    {detailRow("Purchase Date", formatAppDate(pkg.createdDate ?? null) || "—")}
-                    {detailRow("Expiry Date", formatAppDate(pkg.expiryDate ?? null) || "—")}
-                    {detailRow("Sessions", pkg.totalSessions > 0 ? `${pkg.completedSessions}/${pkg.totalSessions} used` : "Unlimited")}
+                    <PlanHeading name={pkg.packageName} status={planStatus(pkg.status, pkg.expiryDate)} />
+                    {detailRow("Purchase Date", displayDate(pkg.createdDate))}
+                    {detailRow("Expiry Date", displayDate(pkg.expiryDate))}
+                    {detailRow("Sessions", `${pkg.completedSessions} used / ${pkg.totalSessions} total`)}
                     {detailRow("Price", formatCurrency(pkg.totalAmount))}
+                    <Text translate style={s.label}>Services &amp; Usage</Text>
+                    <View style={s.serviceRow}>
+                      <Text translate style={[s.detailLabel, s.flex]}>Name</Text>
+                      <Text translate style={[s.detailLabel, s.quantity]}>Avl</Text>
+                      <Text translate style={[s.detailLabel, s.quantity]}>Usage</Text>
+                    </View>
+                    {pkg.services.map((service, index) => (
+                      <View key={index} style={s.serviceRow}>
+                        <Text style={[s.serviceName, s.flex]}>{service.serviceName}</Text>
+                        <Text style={[s.detailValue, s.quantity]}>{Math.max(0, service.totalSessions - service.completedSessions)}</Text>
+                        <Text style={[s.detailValue, s.quantity]}>{service.completedSessions}</Text>
+                      </View>
+                    ))}
                   </View>
-                )) : <Text translate style={s.detailEmpty}>No active packages.</Text>
+                )) : <Text translate style={s.detailEmpty}>No purchased packages.</Text>
               ) : (
                 membershipCount ? (
                   <>
                     {activeMembershipRecords.map((item) => (
                       <View key={item.id} style={s.detailGroup}>
-                        <Text style={s.detailName}>{item.membershipName}</Text>
-                        {detailRow("Status", item.status || "—")}
-                        {detailRow("Purchase Date", formatAppDate(item.purchasedAt ?? null) || "—")}
-                        {detailRow("Expiry Date", formatAppDate(item.expiresAt ?? null) || "—")}
+                        <PlanHeading name={item.membershipName} status={planStatus(item.status, item.expiresAt)} />
+                        {detailRow("Purchase Date", displayDate(item.purchasedAt))}
+                        {detailRow("Expiry Date", displayDate(item.expiresAt))}
                         {detailRow("Sessions", item.totalSessions > 0 ? `${item.usedSessions} used / ${item.totalSessions} total` : "Unlimited")}
                         {detailRow("Price", formatCurrency(item.pricePaid))}
                         {item.membershipWalletBalance > 0 ? detailRow("Balance Amount", formatCurrency(item.membershipWalletBalance)) : null}
@@ -216,9 +254,8 @@ export function ClientSummaryCard({
                     ))}
                     {loyaltyMembership ? (
                       <View style={s.detailGroup}>
-                        <Text style={s.detailName}>{loyaltyMembership.name || "Loyalty"}</Text>
+                        <PlanHeading name={loyaltyMembership.name || "Loyalty"} status="Active" />
                         {detailRow("Type", "Loyalty (Automatic)")}
-                        {detailRow("Status", "active")}
                         {detailRow("Current Discount", `${loyaltyMembership.discountPercent}% off`)}
                         {detailRow("Next Tier", loyaltyMembership.nextTier ? `${loyaltyMembership.nextTier.discountPercent}% at ${loyaltyMembership.nextTier.thresholdValue} visits` : "Highest tier reached")}
                       </View>
@@ -269,5 +306,10 @@ const s = themedStyles((p) => ({
   detailRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between", gap: 12 },
   detailLabel: { color: c.label, fontSize: 12, fontWeight: "600" },
   detailValue: { color: c.fg, flexShrink: 1, fontSize: 13, fontWeight: "700", textAlign: "right" },
+  serviceRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 7, borderBottomWidth: 1, borderColor: c.line },
+  serviceName: { color: c.fg, fontSize: 13 },
+  quantity: { width: 46, textAlign: "right" },
+  badge: { color: c.plum, backgroundColor: p.accentTint, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, fontSize: 12, fontWeight: "700" },
+  expiring: { color: "#754500", backgroundColor: "#FFEAB7" },
   detailEmpty: { color: c.label, fontSize: 13, paddingVertical: 8, textAlign: "center" },
 }));
