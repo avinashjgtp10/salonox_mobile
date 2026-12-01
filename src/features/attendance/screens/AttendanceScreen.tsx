@@ -1,3 +1,5 @@
+import { TeamAttendanceCorrections } from "@/features/attendance/components/TeamAttendanceCorrections";
+import { isManagerAccount } from "@/utils/staffExperience";
 import { useState } from "react";
 import {
   FlatList,
@@ -45,7 +47,7 @@ import { AttendanceActivityDetails } from "../components/AttendanceActivityDetai
 import { StaffWeeklyShiftsView } from "../components/StaffWeeklyShiftsView";
 import { useAppSelector } from "@/store/hooks";
 import { selectCurrentUser } from "@/store/user/user.slice";
-import { canManageStaffLifecycle } from "@/utils/userProfile";
+
 import { usePermissions } from "@/hooks/usePermissions";
 type CheckModalState = { mode: "checkIn" | "checkOut"; staffId: string } | null;
 const toDateValue = (key: string) => new Date(key + "T00:00:00");
@@ -71,10 +73,11 @@ export default function AttendanceScreen() {
   const { checkIn, checkOut } = useAttendanceActions();
   const currentUser = useAppSelector(selectCurrentUser);
   const { can } = usePermissions();
+  const [correcting, setCorrecting] = useState(false);
   // Owners/admins always pass; non-privileged roles need the explicit
   // `edit_attendance` permission (matches the web's granular permission map).
   const canManageAttendance =
-    Boolean(currentUser?.role) && (canManageStaffLifecycle(currentUser?.role) || can("edit_attendance"));
+    Boolean(currentUser?.role) && (["salon_owner", "admin"].includes(currentUser?.role ?? "") || (isManagerAccount(currentUser) && can("edit_attendance")));
   const [activeTab, setActiveTab] = useState<"attendance" | "shifts">("attendance");
   const [editStaffId, setEditStaffId] = useState<string | null>(null);
   const [checkModal, setCheckModal] = useState<CheckModalState>(null);
@@ -174,6 +177,8 @@ export default function AttendanceScreen() {
     avatarUrl: r.staffMember.avatarUrl,
   }));
 
+  if (correcting && canManageAttendance) return <TeamAttendanceCorrections initialDate={selectedDate} onClose={() => { setCorrecting(false); void handlePullToRefresh(); }} />;
+
   const tabBar = (
     <View style={{ flexDirection: "row", gap: 8, marginBottom: 2 }}>
       {(["attendance", "shifts"] as const).map((tab) => (
@@ -200,6 +205,7 @@ export default function AttendanceScreen() {
 
   const header = (
     <View style={{ gap: 14 }}>
+      {canManageAttendance && <TouchableOpacity accessibilityRole="button" onPress={() => setCorrecting(true)} style={{ alignSelf: "flex-start", padding: 8 }}><Text translate style={staffUi.rowTitle}>Edit staff attendance</Text></TouchableOpacity>}
       <StaffHeader
         title="Attendance"
         subtitle={selectedDateLabel}
@@ -453,23 +459,13 @@ export default function AttendanceScreen() {
                       </View>
                     ))}
                   </View>
-                  {canManageAttendance && row.staffMember.status !== "Inactive" && (row.schedule.tone !== "leave" || Boolean(record?.checkInTime || record?.checkOutTime)) ? (
+                  {action.kind !== "edit" && canManageAttendance && row.staffMember.status !== "Inactive" && (row.schedule.tone !== "leave" || Boolean(record?.checkInTime || record?.checkOutTime)) ? (
                     <TouchableOpacity
                       disabled={isStaffBusy(row.staffMember.id)}
                       onPress={() => void handlePrimaryAction(row)}
-                      style={[
-                        staffUi.icon,
-                        { width: action.kind === "edit" ? 38 : 90 },
-                      ]}
+                      style={[staffUi.icon, { width: 90 }]}
                     >
-                      {action.kind === "edit" ? (
-                        <Ionicons
-                          name="create-outline"
-                          size={18}
-                          color={pearl.accentDeep}
-                        />
-                      ) : (
-                        <Text translate
+                      <Text translate
                           style={{
                             fontSize: 12,
                             color: pearl.accentDeep,
@@ -478,10 +474,17 @@ export default function AttendanceScreen() {
                         >
                           {action.label}
                         </Text>
-                      )}
                     </TouchableOpacity>
                   ) : null}
                 </View>
+                {canManageAttendance && !!record?.id && !record.id.startsWith("staff:") && (
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={"Edit attendance times for " + row.staffMember.name}
+                    disabled={isStaffBusy(row.staffMember.id)} onPress={() => setEditStaffId(row.staffMember.id)}
+                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, borderRadius: 12, backgroundColor: pearl.accentWash }}>
+                    <Ionicons name="create-outline" size={18} color={pearl.accentDeep} />
+                    <Text translate style={{ color: pearl.accentDeep, fontWeight: "700" }}>Edit attendance times</Text>
+                  </TouchableOpacity>
+                )}
                 <AttendanceActivityDetails
                   activity={record?.activity}
                   finalCheckout={record?.checkOutTime}

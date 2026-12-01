@@ -1,3 +1,5 @@
+import { TeamAttendanceCorrections } from "@/features/attendance/components/TeamAttendanceCorrections";
+import { isManagerAccount } from "@/utils/staffExperience";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { TouchableOpacity, View } from "react-native";
@@ -32,6 +34,7 @@ export function StaffAttendanceScreen() {
   const [editing, setEditing] = useState<{ date: string; record: AttendanceRecord } | null>(null);
   const currentUser = useAppSelector(selectCurrentUser);
   const state = attendance?.state;
+  const [correcting, setCorrecting] = useState(false);
   const today = state?.today_date || state?.date || getTodayAttendanceDateKey();
   const date = selection || today;
   const staffId = state?.staff_id;
@@ -64,8 +67,11 @@ export function StaffAttendanceScreen() {
   const result = history?.revision === revision && history.start === first && history.end === last && history.staffId === staffId ? history : null;
   const error = live || !staffId ? attendance?.error : result?.error;
   const loading = live ? !!attendance?.refreshing : !result && !error;
+  const canCorrectTeam = isManagerAccount(currentUser) && currentUser?.effective_permissions?.edit_attendance === true;
+  if (correcting && canCorrectTeam) return <TeamAttendanceCorrections onClose={() => { setCorrecting(false); setRevision(n => n + 1); }} />;
   return (
     <StaffPage title="Attendance activity" refreshing={loading} onRefresh={() => setRevision(n => n + 1)}>
+      {canCorrectTeam && <TouchableOpacity accessibilityRole="button" onPress={() => setCorrecting(true)}><Text translate style={ui.title}>Edit staff attendance</Text></TouchableOpacity>}
       <DateField pearlStyle label="From date" value={date} onChange={value => {
         setSelection(value);
         if (!value || value > end) setRangeEnd("");
