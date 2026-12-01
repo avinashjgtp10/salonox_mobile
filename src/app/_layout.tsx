@@ -190,15 +190,11 @@ function AuthNavigationHandler({ onReady }: { onReady: () => void }) {
         return;
       }
 
-      if (subscriptionCheck.status === "error") {
-        onReady();
-        return;
-      }
-      if (subscriptionCheck.status !== "ready") {
+      if (subscriptionCheck.status !== "ready" && subscriptionCheck.status !== "error") {
         return;
       }
 
-      if (!subscriptionCheck.isActive) {
+      if (subscriptionCheck.status === "ready" && !subscriptionCheck.isActive) {
         // Staff can't renew: sign them out, and the login screen says why.
         // Owners and admins get the "subscription ended" screen to renew.
         if (isStaffExperienceUser(user)) {

@@ -271,7 +271,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       finishUserLogin();
       applyAuthenticatedUserAndPersistLater(withOnboardingStatus(authData.user, authData));
 
-      void syncCurrentUserProfile().catch((profileError) => {
+      await syncCurrentUserProfile().catch((profileError) => {
         logAuthEvent("login_profile_fetch_failed", {
           status: getAuthErrorStatus(profileError),
           message: getApiErrorMessage(profileError),
@@ -329,7 +329,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // Same session setup as email sign-in (the backend returns the same login response).
       finishUserLogin();
       applyAuthenticatedUserAndPersistLater(withOnboardingStatus(authData.user, authData));
-      void syncCurrentUserProfile().catch((profileError) => {
+      await syncCurrentUserProfile().catch((profileError) => {
         logAuthEvent("google_login_profile_fetch_failed", {
           status: getAuthErrorStatus(profileError),
           message: getApiErrorMessage(profileError),

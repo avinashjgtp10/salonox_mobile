@@ -6,8 +6,8 @@ export type StaffSelfAttendanceContextValue = {
   state: StaffSelfAttendance | null;
   record: AttendanceRecord | null;
   refresh: () => Promise<void>;
-  checkIn: () => Promise<void>;
-  checkOut: (pendingAttendanceId?: string) => Promise<void>;
+  checkIn: (time?: string) => Promise<void>;
+  checkOut: (pendingAttendanceId?: string, time?: string) => Promise<void>;
   bulkCheckOut: (attendanceIds: string[]) => Promise<void>;
   startBreak: (body: StartBreakRequest) => Promise<void>;
   busy: boolean;

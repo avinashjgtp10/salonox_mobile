@@ -32,7 +32,6 @@ import { useAppToast } from "@/hooks/useAppToast";
 import { ApiError, getApiErrorMessage } from "@/services/api";
 import type { AuthUser } from "@/types/auth";
 import { takeLoginNotice } from "@/utils/loginNotice";
-import { resolveLoginRoute } from "@/utils/routeResolver";
 import { isValidEmail } from "@/utils/validation";
 import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
@@ -112,7 +111,6 @@ export default function LoginScreen() {
       const authData = await signIn({ email, password: password.replace(/\s/g, "") });
       setFailedLoginAttempts(0);
       toast.showSuccess(getWelcomeMessage(authData.user));
-      router.replace(resolveLoginRoute(authData));
     } catch (loginError) {
       // Prototype wording only: drop the raw server message the auth context keeps.
       clearError();
@@ -147,7 +145,6 @@ export default function LoginScreen() {
     try {
       const authData = await signInWithGoogle();
       toast.showSuccess(getWelcomeMessage(authData.user, "Google"));
-      router.replace(resolveLoginRoute(authData));
     } catch (googleError) {
       clearError();
       if (isSsoCancelledError(googleError)) return;

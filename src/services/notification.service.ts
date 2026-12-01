@@ -66,6 +66,8 @@ const normalizeNotification = (entry: UnknownRecord): NotificationItem => {
     createdDateLabel: formatRelativeTime(createdAt),
     id: toSafeString(firstValue(entry, ["id", "_id"])),
     isRead: firstValue(entry, ["is_read", "isRead", "read"]) === true,
+    saleId: toSafeString(entry.sale_id ?? entry.saleId ?? asRecord(entry.data).sale_id ?? asRecord(entry.data).saleId) || null,
+    appointmentId: toSafeString(entry.appointment_id ?? entry.appointmentId ?? asRecord(entry.data).appointment_id ?? asRecord(entry.data).appointmentId) || null,
     referenceId: toSafeString(firstValue(entry, ["reference_id", "referenceId"])) || null,
     title: toSafeString(firstValue(entry, ["title"]), "Notification"),
     type: toSafeString(firstValue(entry, ["type"]), "general"),

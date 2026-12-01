@@ -376,7 +376,20 @@ const appendCoordinates = (
   requestBody.lng = longitude;
 };
 
+export type AttendanceTimeEdit = {
+  id: string; editor: string; edited_at: string;
+  old_in: string | null; new_in: string | null; old_out: string | null; new_out: string | null;
+};
+
 export const attendanceService = {
+  async getCorrectionRecords(date: string) {
+    const { data } = await api.get<ApiResponse<UnknownRecord[]>>("/attendance/corrections", { params: { date } });
+    return data.data.map(normalizeAttendanceRecord).filter((row): row is AttendanceRecord => row !== null);
+  },
+  async getEditHistory(id: string) {
+    const { data } = await api.get<ApiResponse<AttendanceTimeEdit[]>>(ATTENDANCE.RECORD(id) + "/edit-history");
+    return data.data;
+  },
   /**
    * Today's check-in state per staff, for hiding not-checked-in staff on the
    * Calendar (web: useStaffPresence). Never throws — on any failure presence is

@@ -42,7 +42,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { NotificationItem } from "@/types/notification";
-import { resolveNotificationRoute } from "@/utils/notificationRouting";
+import { resolveNotificationCardRoute } from "@/utils/notificationRouting";
 
 const getNotificationIconMap = (
   Colors: ThemeColors,
@@ -238,13 +238,17 @@ export default function NotificationsScreen({
     router.replace(backFallback);
   };
 
-  const handlePressNotification = (notification: NotificationItem) => {
+  const handlePressNotification = async (notification: NotificationItem) => {
     if (!notification.isRead) {
       void dispatch(markNotificationReadThunk(notification.id));
     }
 
     if (enableDeepLinks) {
-      router.push(resolveNotificationRoute(notification, routeScope));
+      try {
+        router.push(await resolveNotificationCardRoute(notification, routeScope));
+      } catch (error) {
+        appAlert.alert("Could not open invoice", error instanceof Error ? error.message : "Please try again.");
+      }
     }
   };
 
