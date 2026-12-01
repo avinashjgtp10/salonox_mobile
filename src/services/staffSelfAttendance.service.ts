@@ -41,12 +41,12 @@ export const staffSelfAttendanceService = {
     const response = await api.post<SelfAttendanceResponse>(MOBILE_STAFF.START_BREAK, body, PUNCH_CONFIG);
     return readState(response.data);
   },
-  async checkIn() {
-    const response = await api.post<SelfAttendanceResponse>(MOBILE_STAFF.CHECK_IN, toAttendanceLocationBody(await getAttendanceLocation()), PUNCH_CONFIG);
+  async checkIn(time?: string) {
+    const response = await api.post<SelfAttendanceResponse>(MOBILE_STAFF.CHECK_IN, { ...toAttendanceLocationBody(await getAttendanceLocation()), punch_time: time }, PUNCH_CONFIG);
     return readState(response.data);
   },
-  async checkOut(pendingAttendanceId?: string) {
-    const body = pendingAttendanceId ? { pending_attendance_id: pendingAttendanceId } : toAttendanceLocationBody(await getAttendanceLocation());
+  async checkOut(pendingAttendanceId?: string, time?: string) {
+    const body = pendingAttendanceId ? { pending_attendance_id: pendingAttendanceId } : { ...toAttendanceLocationBody(await getAttendanceLocation()), punch_time: time };
     const response = await api.post<SelfAttendanceResponse>(MOBILE_STAFF.CHECK_OUT, body, PUNCH_CONFIG);
     return readState(response.data);
   },
