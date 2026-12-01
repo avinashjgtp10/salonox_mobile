@@ -41,8 +41,12 @@ export default function StaffTabsLayout() {
       <StaffHomeRouteContent locked />
     </View>
   );
+  // Settings, Attendance activity, My schedule, Notifications and Profile are all
+  // routes of this one tab navigator (hidden with href: null), opened from the
+  // Settings tab. With the navigator's default "firstRoute", Back from any of them
+  // jumped to Home; "history" returns to the tab that opened them.
   return (
-    <AppTabLayout tabs={quickSale ? STAFF_QUICK_SALE_TABS : STAFF_TABS}>
+    <AppTabLayout backBehavior="history" tabs={quickSale ? STAFF_QUICK_SALE_TABS : STAFF_TABS}>
       <Tabs.Screen name={quickSale ? "appointments" : "quick-sale-action"} options={{ href: null }} />
       <Tabs.Screen name="appointment-details/[id]" options={{ href: null }} />
 
