@@ -153,7 +153,7 @@ const normalizeSalon = (salon: SalonApiItem): SalonListItem => {
     name,
     ownerId: toSafeString(salon.owner_id) || null,
     phone: toSafeString(salon.phone) || toSafeString(salon.phone_number),
-    postalCode: toSafeString(salon.postal_code),
+    postalCode: toSafeString(salon.pincode) || toSafeString(salon.postal_code),
     state: toSafeString(salon.state),
     status: toSafeString(salon.status, "Active"),
     timezone: toSafeString(salon.timezone),
@@ -222,11 +222,10 @@ export const mapSalonFormFieldsToUpdateRequest = (
   setDefined(payload, "gst_number", formFields.gstin);
   setDefined(payload, "latitude", formFields.latitude);
   setDefined(payload, "longitude", formFields.longitude);
-  setDefined(payload, "name", formFields.name);
   setDefined(payload, "phone", formFields.phone);
   setDefined(payload, "phone_number", formFields.phoneNumber);
+  setDefined(payload, "pincode", formFields.postalCode);
   setDefined(payload, "place_id", formFields.placeId);
-  setDefined(payload, "postal_code", formFields.postalCode);
   setDefined(payload, "primary_category_id", formFields.primaryCategoryId);
   setDefined(payload, "referral_source", formFields.referralSource);
   setDefined(payload, "related_category_ids", formFields.relatedCategoryIds);

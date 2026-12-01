@@ -194,7 +194,7 @@ export function ProfileScreen() {
     const canEditSalon = ["salon_owner", "admin"].includes((currentUser?.role ?? "").toLowerCase());
     if (businessNameChanged && updates.businessName && canEditSalon && activeSalon) {
       const salonResult = await dispatch(updateSalonThunk({
-        formFields: { businessName: updates.businessName, name: updates.businessName },
+        formFields: { businessName: updates.businessName },
         salonId: activeSalon.id,
       }));
       if (updateSalonThunk.rejected.match(salonResult)) {

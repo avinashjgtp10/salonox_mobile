@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, RefreshControl, View } from "react-native";
+import {
+  FlatList,
+  Keyboard,
+  RefreshControl,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 import {
   SafeAreaView,
@@ -8,6 +15,7 @@ import {
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InitialsAvatar } from "@/components/ui/InitialsAvatar";
 import { KeyboardInsetView } from "@/components/ui/KeyboardInsetView";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView";
@@ -38,6 +46,12 @@ import {
 } from "@/utils/validation";
 import { SettingsButton, SettingsHeader, useSettingsStyles } from "./SettingsUI";
 import { useTaxIdLabel } from "@/hooks/useTaxName";
+import {
+  COUNTRIES,
+  countrySearchAliases,
+  getCountryDef,
+  toCountryCode,
+} from "@/config/countries";
 
 type Field =
   | "businessName"
@@ -56,6 +70,8 @@ const ORDER: Field[] = [
   "postalCode",
   "gstin",
 ];
+// `country` is picked from a list rather than typed, so it stays out of ORDER (which drives
+// the next-field keyboard navigation and the scroll-to-first-error for text inputs).
 const EMPTY = {
   businessName: "",
   email: "",
@@ -63,6 +79,7 @@ const EMPTY = {
   address: "",
   city: "",
   postalCode: "",
+  country: "",
   gstin: "",
 };
 export default function SalonDetailsScreen() {
@@ -88,6 +105,8 @@ function SalonDetails() {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [countryPicker, setCountryPicker] = useState(false);
+  const [countryQuery, setCountryQuery] = useState("");
   const prefilled = useRef(false);
   const { bottom } = useSafeAreaInsets();
   const inputs = useRef<Record<string, TextInput | null>>({});
@@ -126,6 +145,9 @@ function SalonDetails() {
         address: salon.address,
         city: salon.city,
         postalCode: salon.postalCode,
+        // Older salons store the country as a name ("india") rather than an ISO code; keep
+        // the code so the tax wording and the picker's tick match what is saved.
+        country: toCountryCode(salon.country || salon.countryCode) ?? "",
         gstin: salon.gstin,
       });
       prefilled.current = true;
@@ -169,11 +191,11 @@ function SalonDetails() {
         formFields: {
           address: values.address.trim(),
           businessName: values.businessName.trim(),
-          name: values.businessName.trim(),
           city: values.city.trim(),
           ...(values.email.trim() ? { email: values.email.trim() } : {}),
           phone: values.phone.trim(),
           postalCode: values.postalCode.trim(),
+          ...(values.country ? { country: values.country } : {}),
           ...(values.gstin.trim() !== salon.gstin
             ? { gstin: values.gstin.trim() }
             : {}),
@@ -187,6 +209,21 @@ function SalonDetails() {
     setSuccess(result.payload.message || "Salon details saved");
     Keyboard.dismiss();
   };
+  const countryName = values.country
+    ? (getCountryDef(values.country)?.name ?? values.country)
+    : "";
+  const countryChoices = useMemo(() => {
+    const query = countryQuery.trim().toLowerCase();
+    const all = COUNTRIES.map((item) => ({
+      code: item.code,
+      name: item.name,
+      aliases: countrySearchAliases(item.code),
+    }));
+    if (!query) return all;
+    return all.filter((item) =>
+      `${item.code} ${item.name} ${item.aliases}`.toLowerCase().includes(query),
+    );
+  }, [countryQuery]);
   const field = (
     key: Field,
     label: string,
@@ -309,7 +346,7 @@ function SalonDetails() {
               <View style={ui.formCard}>
                 <Text translate style={ui.title}>Business</Text>
                 {field("businessName", "Business name *")}
-                {field("email", "Email", "email-address")}
+                {field("email", "Business Email", "email-address")}
                 {field("phone", "Phone", "phone-pad")}
               </View>
               <View style={ui.formCard}>
@@ -320,6 +357,44 @@ function SalonDetails() {
                   <View style={{ flex: 1 }}>
                     {field("postalCode", "PIN code", "number-pad")}
                   </View>
+                </View>
+                <View style={{ gap: 6 }}>
+                  <Text translate style={ui.muted}>Country</Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Country"
+                    disabled={updating}
+                    onPress={() => {
+                      Keyboard.dismiss();
+                      setCountryQuery("");
+                      setCountryPicker(true);
+                    }}
+                    style={[
+                      ui.input,
+                      { flexDirection: "row", alignItems: "center", gap: 10 },
+                    ]}
+                  >
+                    {countryName ? (
+                      <Text style={[ui.title, { flex: 1, fontWeight: "500" }]}>
+                        {countryName}
+                      </Text>
+                    ) : (
+                      <Text
+                        translate
+                        style={[
+                          ui.title,
+                          { flex: 1, fontWeight: "500", color: pearl.placeholder },
+                        ]}
+                      >
+                        Select country
+                      </Text>
+                    )}
+                    <Ionicons
+                      name="chevron-down"
+                      size={16}
+                      color={pearl.muted}
+                    />
+                  </TouchableOpacity>
                 </View>
                 <Text translate style={ui.muted}>
                   This address is used on the Settings card and bills.
@@ -334,7 +409,6 @@ function SalonDetails() {
                 <Text translate style={ui.title}>Salon information</Text>
                 {[
                   ["Status", salon.status],
-                  ["Country", salon.country],
                   ["State", salon.state],
                   ["Timezone", salon.timezone],
                 ].map(([label, value]) => (
@@ -377,6 +451,57 @@ function SalonDetails() {
             </PearlActionFooter>
           </KeyboardInsetView>
         )}
+        <BottomSheet
+          visible={countryPicker}
+          title="Country"
+          onClose={() => setCountryPicker(false)}
+          pearlStyle
+          avoidKeyboard
+          scrollable={false}
+        >
+          <View style={{ gap: 12, flexShrink: 1 }}>
+            <TextInput
+              accessibilityLabel="Search countries"
+              value={countryQuery}
+              onChangeText={setCountryQuery}
+              placeholder="Search"
+              placeholderTextColor={pearl.placeholder}
+              autoCorrect={false}
+              style={ui.input}
+            />
+            <FlatList
+              style={{ maxHeight: 350, flexShrink: 1 }}
+              keyboardShouldPersistTaps="handled"
+              data={countryChoices}
+              keyExtractor={(item) => item.code}
+              ListEmptyComponent={
+                <Text translate style={ui.muted}>No results found</Text>
+              }
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: values.country === item.code }}
+                  onPress={() => {
+                    setValues((old) => ({ ...old, country: item.code }));
+                    setError(null);
+                    setSuccess(null);
+                    setCountryPicker(false);
+                  }}
+                  style={ui.row}
+                >
+                  <Text style={[ui.title, { flex: 1 }]}>{item.name}</Text>
+                  {values.country === item.code ? (
+                    <Ionicons
+                      name="checkmark"
+                      size={20}
+                      color={pearl.accentDeep}
+                    />
+                  ) : null}
+                </TouchableOpacity>
+              )}
+            />
+          </View>
+        </BottomSheet>
       </SafeAreaView>
     </PearlBackground>
   );
