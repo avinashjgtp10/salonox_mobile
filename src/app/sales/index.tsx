@@ -776,7 +776,7 @@ const createStyles = (Colors: ThemeColors) => themedStyles((p) => ({
     padding: Spacing.lg,
   },
   sortSheet: {
-    backgroundColor: Colors.background,
+    backgroundColor: pearl.bgMid,
     borderRadius: Radius.xl,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
