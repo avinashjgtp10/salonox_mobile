@@ -18,6 +18,7 @@ import type { StaffSelfAttendance } from "@/services/staffSelfAttendance.service
 import { formatAttendanceTime, parseAttendanceDateTime } from "../utils/attendanceStatus";
 import { hasUnfinishedStaffShift } from "../utils/staffAttendanceGate";
 import { formatAttendanceDuration } from "./AttendanceActivityDetails";
+import { EditAttendanceModal } from "./EditAttendanceModal";
 import { AttendanceBreakModal } from "./AttendanceBreakModal";
 import { useStaffSelfAttendance } from "./StaffSelfAttendanceContext";
 import { AttendancePunchLocations } from "./AttendancePunchLocations";
@@ -105,7 +106,7 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
   const attendance = useStaffSelfAttendance();
   const { user } = useAuth();
   const p = usePearlPalette(), ui = useSettingsStyles();
-  const [sheet, setSheet] = useState<"checkin" | "checkout" | "activity" | "break" | "pending" | null>(null);
+  const [sheet, setSheet] = useState<"edit" | "checkin" | "checkout" | "activity" | "break" | "pending" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Success confirmation after a checkout, shown on the card the sheet closes back to.
   const [time, setTime] = useState("");
@@ -223,11 +224,15 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
       <AttendancePunchLocations record={attendance.record} />
       {overdue && !hasPending && <Text style={ui.muted}>Your shift from {state?.date} is still open. Check out before starting a new shift.</Text>}
       <SettingsButton label={buttonLabel} secondary={working && !hasPending} loading={attendance.busy} disabled={!onBreak && hasPending && !!pending?.blocked_reason && pendingList.length === 1 || (finished && !state?.can_check_in && !hasPending)} onPress={action} />
+      {attendance.record?.id && !attendance.record.id.startsWith("staff:") && <SettingsButton label="Edit attendance times" secondary disabled={attendance.busy} onPress={() => setSheet("edit")} />}
       {hasPending && !onBreak && <SettingsButton label="Refresh attendance" secondary disabled={attendance.busy || attendance.refreshing} onPress={() => void attendance.refresh()} />}
       {!!notice && !error && <Text accessibilityRole="alert" style={ui.muted}>{notice}</Text>}
       {!!(error || attendance.error) && <Text accessibilityRole="alert" style={ui.error}>{error || attendance.error}</Text>}
     </View>
 
+    {sheet === "edit" && state && <EditAttendanceModal selfEdit visible attendanceDate={state.date}
+      record={attendance.record} staffMember={{ id: state.staff_id, name: user?.fullName || "You" }}
+      onClose={() => setSheet(null)} onSaved={() => void attendance.refresh()} />}
     <BottomSheet pearlStyle centered={false} visible={sheet === "checkin"} title="Check in" onClose={() => { if (!attendance.busy) setSheet(null); }}>
       <StaffTimeField label="Check-in time" value={time || punchClock(new Date())} onChange={setTime} disabled={attendance.busy} />
       {!!error && <Text style={ui.error}>{error}</Text>}

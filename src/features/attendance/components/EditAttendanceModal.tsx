@@ -3,6 +3,9 @@ import { Text, TextInput } from "@/components/ui/AppTypography";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
+import { attendanceService, type AttendanceTimeEdit } from "@/services/attendance.service";
+import { formatAppDateTime } from "@/utils/dateTime";
+import { formatAttendanceTime } from "../utils/attendanceStatus";
 import { Radius, Spacing } from "@/theme/metrics";
 import type { StaffMember } from "@/data/teamData";
 import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
@@ -54,6 +57,12 @@ const toTimeValue = (value: string | null | undefined): TimeValue | null => {
 
   return { hour: match[1], minute: match[2], period: match[3] as "AM" | "PM" };
 };
+
+function sameClock(value: TimeValue, stored: string | null) {
+  const previous = toTimeValue(stored);
+  return previous && Number(previous.hour) === Number(value.hour) &&
+    Number(previous.minute) === Number(value.minute) && previous.period === value.period;
+}
 
 const isTimeValueComplete = (value: TimeValue) => value.hour.trim() !== "" && value.minute.trim() !== "";
 
@@ -192,6 +201,17 @@ export function EditAttendanceModal({
   const [status, setStatus] = useState<ManualAttendanceStatus>("present");
   const [checkInTime, setCheckInTime] = useState<TimeValue>(EMPTY_TIME);
   const [checkOutTime, setCheckOutTime] = useState<TimeValue>(EMPTY_TIME);
+  const [history, setHistory] = useState<AttendanceTimeEdit[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  useEffect(() => {
+    if (!visible || selfEdit || !record?.id) return;
+    let active = true;
+    setHistory(null);
+    setHistoryFailed(false);
+    attendanceService.getEditHistory(record.id).then(rows => { if (active) setHistory(rows); })
+      .catch(() => { if (active) setHistoryFailed(true); });
+    return () => { active = false; };
+  }, [visible, selfEdit, record?.id]);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -261,9 +281,9 @@ export function EditAttendanceModal({
       await updateAttendance(record.id, {
         // Omitted on a self-edit so the API recalculates the status from the
         // corrected punches instead of taking it from the staff member.
-        ...(selfEdit ? {} : { status }),
-        ...(checkInDate ? { checkInTime: checkInDate.toISOString() } : {}),
-        ...(checkOutDate ? { checkOutTime: checkOutDate.toISOString() } : {}),
+        ...(!selfEdit && status !== statusKeyToManualStatus(record.statusKey) ? { status } : {}),
+        ...(checkInDate && !sameClock(checkInTime, record.checkInTime) ? { checkInTime: checkInDate.toISOString() } : {}),
+        ...(checkOutDate && !sameClock(checkOutTime, record.checkOutTime) ? { checkOutTime: checkOutDate.toISOString() } : {}),
         notes: note.trim() || undefined,
       }, attendanceDate);
       onSaved?.();
@@ -302,7 +322,7 @@ export function EditAttendanceModal({
         </>
       }
       onClose={onClose}
-      subtitle={staffMember.name}
+      subtitle={staffMember.name + " | " + attendanceDate}
       title={isMarkMode ? "Mark Attendance" : "Edit Attendance"}
       visible={visible}
     >
@@ -335,6 +355,15 @@ export function EditAttendanceModal({
         </>
       ) : null}
 
+      {!selfEdit && record && <View style={{ gap: 6 }}>
+        <Text translate style={styles.label}>Edit history</Text>
+        {historyFailed ? <Text translate>Could not load edit history.</Text> : !history ? <Text translate>Loading...</Text> :
+          history.length ? history.map(entry => <View key={entry.id}>
+            <Text>{entry.editor} | {formatAppDateTime(entry.edited_at)}</Text>
+            {entry.old_in !== entry.new_in && <Text>Check-in: {formatAttendanceTime(entry.old_in)} to {formatAttendanceTime(entry.new_in)}</Text>}
+            {entry.old_out !== entry.new_out && <Text>Check-out: {formatAttendanceTime(entry.old_out)} to {formatAttendanceTime(entry.new_out)}</Text>}
+          </View>) : <Text translate>No time edits recorded.</Text>}
+      </View>}
       <StaffTextField
         label="Note (optional)"
         multiline
