@@ -42,6 +42,13 @@ export type AppTabItem = {
 type AppTabLayoutProps = {
   children?: ReactNode;
   tabs: AppTabItem[];
+  /**
+   * How Back behaves. React Navigation's default is "firstRoute": Back from any
+   * tab jumps to the first tab, whatever you came from. Pass "history" where
+   * screens are opened from another tab (Settings → My schedule) so Back returns
+   * to the tab that opened them instead of Home.
+   */
+  backBehavior?: "firstRoute" | "history";
 };
 
 /** Pill outline whose top edge curves down under the centre button. */
@@ -156,10 +163,11 @@ export function PearlNavigationBar({ tabs, activeName, onNavigate }: { tabs: App
   );
 }
 
-export function AppTabLayout({ children, tabs }: AppTabLayoutProps) {
+export function AppTabLayout({ children, tabs, backBehavior = "firstRoute" }: AppTabLayoutProps) {
   const p = usePearlPalette();
   return (
       <Tabs
+        backBehavior={backBehavior}
         screenOptions={{ freezeOnBlur: true, headerShown: false, sceneStyle: { backgroundColor: p.bgTop } }}
         tabBar={props => <PearlTabBar {...props} tabs={tabs} />}
       >
