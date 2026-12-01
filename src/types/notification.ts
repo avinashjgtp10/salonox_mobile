@@ -4,6 +4,8 @@ export type NotificationItem = {
   createdDateLabel: string;
   id: string;
   isRead: boolean;
+  saleId?: string | null;
+  appointmentId?: string | null;
   referenceId: string | null;
   title: string;
   type: string;

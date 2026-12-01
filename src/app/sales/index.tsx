@@ -171,6 +171,11 @@ function SalesHistoryScreenContent() {
   const [sortOption, setSortOption] = useState<SaleSortOption>("Amount (High-Low)");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const sortQuery = useMemo(() => getSortQuery(sortOption), [sortOption]);
+  const sortedSales = useMemo(() => [...sales].sort((left, right) => {
+    const amountDifference = left.total - right.total;
+    return (sortOption === "Amount (Low-High)" ? amountDifference : -amountDifference)
+      || left.id.localeCompare(right.id);
+  }), [sales, sortOption]);
 
 
   useEffect(() => {
@@ -390,7 +395,7 @@ function SalesHistoryScreenContent() {
           </View>
         }
         contentContainerStyle={styles.listContent}
-        data={sales}
+        data={sortedSales}
         initialNumToRender={8}
         keyExtractor={(item) => item.id}
         onEndReached={handleLoadMore}
@@ -765,13 +770,13 @@ const createStyles = (Colors: ThemeColors) => themedStyles((p) => ({
     paddingBottom: 0,
   },
   modalOverlay: {
-    backgroundColor: "rgba(15, 23, 32, 0.12)",
+    backgroundColor: "rgba(15, 23, 32, 0.55)",
     flex: 1,
     justifyContent: "flex-end",
     padding: Spacing.lg,
   },
   sortSheet: {
-    backgroundColor: Colors.card,
+    backgroundColor: Colors.background,
     borderRadius: Radius.xl,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,

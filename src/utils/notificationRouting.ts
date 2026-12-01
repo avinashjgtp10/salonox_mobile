@@ -1,5 +1,7 @@
 import type { Href } from "expo-router";
 
+import { appointmentService } from "@/services/appointment.service";
+import { salesService } from "@/services/sales.service";
 import type { NotificationItem } from "@/types/notification";
 
 type NotificationRouteScope = "owner" | "staff";
@@ -42,6 +44,35 @@ export const resolveNotificationRoute = (
 
   return builder ? builder(notification.referenceId) : scope === "staff" ? STAFF_FALLBACK_ROUTE : FALLBACK_ROUTE;
 };
+
+export async function resolveNotificationCardRoute(item: NotificationItem, scope: NotificationRouteScope = "owner"): Promise<Href> {
+  if (scope !== "owner" || !["payment", "sale", "payment_complete", "payment_completed"].includes(item.type.trim().toLowerCase())) {
+    return resolveNotificationRoute(item, scope);
+  }
+  let saleId = item.saleId || item.referenceId;
+  if (!saleId && item.appointmentId) {
+    const { appointment } = await appointmentService.getAppointment(item.appointmentId);
+    saleId = appointment?.saleId || (appointment ? await salesService.findSaleIdForAppointment(appointment) : null);
+  }
+  if (!saleId && item.body) {
+    const amount = item.body.match(/([\d,]+(?:\.\d{1,2})?)\s*$/)?.[1];
+    const client = item.body.split(/[—–-]/)[0].trim().toLowerCase();
+    if (amount && client && item.createdAt) {
+      const day = item.createdAt.slice(0, 10);
+      const result = await salesService.getSales({
+        startDate: day, endDate: day, limit: 100, offset: 0,
+        search: "", sort_by: "created_at", sort_order: "desc",
+      });
+      const matches = result.sales.filter((sale) =>
+        sale.clientName.trim().toLowerCase() === client &&
+        Math.abs(sale.total - Number(amount.replace(/,/g, ""))) < 0.01,
+      );
+      if (matches.length === 1) saleId = matches[0].id;
+    }
+  }
+  if (!saleId) return "/sales" as Href;
+  return `/sales/${encodeURIComponent(saleId)}` as Href;
+}
 
 export const resolveRouteFromPushData = (
   data: unknown,
