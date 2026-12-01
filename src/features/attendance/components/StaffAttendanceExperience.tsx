@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { ScrollView, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import { Ionicons } from "@expo/vector-icons";
-import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 import { Text } from "@/components/ui/AppTypography";
-import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SettingsButton, useSettingsStyles } from "@/features/settings/SettingsUI";
 import { useAuth } from "@/context/AuthContext";
@@ -23,39 +21,70 @@ import { AttendanceBreakModal } from "./AttendanceBreakModal";
 import { useStaffSelfAttendance } from "./StaffSelfAttendanceContext";
 import { AttendancePunchLocations } from "./AttendancePunchLocations";
 
-export function StaffCheckInScreen({ state, busy, refreshing, error, onCheckIn, onRetry, onSignOut }: {
+/**
+ * Check-in prompt shown over the staff dashboard until the staff member punches in.
+ * It replaces the former full-page StaffCheckInScreen: the dashboard stays visible
+ * behind it, but the backdrop still swallows touches, so the app remains locked
+ * until check-in exactly as before.
+ */
+export function StaffCheckInOverlay({ state, busy, refreshing, error, onCheckIn, onRetry, onSignOut }: {
   state: StaffSelfAttendance | null; busy: boolean; refreshing: boolean; error: string | null;
   onCheckIn: () => void; onRetry: () => void; onSignOut: () => void;
 }) {
   const p = usePearlPalette(), ui = useSettingsStyles();
   const { user } = useAuth();
+  const { bottom } = useSafeAreaInsets();
   const staff = useAppSelector(selectCurrentStaff);
   const name = (staff?.name || getUserFullName(user)).split(" ")[0];
   const hour = new Date().getHours();
-  return <PearlBackground><SafeAreaView style={{ flex: 1 }}><AppStatusBar />
-    <ScrollView contentContainerStyle={{ padding: 20, flexGrow: 1, gap: 22 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={ui.title}>Hi, {name}</Text><View style={[ui.icon, { backgroundColor: p.accentTint }]}><Text style={ui.title}>{name.slice(0, 2).toUpperCase()}</Text></View>
-      </View>
-      <View style={{ flex: 1, justifyContent: "center", gap: 20 }}>
-        <View style={{ width: 76, height: 76, borderRadius: 26, backgroundColor: p.accentWash, alignItems: "center", justifyContent: "center" }}><Ionicons name="location-outline" size={32} color={p.accentDeep} /></View>
-        <Text style={[ui.heading, { fontSize: 28, lineHeight: 36 }]}>{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {name}</Text>
-        <Text translate style={ui.body}>Check in to unlock today’s bookings and sales.</Text>
-        <View style={[ui.formCard, { gap: 18 }]}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text translate style={ui.muted}>Time</Text><Text style={ui.title}>{formatAttendanceTime(new Date().toISOString())}</Text></View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 14 }}><Text translate style={ui.muted}>Location</Text><Text style={[ui.title, { flex: 1, textAlign: "right" }]}>{user?.businessName || "Your salon"}</Text></View>
+  return (
+    <View style={overlayStyles.root}>
+      {/* Catches every touch aimed at the dashboard underneath. */}
+      <View style={overlayStyles.backdrop} />
+      <View style={[overlayStyles.sheet, { backgroundColor: p.dialog, paddingBottom: 16 + bottom }]}>
+        <ScrollView bounces={false} contentContainerStyle={{ gap: 14 }} style={{ maxHeight: 460 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: p.accentWash, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="location-outline" size={22} color={p.accentDeep} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[ui.heading, { fontSize: 19, lineHeight: 25 }]}>
+                {hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {name}
+              </Text>
+              <Text translate style={ui.muted}>Check in to unlock today’s bookings and sales.</Text>
+            </View>
+          </View>
+          <View style={[ui.formCard, { gap: 14 }]}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between" }}><Text translate style={ui.muted}>Time</Text><Text style={ui.title}>{formatAttendanceTime(new Date().toISOString())}</Text></View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 14 }}><Text translate style={ui.muted}>Location</Text><Text style={[ui.title, { flex: 1, textAlign: "right" }]}>{user?.businessName || "Your salon"}</Text></View>
+          </View>
+          <Text translate style={ui.muted}>Your location is recorded only at check-in and check-out, to confirm you’re at the salon.</Text>
+          {!!state?.blocked_reason && <Text style={ui.body}>{state.blocked_reason}</Text>}
+          {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
+        </ScrollView>
+        <View style={{ gap: 10, paddingTop: 14 }}>
+          <SettingsButton label={state ? "Check in" : "Retry connection"} loading={busy || refreshing} disabled={!!state && !state.can_check_in}
+            onPress={state ? onCheckIn : onRetry} />
+          {!!error && !!state && <SettingsButton label="Retry connection" secondary onPress={onRetry} disabled={busy || refreshing} />}
+          <TouchableOpacity onPress={onSignOut} disabled={busy} style={{ padding: 10, alignItems: "center" }}>
+            <Text style={ui.muted}>Not {name}? <Text translate style={{ color: p.accentDeep }}>Sign out</Text></Text>
+          </TouchableOpacity>
         </View>
-        <Text translate style={ui.muted}>Your location is recorded only at check-in and check-out, to confirm you’re at the salon.</Text>
-        {!!state?.blocked_reason && <Text style={ui.body}>{state.blocked_reason}</Text>}
-        {!!error && <Text accessibilityRole="alert" style={ui.error}>{error}</Text>}
-        <SettingsButton label={state ? "Check in" : "Retry connection"} loading={busy || refreshing} disabled={!!state && !state.can_check_in}
-          onPress={state ? onCheckIn : onRetry} />
-        {!!error && !!state && <SettingsButton label="Retry connection" secondary onPress={onRetry} disabled={busy || refreshing} />}
       </View>
-      <TouchableOpacity onPress={onSignOut} disabled={busy} style={{ padding: 14, alignItems: "center" }}><Text style={ui.muted}>Not {name}? <Text translate style={{ color: p.accentDeep }}>Sign out</Text></Text></TouchableOpacity>
-    </ScrollView>
-  </SafeAreaView></PearlBackground>;
+    </View>
+  );
 }
+
+const overlayStyles = StyleSheet.create({
+  root: { ...StyleSheet.absoluteFillObject, justifyContent: "flex-end" },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(17, 17, 24, 0.45)" },
+  sheet: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+  },
+});
 
 /** One attendance surface and action flow shared by staff home and the business dashboard. */
 export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) {

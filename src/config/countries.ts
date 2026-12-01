@@ -271,7 +271,7 @@ const NEUTRAL_LOCALE: CountryLocale = {
 
 // Stored salon countries are mostly ISO codes ("IN") but older rows hold names or odd
 // casing ("india", "India"); accept both so those salons don't lose their tax regime.
-function toCountryCode(value: string): string | undefined {
+export function toCountryCode(value: string): string | undefined {
   const v = value.trim();
   if (!v) return undefined;
   if (v.length === 2) return v.toUpperCase();

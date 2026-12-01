@@ -1,6 +1,6 @@
 import { pearl } from "@/components/auth/pearl/themedPearl";
 import { StaffAttendanceContext } from "./StaffSelfAttendanceContext";
-import { StaffCheckInScreen } from "./StaffAttendanceExperience";
+import { StaffCheckInOverlay } from "./StaffAttendanceExperience";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import NetInfo from "@react-native-community/netinfo";
 import { useAuth } from "@/context/AuthContext";
@@ -119,8 +119,11 @@ export function StaffAttendanceGate({ children }: { children: ReactNode }) {
           <ActivityIndicator color={pearl.accentDeep} size="large" />
         </View>
       ) : null}
-      <Modal visible={locked && !checkingAttendance} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => {}}>
-        <StaffCheckInScreen state={state} busy={busy} refreshing={refreshing} error={error}
+      {/* Transparent so the staff dashboard stays visible behind the check-in
+          prompt. The overlay's own backdrop still blocks every touch, so the app
+          remains locked until the staff member punches in. */}
+      <Modal visible={locked && !checkingAttendance} animationType="fade" transparent onRequestClose={() => {}}>
+        <StaffCheckInOverlay state={state} busy={busy} refreshing={refreshing} error={error}
           onCheckIn={() => void punch("checkIn").catch(() => undefined)} onRetry={() => void refresh()}
           onSignOut={() => void signOut().catch(failure => setError(getApiErrorMessage(failure)))} />
       </Modal>

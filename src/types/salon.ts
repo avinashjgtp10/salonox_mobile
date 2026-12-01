@@ -17,6 +17,7 @@ export type SalonApiItem = {
   owner_id?: string | number | null;
   phone?: string | null;
   phone_number?: string | null;
+  pincode?: string | number | null;
   postal_code?: string | number | null;
   salon_id?: string | number | null;
   salonId?: string | number | null;
@@ -139,7 +140,16 @@ export type CreateSalonResponse = {
 };
 
 // logo_url: "" removes the logo (owner profile picture), as the web does.
-export type UpdateSalonRequest = Partial<CreateSalonRequest> & { currency?: string; language?: string; logo_url?: string; gst_number?: string };
+// The salons table stores the PIN code as `pincode` and has no `name` column (only
+// `business_name`), so an update must never send `name` or `postal_code`: the API builds its
+// UPDATE statement from the keys it is given and fails on a column that doesn't exist.
+export type UpdateSalonRequest = Omit<Partial<CreateSalonRequest>, "name" | "postal_code"> & {
+  currency?: string;
+  language?: string;
+  logo_url?: string;
+  gst_number?: string;
+  pincode?: string;
+};
 
 export type UpdateSalonFormFields = {
   currency?: string;
@@ -153,7 +163,6 @@ export type UpdateSalonFormFields = {
   email?: string;
   latitude?: number;
   longitude?: number;
-  name?: string;
   phone?: string;
   phoneNumber?: string;
   placeId?: string;

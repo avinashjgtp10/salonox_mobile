@@ -52,7 +52,9 @@ export function StaffHomeRouteContent({ locked = false }: { locked?: boolean } =
   refreshing={refreshing} onRefresh={() => { load(true); void attendance?.refresh(); void refreshCurrentUser(); }}
   right={<View style={{flexDirection:"row",alignItems:"center",gap:10}}><LunoxHeaderButton/><TouchableOpacity accessibilityLabel="Notifications" onPress={() => router.push("/(staff)/notifications" as Href)} style={[ui.icon, { backgroundColor: p.glassStrong }]}><Ionicons name="notifications-outline" size={22} color={p.ink} /></TouchableOpacity></View>}>
   {!!error && <Text style={ui.error}>{error}</Text>}
-  <StaffAttendanceCard />
+  {/* While locked, the check-in prompt is the overlay on top of this dashboard
+      (StaffCheckInOverlay), so the card's own button would be a dimmed duplicate. */}
+  {!locked && <StaffAttendanceCard />}
   {!locked && <>
    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Text translate style={ui.title}>Today’s appointments</Text><TouchableOpacity onPress={() => router.push("/(staff)/appointments" as Href)}><Text translate style={{ color: p.accentDeep, fontSize: 13 }}>All</Text></TouchableOpacity></View>
    {!!listed.length && <View style={ui.card}>{listed.map((item,index) => <View key={item.id}>{index > 0 && <View style={{height:1,backgroundColor:p.divider,marginHorizontal:14}}/>}<StaffBookingRow embedded appointment={item} next={index === 0 && !!active.length} /></View>)}</View>}
