@@ -24,8 +24,15 @@ type EditAttendanceModalProps = {
   attendanceDate: string;
   onClose: () => void;
   record: AttendanceRecord | null;
-  staffMember: StaffMember | null;
+  // Only the id and name are read, so the staff app can pass its own identity
+  // without building a full StaffMember.
+  staffMember: Pick<StaffMember, "id" | "name"> | null;
   visible: boolean;
+  /** A staff member correcting their own punches: times only, no status picker.
+   *  Leaving `status` out of the request is deliberate — the API recalculates it
+   *  from the saved times, so staff can't mark themselves Present. */
+  selfEdit?: boolean;
+  onSaved?: () => void;
 };
 
 type TimeValue = { hour: string; minute: string; period: "AM" | "PM" };
@@ -168,12 +175,16 @@ export function EditAttendanceModal({
   record,
   staffMember,
   visible,
+  selfEdit = false,
+  onSaved,
 }: EditAttendanceModalProps) {
   const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { markAttendance, markingStaffIds, updateAttendance, updatingAttendanceIds } =
     useAttendanceActions();
-  const isMarkMode = !record;
+  // Marking a day from scratch stays an owner/admin action, so a staff member
+  // editing their own attendance always has a record to edit.
+  const isMarkMode = !record && !selfEdit;
   const isSaving = isMarkMode
     ? markingStaffIds.includes(staffMember?.id ?? "")
     : updatingAttendanceIds.includes(record?.id ?? "");
@@ -197,7 +208,7 @@ export function EditAttendanceModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, record?.id, staffMember?.id]);
 
-  if (!staffMember) {
+  if (!staffMember || (selfEdit && !record)) {
     return null;
   }
 
@@ -207,7 +218,12 @@ export function EditAttendanceModal({
     try {
       if (isMarkMode) {
         await markAttendance(staffMember.id, status, note.trim() || undefined, attendanceDate);
+        onSaved?.();
         onClose();
+        return;
+      }
+
+      if (!record) {
         return;
       }
 
@@ -243,11 +259,14 @@ export function EditAttendanceModal({
       }
 
       await updateAttendance(record.id, {
-        status,
+        // Omitted on a self-edit so the API recalculates the status from the
+        // corrected punches instead of taking it from the staff member.
+        ...(selfEdit ? {} : { status }),
         ...(checkInDate ? { checkInTime: checkInDate.toISOString() } : {}),
         ...(checkOutDate ? { checkOutTime: checkOutDate.toISOString() } : {}),
         notes: note.trim() || undefined,
       }, attendanceDate);
+      onSaved?.();
       onClose();
     } catch (thunkError) {
       const rejectValue = thunkError as Partial<AttendanceRejectValue> | undefined;
@@ -287,23 +306,27 @@ export function EditAttendanceModal({
       title={isMarkMode ? "Mark Attendance" : "Edit Attendance"}
       visible={visible}
     >
-      <Text translate style={styles.label}>Status</Text>
-      <View style={styles.statusGrid}>
-        {MANUAL_STATUS_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option.value}
-            activeOpacity={0.84}
-            onPress={() => setStatus(option.value)}
-            style={[styles.statusChip, status === option.value && styles.statusChipActive]}
-          >
-            <Text translate
-              style={[styles.statusChipText, status === option.value && styles.statusChipTextActive]}
-            >
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {!selfEdit ? (
+        <>
+          <Text translate style={styles.label}>Status</Text>
+          <View style={styles.statusGrid}>
+            {MANUAL_STATUS_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                activeOpacity={0.84}
+                onPress={() => setStatus(option.value)}
+                style={[styles.statusChip, status === option.value && styles.statusChipActive]}
+              >
+                <Text translate
+                  style={[styles.statusChipText, status === option.value && styles.statusChipTextActive]}
+                >
+                  {option.label}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      ) : null}
 
       {!isMarkMode ? (
         <>
