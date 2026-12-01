@@ -6,10 +6,14 @@ import { DateField } from "@/components/ui/DateField";
 import { StaffAttendanceCard } from "@/features/attendance/components/StaffAttendanceExperience";
 import { useStaffSelfAttendance } from "@/features/attendance/components/StaffAttendanceGate";
 import { AttendanceActivityDetails } from "@/features/attendance/components/AttendanceActivityDetails";
+import { EditAttendanceModal } from "@/features/attendance/components/EditAttendanceModal";
 import { formatAttendanceTime, getTodayAttendanceDateKey } from "@/features/attendance/utils/attendanceStatus";
 import { useSettingsStyles } from "@/features/settings/SettingsUI";
 import { attendanceService } from "@/services/attendance.service";
 import { getApiErrorMessage } from "@/services/api";
+import { useAppSelector } from "@/store/hooks";
+import { selectCurrentUser } from "@/store/user/user.slice";
+import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 import type { AttendanceRecord } from "@/types/attendance";
 import { formatAppDate } from "@/utils/dateTime";
 import { StaffPage } from "../components/StaffScreen";
@@ -19,11 +23,14 @@ type HistoryResult = { revision: number; staffId: string; start: string; end: st
 export function StaffAttendanceScreen() {
   const attendance = useStaffSelfAttendance();
   const ui = useSettingsStyles();
+  const pearl = usePearlPalette();
   const [selection, setSelection] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [history, setHistory] = useState<HistoryResult | null>(null);
+  const [editing, setEditing] = useState<{ date: string; record: AttendanceRecord } | null>(null);
+  const currentUser = useAppSelector(selectCurrentUser);
   const state = attendance?.state;
   const today = state?.today_date || state?.date || getTodayAttendanceDateKey();
   const date = selection || today;
@@ -72,7 +79,21 @@ export function StaffAttendanceScreen() {
         <Text translate style={ui.body}>Loading attendance…</Text> : days.map(day => {
           const record = live ? attendance?.record : result?.records?.find(row => row.date === day);
           return <View key={day} style={ui.formCard}>
-            <Text style={ui.title}>{formatAppDate(day)}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <Text style={[ui.title, { flex: 1 }]}>{formatAppDate(day)}</Text>
+              {/* normalizeAttendanceRecord invents a `staff:<id>` id for days with no
+                  attendance row, so a real check-in is what makes a day editable —
+                  there is no punch to correct otherwise, and PATCH needs a real id. */}
+              {record?.checkInTime && !record.id.startsWith("staff:") ? (
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit attendance times for ${formatAppDate(day)}`}
+                  onPress={() => setEditing({ date: day, record })}
+                >
+                  <Text translate style={[ui.title, { color: pearl.accentDeep }]}>Edit</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
             <Text style={ui.body}>Check-in · {record?.checkInTime ? formatAttendanceTime(record.checkInTime) : "Not checked in"}</Text>
             <Text style={ui.body}>Check-out · {record?.checkOutTime ? formatAttendanceTime(record.checkOutTime) : "Not checked out"}</Text>
             {record?.activity && <AttendanceActivityDetails activity={record.activity} finalCheckout={record.checkOutTime} />}
@@ -81,6 +102,20 @@ export function StaffAttendanceScreen() {
       {offset > 0 && <TouchableOpacity accessibilityRole="button" onPress={() => setPage(page - 1)}><Text translate style={ui.title}>Newer days</Text></TouchableOpacity>}
       {offset + days.length < count && <TouchableOpacity accessibilityRole="button" onPress={() => setPage(page + 1)}><Text translate style={ui.title}>Older days</Text></TouchableOpacity>}
       {first <= today && today <= last && <StaffAttendanceCard />}
+      <EditAttendanceModal
+        selfEdit
+        visible={!!editing}
+        attendanceDate={editing?.date ?? date}
+        record={editing?.record ?? null}
+        staffMember={staffId ? { id: staffId, name: currentUser?.fullName || "You" } : null}
+        onClose={() => setEditing(null)}
+        // The live day comes from the attendance gate and history days from the
+        // range fetch, so refresh both rather than guessing which one is showing.
+        onSaved={() => {
+          setRevision(n => n + 1);
+          void attendance?.refresh?.();
+        }}
+      />
     </StaffPage>
   );
 }
