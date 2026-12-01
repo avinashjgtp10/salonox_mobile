@@ -1,22 +1,26 @@
 {
-  "title": "What's new in SalonOX",
-  "message": "This update makes SalonOX faster and smoother, especially for salons with lots of data.",
+  "title": "SalonOX 2.0.0 is here",
+  "message": "A faster, smoother Salonox experience is ready for you.",
   "notes": [
     {
-      "title": "Faster lists",
-      "description": "Services, clients, consumables and sales now load much faster, even with large amounts of data."
+      "title": "A fresh start",
+      "description": "Meet the new and improved Salonox 2.0."
     },
     {
-      "title": "Better WhatsApp inbox",
-      "description": "Chats open on the latest message, the keyboard no longer hides your messages, and names and numbers show in full."
+      "title": "Faster every day",
+      "description": "Move through your daily work more quickly."
     },
     {
-      "title": "Clearer date filters",
-      "description": "The date range you pick, like This month or Last month, is now clearly highlighted."
+      "title": "Smoother experience",
+      "description": "Enjoy easier navigation across the app."
     },
     {
-      "title": "Password reset fixed",
-      "description": "Resetting your password after verifying the OTP now works correctly."
+      "title": "More at your fingertips",
+      "description": "Manage your salon with improved tools and clearer details."
+    },
+    {
+      "title": "Ready for what is next",
+      "description": "Keep your app updated for the latest improvements."
     }
   ]
 }
