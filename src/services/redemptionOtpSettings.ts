@@ -35,6 +35,26 @@ async function readRow() {
   return (response.data.data ?? []).find((item) => item.key === KEY);
 }
 
+// The row holds one more switch than this app shows: `rewardPoints`, which only
+// the web offers. The web and the server both read a missing field as OFF, so
+// rebuilding the JSON from our two switches alone would silently turn Reward
+// Points OTP off every time a toggle is saved from here. Keep whatever else the
+// row carries and write our two fields over it.
+const storedFields = (raw: unknown): Record<string, unknown> => {
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try { parsed = JSON.parse(raw); } catch { return {}; }
+  }
+  const record = (parsed ?? {}) as Record<string, unknown>;
+  // Legacy single switch ({ enabled: true }) meant every kind was on — expand it
+  // the same way the web and the server do, so saving here doesn't demote the
+  // kinds this app has no toggle for.
+  if (record.package === undefined && record.membership === undefined) {
+    return record.enabled === true ? { package: true, membership: true, rewardPoints: true } : {};
+  }
+  return record;
+};
+
 // Last known value, so a checkout right after the toggle changes is already in step.
 let cached: RedemptionOtpConfig = DEFAULTS;
 const listeners = new Set<(value: RedemptionOtpConfig) => void>();
@@ -55,12 +75,16 @@ export const redemptionOtpSettingsService = {
     return value;
   },
 
-  async save(next: RedemptionOtpConfig) {
+  // Takes only the switches that changed. The rest come from the row as it is on
+  // the server, so a toggle can never write back a stale value for the other
+  // switch — the two work independently even if the sheet is tapped before the
+  // first read lands.
+  async save(patch: Partial<RedemptionOtpConfig>) {
     const row = await readRow();
-    const value = JSON.stringify(next);
+    const value = JSON.stringify({ ...storedFields(row?.value), ...patch });
     if (row) await api.put(`/settings/${encodeURIComponent(row.id)}`, { key: KEY, value });
     else await api.post("/settings", { key: KEY, value, description: "Require a WhatsApp OTP before redeeming a package or membership" });
-    publish(next);
+    publish(parse(value));
   },
 };
 
@@ -77,10 +101,10 @@ export function useRedemptionOtpConfig() {
 
   const toggle = useCallback(async (field: keyof RedemptionOtpConfig) => {
     const previous = cached;
-    const next = { ...previous, [field]: !previous[field] };
-    publish(next);
+    const value = !previous[field];
+    publish({ ...previous, [field]: value });
     try {
-      await redemptionOtpSettingsService.save(next);
+      await redemptionOtpSettingsService.save({ [field]: value });
     } catch (error) {
       publish(previous);
       throw error;
