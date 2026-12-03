@@ -1,6 +1,9 @@
 import { pearl } from "@/components/auth/pearl/themedPearl";
 import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { useRegionalPreferences } from "@/localization/preferences";
+import { useAuth } from "@/context/AuthContext";
+import { useBlockScreenCapture } from "@/hooks/useBlockScreenCapture";
+import { isStaffExperienceUser } from "@/utils/routeResolver";
 import { AppBackButton } from "@/components/ui/AppBackButton";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
@@ -59,6 +62,9 @@ type StaffAppointmentItems = { appointment: AppointmentListItem; items: Appointm
 export function StaffRevenueItemsScreen() {
   "use no memo";
   useRegionalPreferences();
+  // Per-invoice amounts behind My revenue: same protection as the summary.
+  const { user: captureUser } = useAuth();
+  useBlockScreenCapture(isStaffExperienceUser(captureUser), "staff-revenue-items");
   const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { width } = useWindowDimensions();

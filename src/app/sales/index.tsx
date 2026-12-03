@@ -5,6 +5,8 @@ import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { pearl } from "@/components/auth/pearl/themedPearl";
 import { StatusPill, Tile } from "@/components/pearl/ui";
 import { useClientPrivacy } from "@/hooks/useClientPrivacy";
+import { useAuth } from "@/context/AuthContext";
+import { canManageInvoices } from "@/utils/staffAccess";
 import type { PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { AppBackButton } from "@/components/ui/AppBackButton";
 import { RefreshViewport } from "@/components/ui/RefreshViewport";
@@ -70,11 +72,11 @@ function getRejectedMessage(payload: unknown, fallback: string) {
   return fallback;
 }
 
-function SaleCard({ isDeleting, onDelete, sale, first, last }: { isDeleting: boolean; onDelete: () => void; sale: SaleListItem; first: boolean; last: boolean }) {
+function SaleCard({ canDelete, isDeleting, onDelete, sale, first, last }: { canDelete: boolean; isDeleting: boolean; onDelete: () => void; sale: SaleListItem; first: boolean; last: boolean }) {
   "use no memo";
   useRegionalPreferences();
  const { clientName } = useClientPrivacy();
- return <TouchableOpacity accessibilityRole="button" accessibilityHint="Opens invoice details. Long press for delete options." activeOpacity={0.84} onPress={() => router.push(('/sales/' + sale.id) as Href)} onLongPress={onDelete} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, backgroundColor: pearl.glass, borderBottomWidth: last ? 0 : 1, borderBottomColor: pearl.divider, borderTopLeftRadius: first ? 22 : 0, borderTopRightRadius: first ? 22 : 0, borderBottomLeftRadius: last ? 22 : 0, borderBottomRightRadius: last ? 22 : 0 }}>
+ return <TouchableOpacity accessibilityRole="button" accessibilityHint={canDelete ? "Opens invoice details. Long press for delete options." : "Opens invoice details."} activeOpacity={0.84} onPress={() => router.push(('/sales/' + sale.id) as Href)} onLongPress={canDelete ? onDelete : undefined} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, backgroundColor: pearl.glass, borderBottomWidth: last ? 0 : 1, borderBottomColor: pearl.divider, borderTopLeftRadius: first ? 22 : 0, borderTopRightRadius: first ? 22 : 0, borderBottomLeftRadius: last ? 22 : 0, borderBottomRightRadius: last ? 22 : 0 }}>
   <Tile icon="note" tone="rose" size={40} /><View style={{ flex: 1, minWidth: 0 }}><Text style={{ fontSize: 14, fontWeight: "700", color: pearl.ink }}>{formatInvoiceNumber(sale.receiptNumber) ?? "Invoice"} {"\u00b7"} {clientName(sale.clientName)}</Text><Text style={{ fontSize: 12, color: pearl.muted, marginTop: 3 }}>{sale.paymentMethod} {"\u00b7"} {sale.createdDateLabel}</Text></View>
   <View style={{ alignItems: "flex-end", gap: 4 }}>{isDeleting ? <ActivityIndicator color={pearl.accent} /> : <><Text style={{ color: pearl.ink, fontSize: 14, fontWeight: "700" }}>{formatCurrency(sale.total)}</Text><StatusPill label={sale.status === "completed" ? "Paid" : sale.status} tone={sale.status === "completed" ? "success" : sale.status === "cancelled" ? "danger" : "warning"} /></>}</View>
  </TouchableOpacity>;
@@ -153,6 +155,11 @@ function SalesHistoryScreenContent() {
   const dispatch = useAppDispatch();
   const toast = useAppToast();
   const insets = useSafeAreaInsets();
+  // Deleting a paid invoice is owner/admin work (a manager needs create_sales).
+  // The backend gates DELETE /sales/:id on create_sales alone, which every
+  // billing staff member also holds, so the restriction has to be made here too.
+  const { user } = useAuth();
+  const canManage = canManageInvoices(user);
   const sales = useAppSelector(selectSales);
   const salesError = useAppSelector(selectSalesListError);
   const salesLoading = useAppSelector(selectSalesListLoading);
@@ -409,7 +416,7 @@ function SalesHistoryScreenContent() {
           />
         }
         renderItem={({ item, index }) => (
-          <SaleCard first={index === 0} last={index === sales.length - 1}
+          <SaleCard canDelete={canManage} first={index === 0} last={index === sales.length - 1}
             isDeleting={deletingSaleIds.includes(item.id)}
             onDelete={() => handleDeleteSale(item)}
             sale={item}

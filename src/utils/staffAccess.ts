@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/types/auth";
 import { isStaffExperienceUser } from "@/utils/routeResolver";
+import { isManagerAccount } from "@/utils/staffExperience";
 import type { NotificationItem } from "@/types/notification";
 import { hasCustomPermission } from "@/utils/permissions";
 
@@ -22,6 +23,24 @@ export const canReceivePush = (user: AuthUser | null | undefined, data: unknown)
 // Calendar Quick Sale follows the backend-resolved web permission map.
 export const canUseStaffQuickSale = (user: AuthUser | null | undefined) =>
   Boolean(user && isStaffExperienceUser(user) && hasCustomPermission(user, "view_calendar") && hasCustomPermission(user, "create_sales"));
+
+/**
+ * Receipts — viewing, printing, sharing, sending to WhatsApp — are owner/admin
+ * work. A manager reaches them with `view_sales`. A staff member who bills
+ * through Quick Sale does not: they finish on the sale-complete screen, which
+ * already withholds the receipt actions from them.
+ */
+export const canAccessReceipts = (user: AuthUser | null | undefined) =>
+  Boolean(user && (!isStaffExperienceUser(user) || (isManagerAccount(user) && hasCustomPermission(user, "view_sales"))));
+
+/**
+ * Changing or removing a paid invoice. Owner/admin always; a manager needs
+ * `create_sales`, the key the backend itself enforces on PATCH and DELETE
+ * /sales/:id. Note that key is also what Quick Sale needs, so the server alone
+ * cannot tell a billing staff member from a manager here — see canAccessReceipts.
+ */
+export const canManageInvoices = (user: AuthUser | null | undefined) =>
+  Boolean(user && (!isStaffExperienceUser(user) || (isManagerAccount(user) && hasCustomPermission(user, "create_sales"))));
 
 // There is deliberately no client-side write ban for staff accounts here any
 // more. What a staff member may change is decided by their permission toggles,
