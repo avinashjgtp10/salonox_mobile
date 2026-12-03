@@ -229,7 +229,7 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
       {/* Applying for leave belongs with check-in / break / check-out: it is the
           same decision about today's shift, so it sits in this group rather than
           in Settings. The screen itself shows the member's own requests too. */}
-      <SettingsButton label="Apply for leave" secondary onPress={() => router.push("/(staff)/leaves" as Href)} />
+      <SettingsButton label="Apply for leave" secondary onPress={() => router.push("/my-leaves" as Href)} />
       {hasPending && !onBreak && <SettingsButton label="Refresh attendance" secondary disabled={attendance.busy || attendance.refreshing} onPress={() => void attendance.refresh()} />}
       {!!notice && !error && <Text accessibilityRole="alert" style={ui.muted}>{notice}</Text>}
       {!!(error || attendance.error) && <Text accessibilityRole="alert" style={ui.error}>{error || attendance.error}</Text>}

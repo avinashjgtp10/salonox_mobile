@@ -236,7 +236,7 @@ export function MyLeavesScreen() {
               <TouchableOpacity
                 accessibilityRole="button"
                 activeOpacity={0.88}
-                onPress={() => router.push("/(staff)/apply-leave" as Href)}
+                onPress={() => router.push("/apply-leave" as Href)}
                 style={styles.applyCard}
               >
                 <View style={styles.applyIcon}>
@@ -278,7 +278,8 @@ export function MyLeavesScreen() {
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   safeArea: { flex: 1 },
-  content: { gap: 10, padding: 16, paddingBottom: 140 },
+  // A root route, so there is no floating tab bar to clear.
+  content: { gap: 10, padding: 16, paddingBottom: 36 },
   header: { gap: 12 },
   applyCard: {
     alignItems: "center",
