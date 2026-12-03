@@ -26,7 +26,6 @@ import { isNetworkOnline, markNetworkOnline, setNetworkSnapshot, waitForNetworkO
 import { notificationDeviceStorage } from "@/services/notificationDeviceStorage";
 import { notifySessionInvalidated } from "@/services/sessionInvalidation";
 import { tokenStorage } from "@/services/tokenStorage";
-import { isStaffBusinessWrite } from "@/utils/staffAccess";
 import { renewBranchAccess } from "@/services/connectedBranches.service";
 import { forwardRequestCancellation } from "./requestCancellation";
 import type { ApiResponse, RefreshTokenResponseData } from "@/types/auth";
@@ -511,13 +510,12 @@ api.interceptors.request.use(async (config) => {
     throw createLogoutCancellation();
   }
 
-  if (!["get", "head", "options"].includes(config.method ?? "get")) {
-    const storedUser = await tokenStorage.getStoredUser();
-    if (isStaffBusinessWrite(storedUser, config.method ?? "get", requestUrl)) {
-      throw new ApiError("Staff accounts have read-only access.", 403);
-    }
-  }
-
+  // No client-side write ban for staff accounts: what a staff member may change
+  // is decided by their permission toggles, which the backend enforces with
+  // requirePermission() on each endpoint. The blanket deny that used to live
+  // here ("Staff accounts have read-only access.") rejected every staff write
+  // before it left the device, so a permission the owner had granted — applying
+  // for leave, for one — could never take effect.
   const logoutAbortController = new AbortController();
   const retryConfig = config as RetryableRequestConfig;
   retryConfig._callerSignal = config.signal;
