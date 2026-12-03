@@ -493,7 +493,12 @@ function AppShell() {
                   animation: "slide_from_right",
                   contentStyle: { backgroundColor: colors.bg },
                   headerShown: false,
-                  navigationBarColor: colors.bg,
+                  // No navigationBarColor: react-native-screens applies it with
+                  // the deprecated Window.setNavigationBarColor, which Android
+                  // 15 ignores under edge-to-edge and Play Console flags. The
+                  // band behind the buttons is drawn by
+                  // AndroidNavigationBarScrim, and the button icon contrast by
+                  // NavigationBar.setStyle in ThemeProvider.
                 }}
               >
                 <Stack.Screen name="login" />

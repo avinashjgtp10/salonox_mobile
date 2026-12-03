@@ -145,6 +145,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       "expo-router",
+      [
+        // R8 is off by default in the Expo Android template, so every release
+        // AAB shipped unobfuscated and Play Console reported "DEX code
+        // optimization is below our threshold — Obfuscation (1%)". Turning
+        // minify on lets R8 shrink and rename the app and its libraries.
+        // Resource shrinking is deliberately left off: it strips drawables
+        // that are only reached by name (notification and launcher icons),
+        // and it is not what the Play warning measures.
+        "expo-build-properties",
+        {
+          android: {
+            enableMinifyInReleaseBuilds: true,
+          },
+        },
+      ],
       ["expo-camera", { cameraPermission: "Allow SalonOX to scan product barcodes and recognize product packaging for inventory audits.", recordAudioAndroid: false }],
       ["expo-secure-store", { configureAndroidBackup: true, faceIDPermission: false }],
       "./plugins/with-launcher-logo-padding",
