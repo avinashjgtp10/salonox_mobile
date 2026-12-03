@@ -2,7 +2,7 @@ import { paymentMethodLabel } from "@/utils/paymentMethodLabel";
 import type { RedemptionPricingFlags } from "@/features/quickSale/hooks/useRedemptions";
 import type { DiscountApplyTarget } from "@/features/quickSale/components/checkout/types";
 import { toDiscountScope } from "@/features/quickSale/utils/discountScope";
-import { itemTimeDate } from "./itemTime";
+import { itemTimeDate, localItemTime } from "./itemTime";
 import type {
   CartItem,
   PendingCheckoutPayment,
@@ -102,6 +102,13 @@ export const buildAppointmentPayload = ({
     : null;
   const startDate = slotDate && !Number.isNaN(slotDate.getTime()) ? slotDate : new Date();
   const endDate = new Date(startDate.getTime() + durationMinutes * 60_000);
+  // A service row carries its start twice, exactly as the web app writes it and
+  // as product/package/membership rows below already do: `time` is the bare
+  // "HH:MM" wall clock, `start_time` the ISO instant. Quick Sale used to put the
+  // ISO in `time`, which the app read back fine but the Web Calendar did not:
+  // it positions a chip from min(services[].time) split on ":", so an ISO gave
+  // NaN and the appointment showed in an unrelated slot.
+  const slotWallTime = `${String(startDate.getHours()).padStart(2, "0")}:${String(startDate.getMinutes()).padStart(2, "0")}`;
   const serviceItems = cartItems.filter((item) => item.itemType === "service");
   const packageItems = cartItems.filter((item) => item.itemType === "package");
   const productItems = cartItems.filter((item) => item.itemType === "product");
@@ -153,7 +160,8 @@ export const buildAppointmentPayload = ({
       service_id: item.itemId,
       staff_id: item.staffId ?? undefined,
       staff_name: item.staffName,
-      time: itemTimeDate(item.startTime, startDate).toISOString(),
+      start_time: itemTimeDate(item.startTime, startDate).toISOString(),
+      time: localItemTime(item.startTime) ?? slotWallTime,
       total: Math.max(0, item.unitPrice * getCartItemBillableQuantity(item) - item.discountAmount),
     })),
     membership_items: membershipItems.map((item) => ({
