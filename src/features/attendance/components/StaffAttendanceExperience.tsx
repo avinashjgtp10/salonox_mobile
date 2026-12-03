@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { router, type Href } from "expo-router";
 import { StaffTimeField } from "@/features/staff/components/StaffTimeField";
 import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -225,6 +226,10 @@ export function StaffAttendanceCard({ compact = false }: { compact?: boolean }) 
       {overdue && !hasPending && <Text style={ui.muted}>Your shift from {state?.date} is still open. Check out before starting a new shift.</Text>}
       <SettingsButton label={buttonLabel} secondary={working && !hasPending} loading={attendance.busy} disabled={!onBreak && hasPending && !!pending?.blocked_reason && pendingList.length === 1 || (finished && !state?.can_check_in && !hasPending)} onPress={action} />
       {attendance.record?.id && !attendance.record.id.startsWith("staff:") && <SettingsButton label="Edit attendance times" secondary disabled={attendance.busy} onPress={() => setSheet("edit")} />}
+      {/* Applying for leave belongs with check-in / break / check-out: it is the
+          same decision about today's shift, so it sits in this group rather than
+          in Settings. The screen itself shows the member's own requests too. */}
+      <SettingsButton label="Apply for leave" secondary onPress={() => router.push("/(staff)/leaves" as Href)} />
       {hasPending && !onBreak && <SettingsButton label="Refresh attendance" secondary disabled={attendance.busy || attendance.refreshing} onPress={() => void attendance.refresh()} />}
       {!!notice && !error && <Text accessibilityRole="alert" style={ui.muted}>{notice}</Text>}
       {!!(error || attendance.error) && <Text accessibilityRole="alert" style={ui.error}>{error || attendance.error}</Text>}

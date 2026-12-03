@@ -7,7 +7,7 @@ import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from "@reac
 import { LinearGradient } from "expo-linear-gradient";
 import { router, Tabs, type Href } from "expo-router";
 import { type ReactNode, useContext, useEffect, useMemo, useState } from "react";
-import { Image, type LayoutChangeEvent, Platform, Pressable, View } from "react-native";
+import { Image, type LayoutChangeEvent, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from "react-native-svg";
 
@@ -66,8 +66,16 @@ function barPath(w: number, notch: boolean) {
 
 function PearlTabBar({ state, descriptors, navigation, tabs }: BottomTabBarProps & { tabs: AppTabItem[] }) {
   const reportHeight = useContext(BottomTabBarHeightCallbackContext);
-  useEffect(() => { reportHeight?.(BAR_H + LIFT); }, [reportHeight]);
+  // The pill floats over the screen rather than reserving space, so a route with
+  // its own pinned footer (a full-screen form) sets `tabBarStyle: { display:
+  // "none" }` to take it away — React Navigation's own convention, which this
+  // custom bar has to honour itself.
+  const focused = state.routes[state.index];
+  const focusedBarStyle = (focused ? descriptors[focused.key]?.options.tabBarStyle : undefined) as StyleProp<ViewStyle>;
+  const hidden = StyleSheet.flatten(focusedBarStyle)?.display === "none";
+  useEffect(() => { reportHeight?.(hidden ? 0 : BAR_H + LIFT); }, [hidden, reportHeight]);
   const visible = state.routes.filter((route) => tabs.some((tab) => tab.name === route.name)).map((route) => { const tab = tabs.find((item) => item.name === route.name)!; return { ...tab, title: descriptors[route.key]?.options.title ?? tab.title }; });
+  if (hidden) return null;
   return <PearlNavigationBar tabs={visible} activeName={state.routes[state.index]?.name} onNavigate={(name) => { const route = state.routes.find((item) => item.name === name); if (!route) return; const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true }); if (state.routes[state.index]?.name !== name && !event.defaultPrevented) navigation.navigate(name, route.params); }} />;
 }
 

@@ -52,6 +52,10 @@ export default function StaffTabsLayout() {
 
       <Tabs.Screen name="attendance" options={{ href: null }} />
       <Tabs.Screen name="schedule" options={{ href: null }} />
+      <Tabs.Screen name="leaves" options={{ href: null }} />
+      {/* A full-screen form with its own pinned footer, so the floating pill
+          bar would sit on top of the Submit button. */}
+      <Tabs.Screen name="apply-leave" options={{ href: null, tabBarStyle: { display: "none" } }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="revenue-items" options={{ href: null }} />

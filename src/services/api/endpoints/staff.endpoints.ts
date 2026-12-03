@@ -18,6 +18,10 @@ export const STAFF = {
 
   LEAVE: (staffId: string, recordId: string) => `/staff/${staffId}/leaves/${recordId}`,
   LEAVES: (staffId: string) => `/staff/${staffId}/leaves`,
+  // Every leave of the salon's staff, read by Leave Management and the Staff
+  // Leave Report. A literal segment, so the backend matches it ahead of the
+  // /:staffId routes.
+  LEAVES_REPORT: "/staff/leaves/report",
 
   BLOCKED_TIME: (staffId: string, recordId: string) =>
     `/staff/${staffId}/blocked-times/${recordId}`,
