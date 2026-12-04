@@ -109,7 +109,10 @@ export function PasswordRecoveryScaffold({
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
     >
-      <StatusBar barStyle={colors.statusBarStyle} backgroundColor={colors.bgGradientStart} />
+      {/* No backgroundColor: that prop calls Window.setStatusBarColor, which
+          Android 15 deprecated and Play Console flags. Under edge-to-edge it
+          was ignored anyway — the gradient behind already paints the bar. */}
+      <StatusBar barStyle={colors.statusBarStyle} />
 
       <View pointerEvents="none" style={styles.blurContainer}>
         <LinearGradient

@@ -1,5 +1,8 @@
 import { pearl } from "@/components/auth/pearl/themedPearl";
 import { useRegionalPreferences } from "@/localization/preferences";
+import { useAuth } from "@/context/AuthContext";
+import { useBlockScreenCapture } from "@/hooks/useBlockScreenCapture";
+import { isStaffExperienceUser } from "@/utils/routeResolver";
 import { ActivityIndicator } from "@/components/ui/AppActivityIndicator";
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
 import { Text } from "@/components/ui/AppTypography";
@@ -59,6 +62,9 @@ const revenueErrorMessage = (failure: unknown) => {
 export function StaffRevenueScreen() {
   "use no memo";
   useRegionalPreferences();
+  // Own earnings figures: no screenshot or screen recording off this page.
+  const { user: captureUser } = useAuth();
+  useBlockScreenCapture(isStaffExperienceUser(captureUser), "staff-revenue");
   const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
   const { width } = useWindowDimensions();

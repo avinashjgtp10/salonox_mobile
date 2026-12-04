@@ -339,6 +339,13 @@ export type CreateAppointmentRequest = {
     service_id: string;
     staff_id?: string | null;
     staff_name?: string | null;
+    // The row's own start, in the two shapes every other item kind uses and the
+    // web app writes: `time` is a bare "HH:MM" wall clock, `start_time` the full
+    // ISO instant. Never put an ISO in `time` — the web calendar positions a
+    // chip with min(services[].time) split on ":", so an ISO there makes it
+    // NaN and the appointment lands in an unrelated slot (scrum: app-created
+    // appointments in the wrong Web Calendar slot).
+    start_time?: string | null;
     time?: string | null;
     total?: number;
   }[];

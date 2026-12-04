@@ -45,6 +45,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { EMAIL_INVALID_MESSAGE, isValidEmail } from "@/utils/validation";
 import { splitFullName } from "@/utils/name";
+import { phoneNumberLiveError } from "@/utils/phoneNumber";
 import { useValidationScroll } from "@/hooks/useValidationScroll";
 import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
@@ -420,7 +421,7 @@ export default function NewClientScreen() {
                 onSubmitEditing={() => emailInput.current?.focus()}
                 country={phoneCountry}
                 disabled={isSubmitting}
-                error={fieldErrors.phone}
+                error={fieldErrors.phone ?? phoneNumberLiveError(phone, phoneCountry) ?? undefined}
                 onChange={(value) => {
                   setPhone(value);
                   setFieldErrors((current) => ({ ...current, phone: undefined }));

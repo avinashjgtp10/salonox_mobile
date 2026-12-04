@@ -7,6 +7,7 @@ import { Text, TextInput } from "@/components/ui/AppTypography";
 import { DateField } from "@/components/ui/DateField";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Spacing } from "@/theme/metrics";
+import { phoneNumberLiveError } from "@/utils/phoneNumber";
 import { CLIENT_SOURCES } from "@/features/clients/constants/clientSources";
 import { LinearGradient } from "expo-linear-gradient";
 import type { CountryCode } from "libphonenumber-js";
@@ -72,6 +73,10 @@ export function ClientSheetFields({
 }: ClientSheetFieldsProps) {
   const Colors = usePearlColors(true);
   const styles = useMemo(() => createStyles(Colors), [Colors]);
+  // The caller's error wins once it has one; until then the phone field checks
+  // itself as the number is typed, so an over-long number is reported on the
+  // keystroke rather than on Save.
+  const phoneError = errors.phone ?? phoneNumberLiveError(values.phone, values.phoneCountry) ?? undefined;
 
   return (
     <>
@@ -102,13 +107,13 @@ export function ClientSheetFields({
         </ValidatedField>
       </View>
 
-      <ValidatedField error={errors.phone} showMessage={false}>
+      <ValidatedField error={phoneError} showMessage={false}>
       <Text translate style={styles.label}>Phone *</Text>
       <PhoneInput
         countryAware
         country={values.phoneCountry}
         disabled={submitting}
-        error={errors.phone}
+        error={phoneError}
         onChange={(value) => onChange({ phone: value })}
         onCountryChange={(country) => onChange({ phoneCountry: country })}
         pearlStyle

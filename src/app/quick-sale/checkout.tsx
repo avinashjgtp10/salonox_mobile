@@ -10,6 +10,7 @@ import { Text } from "@/components/ui/AppTypography";
 import { Redirect } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { isStaffExperienceUser, STAFF_HOME_ROUTE } from "@/utils/routeResolver";
+import { useBlockScreenCapture } from "@/hooks/useBlockScreenCapture";
 import { canUseStaffQuickSale } from "@/utils/staffAccess";
 import { appAlert as Alert } from "@/services/appAlert";
 import { Ionicons } from "@expo/vector-icons";
@@ -73,6 +74,9 @@ function OwnerQuickSaleCheckoutScreen() {
   // Staff reach this from their Calendar (Calendar & Quick Sale access) and
   // can't open the owner's Dashboard, Calendar or Sales screens.
   const isStaff = isStaffExperienceUser(user);
+  // The completed-sale screen carries the invoice number, the client and the
+  // amounts, so a staff member must not be able to capture it.
+  useBlockScreenCapture(isStaff, "quick-sale-checkout");
   const currentStaff = useAppSelector(selectCurrentStaff);
   const Colors = usePearlColors();
   const styles = useMemo(() => createStyles(Colors), [Colors]);
