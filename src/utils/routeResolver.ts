@@ -57,6 +57,9 @@ const BUSINESS_ROUTE_PERMISSIONS: Record<string, string[]> = {
   // app/_layout.tsx bounced every staff member away from them no matter which
   // permission the owner granted (permission audit, 2026-11-23).
   consumables: ["view_consumable_inventory", "view_inventory"],
+  // Warehouse → Suppliers. The bills under a supplier are gated separately, on
+  // the server and in the screen, by view_product_inventory.
+  suppliers: ["view_suppliers"],
   packages: ["view_packages"],
   users: ["view_team"],
   "salon-settings": ["view_settings_business", "access_settings"],

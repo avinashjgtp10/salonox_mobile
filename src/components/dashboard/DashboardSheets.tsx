@@ -142,6 +142,7 @@ const GO_TO: MenuLink[] = [
   { icon: "idCard", tone: "lavender", label: "Staff", href: "/team" },
   { icon: "clock", tone: "sky", label: "Attendance", href: "/team/attendance" },
   { icon: "calendar", tone: "rose", label: "Leave Management", href: "/leave-management" as Href },
+  { icon: "store", tone: "sky", label: "Suppliers", href: "/suppliers" as Href },
   { icon: "scissors", tone: "lavender", label: "Catalog", href: "/catalog" },
   { icon: "chart", tone: "lilac", label: "Reports", href: "/reports" },
   { icon: "percent", tone: "sky", label: "Commissions", href: "/team/commissions" },
@@ -200,7 +201,7 @@ export function MenuDrawer({ visible, onClose }: { visible: boolean; onClose: ()
     if (link.label === "Expense") return canAccessBusinessModule(user, "view_cash_management") && canAccessBusinessModule(user, "add_expense");
     if (link.label === "Expenses") return canAccessBusinessModule(user, "view_cash_management");
     if (!isStaffAccount(user) || link.label === "Settings") return true;
-    const permissions: Record<string,string[]> = { Clients: ["view_clients"], Staff: creating?["add_team_member"]:["view_team"], Attendance:["view_attendance_list"], "Leave Management":["view_scheduled_shifts","view_report_staff_leave_report"], Catalog:["view_services","view_products","view_packages","view_memberships"], Reports:["view_reports"], Commissions:["view_commissions"], Campaigns:["view_marketing_dashboard"], "WhatsApp inbox":["view_inbox"], "WhatsApp insights":["view_marketing_analytics"], "Staff permissions":["manage_roles","manage_permissions"], Client:["create_clients","add_client"], Service:["create_services"], Product:["create_products"], Expense:["view_sales"], Booking:["create_appointment"] };
+    const permissions: Record<string,string[]> = { Clients: ["view_clients"], Staff: creating?["add_team_member"]:["view_team"], Attendance:["view_attendance_list"], "Leave Management":["view_scheduled_shifts","view_report_staff_leave_report"], Suppliers:["view_suppliers"], Catalog:["view_services","view_products","view_packages","view_memberships"], Reports:["view_reports"], Commissions:["view_commissions"], Campaigns:["view_marketing_dashboard"], "WhatsApp inbox":["view_inbox"], "WhatsApp insights":["view_marketing_analytics"], "Staff permissions":["manage_roles","manage_permissions"], Client:["create_clients","add_client"], Service:["create_services"], Product:["create_products"], Expense:["view_sales"], Booking:["create_appointment"] };
     return canAccessBusinessModule(user,...(permissions[link.label]??[]));
   };
   const go = (link: MenuLink) => {
