@@ -52,6 +52,40 @@ export const sanitizePhoneDigits = (value: string, dialCode: string = DEFAULT_PH
   return digits.slice(0, PHONE_DIGIT_COUNT);
 };
 
+/**
+ * The same prefix stripping as sanitizePhoneDigits, but it never shortens the
+ * number to fit.
+ *
+ * A field that silently drops the digits past the country's length looks broken
+ * to whoever is typing: the extra digit vanishes and nothing says why. Keeping
+ * them lets the field's own validation say "that is not a valid number for this
+ * country" instead, which is what PhoneInput does.
+ *
+ * `nationalLength` is the country's own national-number length, used only to
+ * recognise a pasted dial-code prefix ("+9198..." -> "98...").
+ */
+export const stripPhoneDialPrefix = (
+  value: string,
+  dialCode: string = DEFAULT_PHONE_DIAL_CODE,
+  nationalLength: number = PHONE_DIGIT_COUNT,
+) => {
+  const digits = value.replace(/\D/g, "");
+
+  if (digits.length > nationalLength) {
+    const dialDigits = dialCode.replace(/\D/g, "");
+    const prefixes = dialDigits ? [dialDigits, `0${dialDigits}`, `00${dialDigits}`, "0"] : ["0"];
+    const prefix = prefixes.find(
+      (candidate) => digits.startsWith(candidate) && digits.length - candidate.length === nationalLength,
+    );
+
+    if (prefix) {
+      return digits.slice(prefix.length);
+    }
+  }
+
+  return digits;
+};
+
 export const isValidPhoneDigits = (value: string) =>
   new RegExp(`^\\d{${PHONE_DIGIT_COUNT}}$`).test(value.trim());
 
