@@ -17,6 +17,7 @@ import { OfflineTouchNotice } from '@/components/ui/OfflineTouchNotice';
 import { AppAlertHost } from '@/components/ui/AppAlertHost';
 import { StaffAttendanceGate } from '@/features/attendance/components/StaffAttendanceGate';
 import { PortalProvider } from '@/components/ui/PortalProvider';
+import { TabletFrame } from '@/components/ui/TabletFrame';
 import { UpdateAnnouncementModal } from '@/components/ui/UpdateAnnouncementModal';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppRatingPrompt } from '@/features/appRating/AppRatingPrompt';
@@ -486,6 +487,7 @@ function AppShell() {
               <OfflineTouchNotice>
               <SafeAreaProvider style={{ flex: 1 }}>
               <StaffAttendanceGate>
+              <TabletFrame>
               <Stack
                 initialRouteName="login"
                 screenOptions={{
@@ -521,6 +523,7 @@ function AppShell() {
                 <Stack.Screen name="(staff)" />
                 <Stack.Screen name="index" />
               </Stack>
+              </TabletFrame>
               </StaffAttendanceGate>
               <AndroidNavigationBarScrim color={colors.bg} />
               </SafeAreaProvider>
