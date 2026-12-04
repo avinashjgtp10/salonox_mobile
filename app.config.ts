@@ -112,6 +112,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...config.ios,
       icon,
       bundleIdentifier: env.iosBundleIdentifier,
+      // Without this an iPad runs the iPhone build in compatibility mode: a
+      // phone-shaped window scaled up, letterboxed, with blurry text. The app
+      // only gets the iPad's real screen once it declares iPad support, and
+      // TabletFrame keeps the content column readable at that size.
+      supportsTablet: true,
     },
     android: {
       ...config.android,
