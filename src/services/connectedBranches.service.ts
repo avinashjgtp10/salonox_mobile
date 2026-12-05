@@ -13,6 +13,12 @@ export type ConnectedBranchesData = { login: { username: string; createdAt: stri
 type MainSession = AuthTokens & { user: AuthUser };
 export type BranchSession = { main: MainSession; portal: AuthTokens; salonId: string };
 const KEY = "salonox.branch.main-session";
+// /users/profile returns no salon id of its own (the server's SafeUser has no
+// such field), so the plain call leaves normalizeAuthUser with salonId null.
+// ?include=salon adds the salon object it reads that id from - which is what
+// makes the "did the delegated token really land on the selected salon?"
+// check below possible at all.
+const PROFILE_WITH_SALON = "/users/profile?include=salon";
 let sessionRevision = 0;
 let storageQueue: Promise<unknown> = Promise.resolve();
 function storageOperation<T>(operation: () => Promise<T>): Promise<T> {
@@ -90,13 +96,13 @@ export const connectedBranchesService = {
   async prepareSwitch(salonId: string): Promise<{ session: LoginResponseData; branch: BranchSession | null }> {
     const main = await mainSession();
     if (salonId === main.user.salonId) {
-      const user = normalizeAuthUser(await request(main.accessToken, "get", "/users/profile"));
+      const user = normalizeAuthUser(await request(main.accessToken, "get", PROFILE_WITH_SALON));
       return { session: { ...main, user, isOnboardingComplete: user.isOnboardingComplete ?? true }, branch: null };
     }
     const saved = await branchSessionStorage.read();
     const portal = saved ? await fresh(saved.portal) : await request<AuthTokens>(main.accessToken, "post", "/salon-branches/portal/open");
     const result = await request<{ token: string; isOnboardingComplete: boolean }>(portal.accessToken, "post", `/branch-owner/salons/${encodeURIComponent(salonId)}/enter`);
-    const user = normalizeAuthUser(await request(result.token, "get", "/users/profile"));
+    const user = normalizeAuthUser(await request(result.token, "get", PROFILE_WITH_SALON));
     if (user.salonId !== salonId) throw new Error("The server did not return the selected salon. Please try again.");
     return { session: { accessToken: result.token, refreshToken: portal.refreshToken, user, isOnboardingComplete: result.isOnboardingComplete }, branch: { main, portal, salonId } };
   },
