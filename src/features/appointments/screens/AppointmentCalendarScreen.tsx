@@ -38,10 +38,15 @@ function AppointmentCalendarScreenContent() {
   return <CalendarStaffGate><AppointmentCalendarContent /></CalendarStaffGate>;
 }
 
-export function AppointmentCalendarContent({ staffMode = false, staffQuickSale = false }: {
+export function AppointmentCalendarContent({ staffMode = false, staffQuickSale = false, staffSalonWide = false }: {
   staffMode?: boolean;
-  // Staff only: owner's Calendar & Quick Sale switch — lets an empty slot open Quick Sale.
+  // Staff only: owner's Quick Sale grant (create_sales) — lets an empty slot open Quick Sale.
   staffQuickSale?: boolean;
+  // Staff only: owner's Calendar grant on top of it (view_calendar) — widens the
+  // calendar from this staff member's own column to the whole salon. Separate
+  // from staffQuickSale: billing access alone must not reveal other staff's
+  // bookings, and calendar access alone must not enable billing.
+  staffSalonWide?: boolean;
 }) {
   const Colors = usePearlColors();
   const footerClearance = useFooterClearance();
@@ -50,9 +55,9 @@ export function AppointmentCalendarContent({ staffMode = false, staffQuickSale =
   const allStaffMembers = useAppSelector(selectStaffMembers);
   const currentStaff = useAppSelector(selectCurrentStaff);
   const currentStaffError = useAppSelector(selectCurrentStaffError);
-  // Staff without the owner's Calendar & Quick Sale switch see only their own
-  // column; with it they see the whole salon, like the owner.
-  const ownOnly = staffMode && !staffQuickSale;
+  // Staff without the owner's Calendar grant see only their own column; with it
+  // they see the whole salon, like the owner.
+  const ownOnly = staffMode && !staffSalonWide;
   const appointments = useMemo(() => ownOnly
     ? allAppointments.filter(item => Boolean(currentStaff && isAssignedToStaff(item, currentStaff)))
     : allAppointments, [allAppointments, currentStaff, ownOnly]);
@@ -149,7 +154,7 @@ export function AppointmentCalendarContent({ staffMode = false, staffQuickSale =
     );
   };
 
-  const salonWide = staffMode && staffQuickSale;
+  const salonWide = staffMode && staffSalonWide;
 
   useEffect(() => {
     if (ownOnly && !currentStaff?.id) return;

@@ -19,8 +19,31 @@ export const canReceivePush = (user: AuthUser | null | undefined, data: unknown)
     Array.isArray(payload.recipient_user_ids) && payload.recipient_user_ids.includes(user.id);
 };
 
-// Calendar Quick Sale follows the backend-resolved web permission map.
+/**
+ * Billing through Quick Sale. `create_sales` alone, which is exactly what the
+ * web gates its Quick Sale route and sidebar entry on (DashboardRoutes'
+ * PermissionGuard permKey="create_sales", DashboardSidebar's can("create_sales")).
+ *
+ * This used to also demand `view_calendar`, so an owner who granted only Quick
+ * Sale got nothing on the device: the staff member kept the plain tab bar, and
+ * the Quick Sale screen and its checkout both redirected home. The same grant
+ * showed Quick Sale on the web, from the same permission map - the two keys are
+ * separate toggles in Roles & Permissions and neither implies the other.
+ *
+ * Seeing the whole salon's calendar is a different grant - canViewStaffSalonCalendar.
+ */
 export const canUseStaffQuickSale = (user: AuthUser | null | undefined) =>
+  Boolean(user && isStaffExperienceUser(user) && hasCustomPermission(user, "create_sales"));
+
+/**
+ * Whether a staff member's Calendar covers the whole salon rather than just
+ * their own column, and so may ask for salon-wide appointments.
+ *
+ * Deliberately still both keys, unchanged: loosening this to `view_calendar`
+ * alone would widen who can read other staff's bookings, which is not what the
+ * Quick Sale bug was about.
+ */
+export const canViewStaffSalonCalendar = (user: AuthUser | null | undefined) =>
   Boolean(user && isStaffExperienceUser(user) && hasCustomPermission(user, "view_calendar") && hasCustomPermission(user, "create_sales"));
 
 // These operations remain subject to their individual backend permission checks.
