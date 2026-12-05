@@ -9,7 +9,7 @@ import { selectActiveBranchId } from "@/store/branch/branch.slice";
 import { selectCurrentStaff } from "@/store/staff/staff.slice";
 import { selectCurrentUser } from "@/store/user/user.slice";
 import { isStaffExperienceUser } from "@/utils/routeResolver";
-import { canUseStaffQuickSale } from "@/utils/staffAccess";
+import { canViewStaffSalonCalendar } from "@/utils/staffAccess";
 import { isAssignedToStaff } from "@/features/appointments/utils/staffAssignment";
 import type {
   AppointmentDetailResponse,
@@ -68,7 +68,7 @@ export const fetchAppointmentsThunk = createAsyncThunk<
 
   try {
     const user = selectCurrentUser(state);
-    if (isStaffExperienceUser(user) && !(args?.salonWide && canUseStaffQuickSale(user))) {
+    if (isStaffExperienceUser(user) && !(args?.salonWide && canViewStaffSalonCalendar(user))) {
       const staff = selectCurrentStaff(state);
       if (!staff) throw new ApiError("Your staff profile is not available yet.", 403);
       const response = await appointmentService.getStaffAppointments(query, staff, getSalonId(state));

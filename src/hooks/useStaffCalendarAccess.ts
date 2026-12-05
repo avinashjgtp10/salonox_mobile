@@ -4,7 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useAppForeground } from "@/hooks/useAppForeground";
 import { staffPermissionsService } from "@/services/staffPermissions.service";
 import { isStaffExperienceUser } from "@/utils/routeResolver";
-import { canUseStaffQuickSale } from "@/utils/staffAccess";
+import { canUseStaffQuickSale, canViewStaffSalonCalendar } from "@/utils/staffAccess";
 
 // Refreshes the backend-resolved web permission map for the signed-in staff member.
 export const useStaffCalendarAccess = () => {
@@ -29,7 +29,9 @@ export const useStaffCalendarAccess = () => {
     }
   }, [updateUser]);
 
-  return { canUseQuickSale: canUseStaffQuickSale(user), refresh };
+  // Two separate grants: Quick Sale needs create_sales, the salon-wide
+  // calendar needs view_calendar as well.
+  return { canUseQuickSale: canUseStaffQuickSale(user), canViewSalonCalendar: canViewStaffSalonCalendar(user), refresh };
 };
 
 // Mounted once at the root: loads the switch when a staff member signs in and

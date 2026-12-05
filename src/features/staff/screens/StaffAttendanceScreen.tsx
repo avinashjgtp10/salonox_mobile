@@ -1,5 +1,4 @@
 import { TeamAttendanceCorrections } from "@/features/attendance/components/TeamAttendanceCorrections";
-import { isManagerAccount } from "@/utils/staffExperience";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { TouchableOpacity, View } from "react-native";
@@ -67,7 +66,8 @@ export function StaffAttendanceScreen() {
   const result = history?.revision === revision && history.start === first && history.end === last && history.staffId === staffId ? history : null;
   const error = live || !staffId ? attendance?.error : result?.error;
   const loading = live ? !!attendance?.refreshing : !result && !error;
-  const canCorrectTeam = isManagerAccount(currentUser) && currentUser?.effective_permissions?.edit_attendance === true;
+  // edit_attendance alone, as the backend checks it - not the Manager role too.
+  const canCorrectTeam = currentUser?.effective_permissions?.edit_attendance === true;
   if (correcting && canCorrectTeam) return <TeamAttendanceCorrections onClose={() => { setCorrecting(false); setRevision(n => n + 1); }} />;
   return (
     <StaffPage title="Attendance activity" refreshing={loading} onRefresh={() => setRevision(n => n + 1)}>
