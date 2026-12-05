@@ -19,13 +19,16 @@ const STAFF_SHARED_ROUTES = new Set([
   "change-password", "privacy-policy", "notification-settings", "appearance",
   "my-leaves", "apply-leave",
 ]);
-// Opened from the staff Calendar only when the owner turned on the staff
-// member's Calendar & Quick Sale access.
+// Reachable with the Quick Sale grant (create_sales), from the tab bar or the
+// Calendar. This is the route allow-list the root layout checks before it lets
+// a staff member stay on a route, so it must agree with canUseStaffQuickSale:
+// while it also demanded view_calendar, the Quick Sale tab opened and the guard
+// replaced it with the staff home again, so tapping it appeared to do nothing.
 const STAFF_QUICK_SALE_ROUTE = "quick-sale";
 export const isStaffBusinessTabAllowed = (tab: string | undefined, user?: AuthUser | null) => {
   if (!hasBusinessDashboard(user)) return false;
   if (!tab || ["dashboard", "more"].includes(tab)) return true;
-  if (tab === "quick-sale-action") return canAccessBusinessModule(user, "view_calendar") && canAccessBusinessModule(user, "create_sales");
+  if (tab === "quick-sale-action") return canAccessBusinessModule(user, "create_sales");
   const permissions: Record<string, string[]> = {
     calendar: ["view_calendar"],
     whatsapp: ["view_inbox"], team: ["view_team"],
@@ -39,7 +42,7 @@ export const isStaffAllowedRoute = (segment?: string | null, user?: AuthUser | n
   (segment === "(tabs)" && hasBusinessDashboard(user)) ||
   (hasBusinessDashboard(user) && Boolean(BUSINESS_ROUTE_PERMISSIONS[segment ?? ""]?.some(key => canAccessBusinessModule(user, key)))) ||
   (segment === "product-audits" && canViewProductAudit(user)) ||
-  (segment === STAFF_QUICK_SALE_ROUTE && canAccessBusinessModule(user, "create_sales") && canAccessBusinessModule(user, "view_calendar"));
+  (segment === STAFF_QUICK_SALE_ROUTE && canAccessBusinessModule(user, "create_sales"));
 
 const BUSINESS_ROUTE_PERMISSIONS: Record<string, string[]> = {
   expenses: ["view_cash_management"],
