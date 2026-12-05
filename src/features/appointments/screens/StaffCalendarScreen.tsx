@@ -7,9 +7,9 @@ import { screenTours } from "@/features/userGuide/screenTours";
 import { useStaffCalendarAccess } from "@/hooks/useStaffCalendarAccess";
 
 function StaffCalendarScreenContent() {
-  const { canUseQuickSale, refresh } = useStaffCalendarAccess();
+  const { canUseQuickSale, canViewSalonCalendar, refresh } = useStaffCalendarAccess();
   // Re-check on every visit so an owner's change applies without a restart.
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
-  return <AppointmentCalendarContent staffMode staffQuickSale={canUseQuickSale} />;
+  return <AppointmentCalendarContent staffMode staffQuickSale={canUseQuickSale} staffSalonWide={canViewSalonCalendar} />;
 }
 export const StaffCalendarScreen = withScreenTour(StaffCalendarScreenContent, screenTours.calendar);
