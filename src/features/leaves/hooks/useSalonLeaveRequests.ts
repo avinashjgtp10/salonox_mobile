@@ -115,24 +115,59 @@ export function useSalonLeaveRequests() {
    * schedule id instead of a leave id and is refused before any call is made.
    */
   const decide = useCallback(
-    async (request: SalonLeaveRequest, status: Extract<LeaveStatus, "approved" | "rejected" | "cancelled">) => {
+    async (
+      request: SalonLeaveRequest,
+      status: Extract<LeaveStatus, "approved" | "rejected" | "cancelled">,
+      rejectionReason?: string,
+    ) => {
       if (!request.isRequest || !request.staffId) {
         return { message: "This record comes from Scheduled Shifts, so it cannot be approved or rejected here.", ok: false };
       }
 
+      const staffId = request.staffId;
+      const reason = status === "rejected" ? rejectionReason?.trim() : undefined;
       setDecidingId(request.id);
       try {
-        const action = await dispatch(
-          updateLeaveThunk({ recordId: request.id, staffId: request.staffId, updates: { status } }),
+        let action = await dispatch(
+          updateLeaveThunk({
+            recordId: request.id,
+            staffId,
+            updates: reason ? { rejection_reason: reason, status } : { status },
+          }),
         );
 
+        // Before the rejection_reason column exists the server builds its UPDATE
+        // from whatever keys it is sent, so the unknown one fails the whole
+        // decision with a 5xx. Retrying without it keeps rejecting working on an
+        // older server; once the column is there this is never reached and can go.
+        //
+        // Only on a 5xx: a 4xx means the server understood and refused on purpose
+        // - including "a reason is required" - and stripping the reason to retry
+        // would turn a storage problem into that exact complaint, about a reason
+        // the manager did in fact give.
+        let reasonStored = Boolean(reason);
+        const firstFailure = updateLeaveThunk.rejected.match(action) ? action.payload : null;
+        if (reason && firstFailure && (firstFailure.status ?? 0) >= 500) {
+          reasonStored = false;
+          action = await dispatch(updateLeaveThunk({ recordId: request.id, staffId, updates: { status } }));
+        }
+
         if (updateLeaveThunk.rejected.match(action)) {
-          return { message: action.payload?.message ?? "Something went wrong. Please try again.", ok: false };
+          // The first failure is the real one; a retry can only fail for a
+          // reason that follows from having dropped the field.
+          const message = firstFailure?.message ?? action.payload?.message;
+          return { message: message ?? "Something went wrong. Please try again.", ok: false };
         }
 
         if (mounted.current) {
           setRequests((current) =>
-            current.map((row) => (row.id === request.id ? { ...row, status } : row)),
+            current.map((row) =>
+              // Only shown once the server actually kept it: a reason the
+              // fallback dropped would otherwise read as saved until a refresh.
+              row.id === request.id
+                ? { ...row, rejectionReason: reasonStored ? reason ?? null : row.rejectionReason, status }
+                : row,
+            ),
           );
         }
 
