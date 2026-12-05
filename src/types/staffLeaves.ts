@@ -28,12 +28,18 @@ export type LeaveEntry = {
 
 export type CreateLeaveRequest = {
   end_date: string;
+  // Optional part-day times, "HH:MM". Omitted for a whole-day leave.
+  end_time?: string;
   reason?: string;
   start_date: string;
+  start_time?: string;
   leave_type: string;
 };
 
-export type UpdateLeaveRequest = Partial<CreateLeaveRequest> & {
+// The times are deliberately not updatable: the server builds its UPDATE's SET
+// clause from whatever keys the body carries, and staff_leaves has no time
+// column, so sending one would fail the whole update rather than be ignored.
+export type UpdateLeaveRequest = Partial<Omit<CreateLeaveRequest, "end_time" | "start_time">> & {
   status?: string;
 };
 
