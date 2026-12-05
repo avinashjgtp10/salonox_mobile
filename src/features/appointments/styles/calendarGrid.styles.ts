@@ -232,6 +232,13 @@ export const createCalendarGridStyles = (Colors: ThemeColors) => StyleSheet.crea
     right: 2,
     zIndex: 2,
   },
+  dinggDayHeaderLeave: {
+    color: Colors.error,
+    fontSize: 10,
+    fontWeight: "700",
+    textAlign: "left",
+    width: "100%",
+  },
   dinggBlockedLabel: {
     color: Colors.error,
     fontSize: 11,
