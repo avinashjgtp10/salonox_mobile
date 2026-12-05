@@ -1,6 +1,6 @@
 import { StaffAttendanceCard } from "@/features/attendance/components/StaffAttendanceExperience";
 import { DashboardUpgradeRequired } from "@/components/dashboard/DashboardUpgradeRequired";
-import { isStaffAccount, isManagerAccount, canAccessBusinessModule } from "@/utils/staffExperience";
+import { isStaffAccount, canAccessBusinessModule } from "@/utils/staffExperience";
 import { useRegionalPreferences } from "@/localization/preferences";
 /**
  * Owner dashboard (prototype pearl design). Data loading is unchanged from the previous
@@ -221,7 +221,11 @@ export default function DashboardScreen() {
         {isStaffAccount(user) && <StaffAttendanceCard compact />}
         {dashboardLocked ? <DashboardUpgradeRequired /> : showErrorState ? <LoadError onRetry={() => void fetchDashboard()} /> : (
           <>
-            {(!isStaffAccount(user) || isManagerAccount(user)) && canAccessBusinessModule(user, "view_dashboard_card_total_revenue") && <RevenueHero />}
+            {/* The card's own permission decides it, like every other card below
+                and like the web (DashboardPage's permKey). The extra Manager-role
+                test that used to sit here hid the card from any ordinary staff
+                member the owner had granted it to. */}
+            {canAccessBusinessModule(user, "view_dashboard_card_total_revenue") && <RevenueHero />}
             <LunoxPromoCard />
             <LunoxInsightCard refreshKey={refreshKey} />
             <View style={styles.bleed}><SpotlightAnnouncementCard /></View>

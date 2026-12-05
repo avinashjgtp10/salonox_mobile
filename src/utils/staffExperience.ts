@@ -10,7 +10,13 @@ export const hasBusinessDashboard = (user?: AuthUser | null) =>
 // Fails closed on an unknown role: the Lunox tab is the one tab a staff member
 // must not see, so it waits until the role says they may rather than assuming
 // owner and having to take the tab away again a moment later.
+//
+// The grant is `use_ai_assistant` and nothing else, which is what the web checks
+// (can("use_ai_assistant")) and what the backend enforces on every AI route
+// (requirePermission("use_ai_assistant")). This also required the Manager role
+// until 2026-12-05, so granting Lunox to an ordinary staff member did nothing on
+// the device while working on the web - the same defect as Quick Sale's.
 export const canAccessLunox = (user?: AuthUser | null) => Boolean(user && (user.role ?? "").trim() &&
-  (!isStaffAccount(user) || (isManagerAccount(user) && hasCustomPermission(user, "use_ai_assistant"))));
+  (!isStaffAccount(user) || hasCustomPermission(user, "use_ai_assistant")));
 export const canAccessBusinessModule = (user: AuthUser | null | undefined, ...permissions: string[]) =>
   Boolean(user && (!isStaffAccount(user) || permissions.some(key => hasCustomPermission(user, key))));

@@ -1,5 +1,4 @@
 import { TeamAttendanceCorrections } from "@/features/attendance/components/TeamAttendanceCorrections";
-import { isManagerAccount } from "@/utils/staffExperience";
 import { useState } from "react";
 import {
   FlatList,
@@ -74,10 +73,14 @@ export default function AttendanceScreen() {
   const currentUser = useAppSelector(selectCurrentUser);
   const { can } = usePermissions();
   const [correcting, setCorrecting] = useState(false);
-  // Owners/admins always pass; non-privileged roles need the explicit
-  // `edit_attendance` permission (matches the web's granular permission map).
+  // Owners/admins always pass; everyone else needs the explicit
+  // `edit_attendance` permission, which is the whole test - the backend's
+  // attendance controller checks staffHasPermission(user, "edit_attendance")
+  // and nothing about the role. Requiring the Manager role on top of it here
+  // meant an owner could grant Edit Attendance to a staff member and see no
+  // change on their phone.
   const canManageAttendance =
-    Boolean(currentUser?.role) && (["salon_owner", "admin"].includes(currentUser?.role ?? "") || (isManagerAccount(currentUser) && can("edit_attendance")));
+    Boolean(currentUser?.role) && (["salon_owner", "admin"].includes(currentUser?.role ?? "") || can("edit_attendance"));
   const [activeTab, setActiveTab] = useState<"attendance" | "shifts">("attendance");
   const [editStaffId, setEditStaffId] = useState<string | null>(null);
   const [checkModal, setCheckModal] = useState<CheckModalState>(null);
