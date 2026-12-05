@@ -80,10 +80,19 @@ function LeaveHistoryRow({
 
       {leave.reason ? <Text style={styles.rowReason}>{leave.reason}</Text> : null}
 
+      {/* The reason your manager gave, where the request itself is read. Older
+          rejections carry none, so the request still explains itself. */}
       {status === "rejected" ? (
-        <Text translate style={styles.rowNote}>
-          Your manager rejected this request. Ask them for the reason.
-        </Text>
+        leave.rejectionReason ? (
+          <View style={styles.rejection}>
+            <Text translate style={styles.rejectionLabel}>Rejection reason</Text>
+            <Text style={styles.rejectionText}>{leave.rejectionReason}</Text>
+          </View>
+        ) : (
+          <Text translate style={styles.rowNote}>
+            Your manager rejected this request. Ask them for the reason.
+          </Text>
+        )
       ) : null}
 
       {canStaffCancelLeave(leave) ? (
@@ -331,6 +340,14 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   rowDates: { color: Colors.heading, fontSize: 12, fontWeight: "700" },
   rowMeta: { color: Colors.text2, fontSize: 11 },
   rowReason: { color: Colors.text, fontSize: 12, lineHeight: 18, marginTop: 2 },
+  rejection: {
+    backgroundColor: Colors.errorBg,
+    borderRadius: Radius.md,
+    marginTop: 8,
+    padding: 10,
+  },
+  rejectionLabel: { color: Colors.error, fontSize: 10, fontWeight: "800", letterSpacing: 0.3, textTransform: "uppercase" },
+  rejectionText: { color: Colors.text, fontSize: 12, lineHeight: 18, marginTop: 3 },
   rowNote: { color: Colors.text2, fontSize: 11, fontStyle: "italic", lineHeight: 16 },
   buttonDisabled: { opacity: 0.55 },
   cancelButton: {

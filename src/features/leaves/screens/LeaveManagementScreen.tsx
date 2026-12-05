@@ -9,6 +9,7 @@ import { Text, TextInput } from "@/components/ui/AppTypography";
 import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { pearl } from "@/components/auth/pearl/themedPearl";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { DateRangePickerSheet } from "@/components/ui/DateRangePickerSheet";
 import { FilterSheet, type FilterField, type FilterSelection } from "@/components/ui/FilterSheet";
 import { EmptyState, ErrorState, InlineLoader } from "@/components/ui/StateViews";
@@ -27,6 +28,8 @@ import {
   useSalonLeaveRequests,
   type LeaveSummary,
 } from "@/features/leaves/hooks/useSalonLeaveRequests";
+
+const REJECT_REASON_MAX_LENGTH = 255;
 
 const SUMMARY_CARDS: { key: keyof LeaveSummary; label: string }[] = [
   { key: "total", label: "Total" },
@@ -56,6 +59,11 @@ export function LeaveManagementScreen() {
   const toast = useAppToast();
   const { can } = usePermissions();
   const canDecide = can("add_time_off");
+  // A rejection has to say why, so it is a sheet with a required note rather
+  // than the yes/no alert an approval uses.
+  const [rejecting, setRejecting] = useState<SalonLeaveRequest | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectSubmitted, setRejectSubmitted] = useState(false);
 
   const {
     decide,
@@ -122,8 +130,8 @@ export function LeaveManagementScreen() {
   const resetFilters = () => setFilters(createDefaultLeaveFilters());
 
   const runDecision = useCallback(
-    async (request: SalonLeaveRequest, status: Extract<LeaveStatus, "approved" | "rejected">) => {
-      const result = await decide(request, status);
+    async (request: SalonLeaveRequest, status: Extract<LeaveStatus, "approved" | "rejected">, rejectionReason?: string) => {
+      const result = await decide(request, status, rejectionReason);
 
       if (!result.ok) {
         Alert.alert(status === "approved" ? "Unable to approve leave" : "Unable to reject leave", result.message ?? "");
@@ -151,14 +159,25 @@ export function LeaveManagementScreen() {
   };
 
   const confirmReject = (request: SalonLeaveRequest) => {
-    Alert.alert(
-      "Reject leave",
-      `Reject this leave request from ${request.staffName || "this staff member"}?`,
-      [
-        { style: "cancel", text: "Cancel" },
-        { onPress: () => void runDecision(request, "rejected"), style: "destructive", text: "Reject" },
-      ],
-    );
+    setRejecting(request);
+    setRejectReason("");
+    setRejectSubmitted(false);
+  };
+
+  const closeReject = () => {
+    setRejecting(null);
+    setRejectReason("");
+    setRejectSubmitted(false);
+  };
+
+  const submitReject = async () => {
+    setRejectSubmitted(true);
+    const request = rejecting;
+    const reason = rejectReason.trim();
+    if (!request || !reason) return;
+
+    closeReject();
+    await runDecision(request, "rejected", reason);
   };
 
   const openHistory = (request: SalonLeaveRequest) => {
@@ -337,6 +356,54 @@ export function LeaveManagementScreen() {
           selected={filterSelection}
           visible={filterSheetVisible}
         />
+        <BottomSheet
+          avoidKeyboard
+          centered={false}
+          pearlStyle
+          onClose={closeReject}
+          subtitle={rejecting ? `${rejecting.staffName || "This staff member"} will see this reason on their request.` : undefined}
+          title="Reject leave"
+          visible={Boolean(rejecting)}
+          // The sheet's own footer is already the row, with its own gap; an
+          // extra View in between left both buttons sizing against an auto
+          // width and collapsing away, so these are direct children like
+          // every other sheet footer in the app.
+          footer={
+            <>
+              <TouchableOpacity accessibilityRole="button" activeOpacity={0.84} onPress={closeReject} style={styles.rejectCancel}>
+                <Text translate style={styles.rejectCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              {/* Always solid: greying it out until a reason is typed left the
+                  label washed out at the moment the sheet opens, which read as
+                  a missing button. Pressing it empty shows the error below. */}
+              <TouchableOpacity
+                accessibilityRole="button"
+                activeOpacity={0.84}
+                onPress={() => void submitReject()}
+                style={styles.rejectConfirm}
+              >
+                <Text translate style={styles.rejectConfirmText}>Reject</Text>
+              </TouchableOpacity>
+            </>
+          }
+        >
+          <Text translate style={styles.rejectLabel}>Reason for rejection</Text>
+          <TextInput
+            autoFocus
+            maxLength={REJECT_REASON_MAX_LENGTH}
+            multiline
+            onChangeText={setRejectReason}
+            placeholder="Tell them why this request cannot be approved"
+            placeholderTextColor={Colors.placeholder}
+            style={styles.rejectInput}
+            value={rejectReason}
+          />
+          <Text style={styles.rejectCounter}>{`${rejectReason.length}/${REJECT_REASON_MAX_LENGTH}`}</Text>
+          {rejectSubmitted && !rejectReason.trim() ? (
+            <Text translate style={styles.rejectError}>Enter a reason so the staff member knows why.</Text>
+          ) : null}
+        </BottomSheet>
+
         <DateRangePickerSheet
           allowAllTime
           pearlStyle
@@ -355,6 +422,44 @@ export function LeaveManagementScreen() {
 }
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
+  rejectLabel: { color: Colors.heading, fontSize: 12, fontWeight: "800", marginBottom: 8 },
+  rejectInput: {
+    backgroundColor: Colors.bg2,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    color: Colors.text,
+    fontSize: 13,
+    minHeight: 96,
+    padding: 12,
+    textAlignVertical: "top",
+  },
+  rejectCounter: { color: Colors.text2, fontSize: 10, marginTop: 6, textAlign: "right" },
+  rejectError: { color: Colors.error, fontSize: 12, fontWeight: "700", marginTop: 6 },
+  rejectCancel: {
+    alignItems: "center",
+    backgroundColor: Colors.bg2,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 13,
+  },
+  rejectCancelText: { color: Colors.heading, fontSize: 13, fontWeight: "800" },
+  rejectConfirm: {
+    alignItems: "center",
+    backgroundColor: Colors.error,
+    borderRadius: Radius.md,
+    flex: 1,
+    justifyContent: "center",
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 13,
+  },
+  rejectConfirmText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
   safeArea: { flex: 1 },
   content: { gap: 12, padding: 16, paddingBottom: 36 },
   header: { gap: 12 },

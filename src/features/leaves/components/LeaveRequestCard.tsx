@@ -84,6 +84,15 @@ export function LeaveRequestCard({
         </View>
       ) : null}
 
+      {/* Shown next to the Rejected pill, so the decision and the reason for
+          it are never read apart. */}
+      {request.status === "rejected" && request.rejectionReason ? (
+        <View style={styles.rejection}>
+          <Text translate style={styles.rejectionLabel}>Rejection reason</Text>
+          <Text style={styles.rejectionText}>{request.rejectionReason}</Text>
+        </View>
+      ) : null}
+
       <View style={styles.footNote}>
         <Ionicons name="time-outline" size={13} color={Colors.text2} />
         <Text style={styles.foot}>Applied {formatAppDate(request.appliedDate, "—")}</Text>
@@ -178,6 +187,14 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     padding: 10,
   },
   reasonText: { color: Colors.text, fontSize: 12, lineHeight: 18, marginTop: 3 },
+  rejection: {
+    backgroundColor: Colors.errorBg,
+    borderRadius: Radius.md,
+    marginTop: 8,
+    padding: 10,
+  },
+  rejectionLabel: { color: Colors.error, fontSize: 10, fontWeight: "800", letterSpacing: 0.3, textTransform: "uppercase" },
+  rejectionText: { color: Colors.text, fontSize: 12, lineHeight: 18, marginTop: 3 },
   footNote: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 5 },
   foot: { color: Colors.text2, fontSize: 11 },
   note: { color: Colors.text2, fontSize: 11, fontStyle: "italic", lineHeight: 16 },
