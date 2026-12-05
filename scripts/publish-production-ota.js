@@ -105,8 +105,21 @@ function latestUpdate(runtimeVersion, platform) {
 // Old commits are fingerprinted in a git worktree with their own node_modules,
 // because autolinking reads the native modules that are actually installed.
 const worktrees = new Map();
-function projectAt(sha, head) {
-  if (sha === head) return ROOT;
+// Every commit is fingerprinted in its own clean worktree - head included.
+//
+// head used to be fingerprinted in ROOT instead, which compared unlike with
+// unlike: the earlier steps of this workflow run in ROOT and leave traces there
+// that a freshly checked-out worktree does not have. The app config reads the
+// environment to choose google-services.*, so ROOT's evaluated config - and so
+// its hash - differed from the same commit in a worktree. Every store build
+// therefore came back "native code changed since this store build" even when
+// its tree was byte-identical to head, which blocked every OTA indefinitely.
+//
+// Verified 2026-12-05: 67008c15 (the 2.0.0 android store build) and 47eec7bd
+// (main) both fingerprint to 9248e603733d1570b0131af195a25dfc4ad2a5f2 when each
+// is prepared this way, while ROOT gave a different hash for the very same
+// commit. Costs one extra npm ci per run.
+function projectAt(sha) {
   if (!worktrees.has(sha)) {
     const dir = path.join(os.tmpdir(), `salonox-fingerprint-${short(sha)}`);
     fs.rmSync(dir, { recursive: true, force: true });
@@ -117,9 +130,9 @@ function projectAt(sha, head) {
   return worktrees.get(sha);
 }
 
-async function fingerprintAt(sha, platform, head) {
+async function fingerprintAt(sha, platform) {
   const options = { platforms: [platform], sourceSkips: SOURCE_SKIPS, silent: true };
-  return (await createFingerprintAsync(projectAt(sha, head), options)).hash;
+  return (await createFingerprintAsync(projectAt(sha), options)).hash;
 }
 
 function publish(appVersion, platforms, head) {
@@ -162,7 +175,7 @@ async function main() {
     head,
     appFilesChanged: utils.changedAppFiles,
     runtimeFor: (version) => cached(runtimes, version, () => runtimeFor(version)),
-    fingerprintOf: (sha, platform) => cached(fingerprints, `${sha}|${platform}`, () => fingerprintAt(sha, platform, head)),
+    fingerprintOf: (sha, platform) => cached(fingerprints, `${sha}|${platform}`, () => fingerprintAt(sha, platform)),
   };
   for (const target of targets) {
     target.latestUpdate = latestUpdate(target.runtimeVersion, target.platform);
