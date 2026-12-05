@@ -411,7 +411,11 @@ function Thread({ phone }: { phone: string }) {
               </View>
             )}
             {!loading && (!allowed || !replyAllowed) ? (
-              <View style={s.banner}>
+              // This banner replaces the composer, so it becomes the bottom of
+              // the screen and needs the composer's own clearance: without it
+              // the "Send a template" button sat under Android's navigation
+              // bar and was cut in half. s.banner already carries 8 of margin.
+              <View style={[s.banner, { marginBottom: 8 + chatKeyboard.composerInset }]}>
                 <Text translate style={[s.muted, { lineHeight: 19 }]}>
                   {!allowed
                     ? "Your account doesn’t have permission to reply to conversations."
