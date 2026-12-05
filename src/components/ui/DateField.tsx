@@ -2,7 +2,7 @@ import { Text } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { forwardRef, useMemo, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, TouchableOpacity, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Radius, Spacing } from "@/theme/metrics";
 import { useAppTheme } from "@/theme/ThemeProvider";
@@ -12,6 +12,11 @@ import { formatAppDate } from "@/utils/dateTime";
 
 export type DateFieldProps = {
   pearlStyle?: boolean;
+  // Let a host form match its own fields: the sheets in the Staff module space
+  // their rows with a gap and use the solid field tokens, so they drop the
+  // default bottom margin and restate the surface.
+  containerStyle?: StyleProp<ViewStyle>;
+  inputStyle?: StyleProp<ViewStyle>;
   error?: string;
   label: string;
   maximumDate?: Date;
@@ -49,7 +54,7 @@ const formatDisplayDate = (isoDate: string) => {
   return formatAppDate(toDateValue(isoDate));
 };
 
-export const DateField = forwardRef<View, DateFieldProps>(function DateField({ error, label, maximumDate, minimumDate, onChange, placeholder, value, pearlStyle = false }, ref) {
+export const DateField = forwardRef<View, DateFieldProps>(function DateField({ containerStyle, error, inputStyle, label, maximumDate, minimumDate, onChange, placeholder, value, pearlStyle = false }, ref) {
   const Colors = usePearlColors(pearlStyle);
   const pearlPalette = usePearlPalette();
   const { scheme } = useAppTheme();
@@ -74,12 +79,12 @@ export const DateField = forwardRef<View, DateFieldProps>(function DateField({ e
   };
 
   return (
-    <View ref={ref} style={styles.group}>
+    <View ref={ref} style={[styles.group, containerStyle]}>
       <Text translate style={styles.label}>{label}</Text>
       <TouchableOpacity
         activeOpacity={0.84}
         onPress={() => setIsPickerVisible(true)}
-        style={[styles.inputButton, pearlStyle && { borderRadius: 16 }, error ? styles.inputButtonError : null]}
+        style={[styles.inputButton, pearlStyle && { borderRadius: 16 }, inputStyle, error ? styles.inputButtonError : null]}
       >
         <Ionicons name="calendar-outline" size={16} color={Colors.text2} style={styles.icon} />
         <Text style={[styles.value, !value ? styles.placeholder : null]}>

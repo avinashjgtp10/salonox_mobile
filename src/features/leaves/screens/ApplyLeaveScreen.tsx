@@ -10,6 +10,7 @@ import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { PrimaryButton, GlassButton } from "@/components/auth/pearl/Buttons";
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { DateField } from "@/components/ui/DateField";
+import { TimeField } from "@/components/ui/TimeField";
 import { StickyFooterLayout } from "@/components/ui/StickyFooterLayout";
 import { StaffHeader } from "@/features/staff/components/StaffPearl";
 import { useAppToast } from "@/hooks/useAppToast";
@@ -73,6 +74,10 @@ export function ApplyLeaveScreen() {
   const [leaveType, setLeaveType] = useState<string>("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  // Optional: a leave can be a part of a day. Left empty it is a whole-day
+  // leave, which is why neither time takes part in isValid below.
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [reason, setReason] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -94,7 +99,12 @@ export function ApplyLeaveScreen() {
     [endDate, leaves, startDate],
   );
 
+  const sameDay = Boolean(startDate) && startDate === endDate;
   const errors = {
+    time:
+      sameDay && startTime && endTime && endTime <= startTime
+        ? "The end time must be after the start time."
+        : "",
     endDate: !isIsoDate(endDate)
       ? "Choose the last day of your leave."
       : endDate < startDate
@@ -115,9 +125,12 @@ export function ApplyLeaveScreen() {
       createLeaveThunk({
         payload: {
           end_date: endDate,
+          // Sent only when chosen, so a whole-day leave carries no time at all.
+          end_time: endTime || undefined,
           leave_type: leaveType,
           reason: reason.trim() || undefined,
           start_date: startDate,
+          start_time: startTime || undefined,
         },
         staffId,
       }),
@@ -234,6 +247,29 @@ export function ApplyLeaveScreen() {
             value={endDate}
           />
 
+          {/* Optional on purpose: most leave is for whole days, so these stay
+              empty unless someone is away for part of one. Each clears back to
+              empty with the x on the field. */}
+          <View style={styles.timeRow}>
+            <TimeField
+              pearlStyle
+              containerStyle={styles.timeField}
+              label="Start time (optional)"
+              onChange={setStartTime}
+              placeholder="All day"
+              value={startTime}
+            />
+            <TimeField
+              pearlStyle
+              containerStyle={styles.timeField}
+              error={showErrors ? errors.time : undefined}
+              label="End time (optional)"
+              onChange={setEndTime}
+              placeholder="All day"
+              value={endTime}
+            />
+          </View>
+
           {breakdown.totalDays > 0 ? (
             <View style={styles.summary}>
               <View style={styles.summaryHead}>
@@ -307,6 +343,8 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   centered: { gap: 16, padding: 16 },
   stateText: { color: Colors.text2, fontSize: 13, lineHeight: 19 },
   field: { gap: 7 },
+  timeRow: { flexDirection: "row", gap: 10 },
+  timeField: { flex: 1, marginBottom: 0 },
   label: { color: Colors.heading, fontSize: 12, fontWeight: "800" },
   typeList: { gap: 8 },
   typeRow: {

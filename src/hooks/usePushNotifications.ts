@@ -32,7 +32,7 @@ import { selectCurrentUser } from "@/store/user/user.slice";
 import { appEnv } from "@/config/environment";
 import { isNotificationRegistrationPaused } from "@/services/notificationRegistrationLifecycle";
 import { lunoxLauncher } from "@/services/lunoxLauncher";
-import { resolveRouteFromPushData } from "@/utils/notificationRouting";
+import { isSaleNotificationType, resolveNotificationCardRoute, resolveRouteFromPushData } from "@/utils/notificationRouting";
 import { isStaffExperienceUser } from "@/utils/routeResolver";
 import { canReceivePush } from "@/utils/staffAccess";
 
@@ -205,10 +205,28 @@ export const usePushNotifications = (isAuthenticated: boolean) => {
     handledResponseIdsRef.current.add(responseId);
     const data = response.notification.request.content.data;
     if (!canReceivePush(currentUserRef.current, data)) return;
-    const href = resolveRouteFromPushData(
-      data,
-      isStaffExperienceUser(currentUserRef.current) ? "staff" : "owner",
-    );
+    const scope = isStaffExperienceUser(currentUserRef.current) ? "staff" : "owner";
+    const href = resolveRouteFromPushData(data, scope);
+    const record = (data ?? {}) as { notification_id?: unknown; type?: unknown };
+    const notificationType = typeof record.type === "string" ? record.type : "";
+    const notificationId = typeof record.notification_id === "string" ? record.notification_id : null;
+
+    // A payment push names the notification, not the sale, so the href above can
+    // only reach the sales list. The notification row carries what is needed to
+    // find the one sale - the same resolution the in-app notification card runs -
+    // so fetch the list and route off the row rather than off the push payload.
+    if (scope === "owner" && notificationId && isSaleNotificationType(notificationType)) {
+      void (async () => {
+        const action = await dispatch(fetchNotificationsThunk());
+        const item = fetchNotificationsThunk.fulfilled.match(action)
+          ? action.payload.notifications.find((entry) => entry.id === notificationId)
+          : undefined;
+        router.push(item ? await resolveNotificationCardRoute(item, "owner").catch(() => href) : href);
+        void dispatch(fetchUnreadCountThunk());
+      })();
+      return;
+    }
+
     router.push(href);
 
     // Lunox AI is a sheet, not a route: after landing on the dashboard, ask the
