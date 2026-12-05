@@ -2,6 +2,7 @@ import { StaffAttendanceCard } from "@/features/attendance/components/StaffAtten
 import { DashboardUpgradeRequired } from "@/components/dashboard/DashboardUpgradeRequired";
 import { isStaffAccount, isManagerAccount, canAccessBusinessModule } from "@/utils/staffExperience";
 import { useRegionalPreferences } from "@/localization/preferences";
+import { useWelcomeToast } from "@/hooks/useWelcomeToast";
 /**
  * Owner dashboard (prototype pearl design). Data loading is unchanged from the previous
  * screen: same thunks, refresh triggers, socket listeners and day roll-over.
@@ -84,6 +85,9 @@ type Sheet = null | "menu" | "salon" | "notifications";
 export default function DashboardScreen() {
   "use no memo";
   useRegionalPreferences();
+  // The "Welcome back" toast the sign-in screen parked, if this mount is a
+  // fresh sign-in. Shown here so it lands on the dashboard, not the login form.
+  useWelcomeToast();
   const dispatch = useAppDispatch();
   const { isAuthenticated, refreshCurrentUser, user } = useAuth();
   const didRunStartupFetchRef = useRef<string | null>(null);

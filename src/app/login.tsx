@@ -31,7 +31,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useAppToast } from "@/hooks/useAppToast";
 import { ApiError, getApiErrorMessage } from "@/services/api";
 import type { AuthUser } from "@/types/auth";
-import { takeLoginNotice } from "@/utils/loginNotice";
+import { takeLoginNotice } from "@/utils/loginNotice";
+import { setWelcomeMessage } from "@/utils/welcomeToast";
 import { isValidEmail } from "@/utils/validation";
 import { themedStyles } from "@/components/auth/pearl/themedStyles";
 
@@ -110,7 +111,9 @@ export default function LoginScreen() {
       // Spaces are never part of a password (typed or pasted ones are stripped as they're entered).
       const authData = await signIn({ email, password: password.replace(/\s/g, "") });
       setFailedLoginAttempts(0);
-      toast.showSuccess(getWelcomeMessage(authData.user));
+      // Parked, not shown: this screen is still mounted, so a toast here lands
+      // on the login form. The home screen shows it once the redirect lands.
+      setWelcomeMessage(getWelcomeMessage(authData.user));
     } catch (loginError) {
       // Prototype wording only: drop the raw server message the auth context keeps.
       clearError();
@@ -144,7 +147,7 @@ export default function LoginScreen() {
     setSsoLoading("Google");
     try {
       const authData = await signInWithGoogle();
-      toast.showSuccess(getWelcomeMessage(authData.user, "Google"));
+      setWelcomeMessage(getWelcomeMessage(authData.user, "Google"));
     } catch (googleError) {
       clearError();
       if (isSsoCancelledError(googleError)) return;
