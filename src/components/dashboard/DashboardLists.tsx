@@ -7,8 +7,10 @@ import { pearlType, type PearlTone } from "@/components/auth/pearl/tokens";
 import { pearl } from "@/components/auth/pearl/themedPearl";
 import { Avatar, Card, Divider, ListRow, SectionHeader, Skeleton, SmallButton, StatusPill, type PillTone } from "@/components/pearl/ui";
 import { Text } from "@/components/ui/AppTypography";
+import { applyApprovedLeaveToAttendance } from "@/features/attendance/utils/approvedLeaveAttendance";
 import { findAttendanceRecordForStaff } from "@/features/attendance/utils/attendanceMatching";
 import { formatAttendanceTime, getAttendanceBadgeConfig } from "@/features/attendance/utils/attendanceStatus";
+import { useSalonApprovedLeave } from "@/features/leaves/hooks/useSalonApprovedLeave";
 import { useLocalDay } from "@/hooks/useLocalDay";
 import { selectAttendanceDate, selectAttendanceRecords } from "@/store/attendance/attendance.slice";
 import { useAppSelector } from "@/store/hooks";
@@ -99,6 +101,10 @@ export function StaffOnFloor() {
   const attendanceRecords = useAppSelector(selectAttendanceRecords);
   const attendanceDate = useLocalDay();
   const recordsDate = useAppSelector(selectAttendanceDate);
+  // Approving leave need not write an attendance row, so without this a staff
+  // member on leave reads "Not marked" here while the Attendance screen, which
+  // applies the same overlay, already says "On leave".
+  const approvedLeaves = useSalonApprovedLeave(attendanceDate);
   const staffMembers = useMemo(() => rawStaffMembers.filter(member => member.status !== "Inactive"), [rawStaffMembers]);
 
   return (
@@ -107,7 +113,8 @@ export function StaffOnFloor() {
       {isLoadingStaff && staffMembers.length === 0 ? <Skeleton h={120} r={22} /> : (
         <Card>
           {staffMembers.length ? staffMembers.map((member, index) => {
-            const record = recordsDate === attendanceDate ? findAttendanceRecordForStaff(attendanceRecords, member) ?? null : null;
+            const marked = recordsDate === attendanceDate ? findAttendanceRecordForStaff(attendanceRecords, member) ?? null : null;
+            const record = applyApprovedLeaveToAttendance(marked, member, attendanceDate, approvedLeaves[member.id]);
             const rawLabel = getAttendanceBadgeConfig(record, Colors).label;
             const label = rawLabel.charAt(0) + rawLabel.slice(1).toLowerCase();
             const tone = attendanceTone(rawLabel);
