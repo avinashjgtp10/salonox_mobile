@@ -48,6 +48,21 @@ export type AttendanceRecord = {
   checkOutTime: string | null;
   checkInLocation?: string | null;
   checkOutLocation?: string | null;
+  /**
+   * Metres between the punch and the salon's own position, measured by the
+   * server.
+   *
+   * Null when either side has no coordinates - an older record, a punch with
+   * no GPS, or a salon whose place was never picked on the map. Null means
+   * "not known", never zero: a distance of zero is standing in the doorway.
+   *
+   * This is the figure worth trusting over the location text beside it. The
+   * text is whatever the device's own geocoder made of the coordinates, so it
+   * names a street at best and is blank at worst; a distance from the salon is
+   * the thing attendance is actually asking about.
+   */
+  checkInDistanceM?: number | null;
+  checkOutDistanceM?: number | null;
   date: string | null;
   employeeId: string | null;
   hoursWorked: number | null;

@@ -7,7 +7,11 @@ export type AttendanceLocation = {
 };
 
 const POSITION_TIMEOUT_MS = 5000;
-const GEOCODE_TIMEOUT_MS = 3000;
+// Two tries, longest first. Three seconds was one try, and on a slow salon
+// connection it lost the race often enough that punches were saved as bare
+// coordinates instead of an address.
+const GEOCODE_TIMEOUT_MS = 6000;
+const GEOCODE_RETRY_TIMEOUT_MS = 4000;
 // Stop listening as soon as a reading is this precise (metres).
 const TARGET_ACCURACY_M = 20;
 // Only if no fresh GPS reading arrives in time: a fix at most this old is still
@@ -68,6 +72,30 @@ const formatAddress = (address: Location.LocationGeocodedAddress | undefined) =>
 };
 
 /**
+ * Turns the fix into a street address, retrying once.
+ *
+ * `reverseGeocodeAsync` goes to the platform geocoder (Apple's, or Android's,
+ * which needs working Play Services), so it is a network call that can be slow
+ * or come back empty. A retry covers the slow case. It costs nothing on a
+ * device whose geocoder has no backend at all: that one answers empty at once,
+ * and the caller falls back to coordinates as before.
+ *
+ * Returns null only when both tries fail, so the address is never a guess.
+ */
+const reverseGeocode = async (latitude: number, longitude: number) => {
+  for (const timeout of [GEOCODE_TIMEOUT_MS, GEOCODE_RETRY_TIMEOUT_MS]) {
+    const addresses = await withTimeout(
+      Location.reverseGeocodeAsync({ latitude, longitude }),
+      timeout,
+    ).catch(() => null);
+    const address = formatAddress(addresses?.[0]);
+    if (address) return address;
+  }
+
+  return null;
+};
+
+/**
  * Reads the device's current location for a staff check-in/check-out.
  * Resolves null instead of throwing when permission is denied or GPS is unavailable,
  * so attendance can still be recorded without a location.
@@ -91,10 +119,7 @@ export async function getAttendanceLocation(): Promise<AttendanceLocation | null
     }
 
     const { latitude, longitude } = position.coords;
-    const addresses = await withTimeout(Location.reverseGeocodeAsync({ latitude, longitude }), GEOCODE_TIMEOUT_MS).catch(() => null);
-    const result = { latitude, longitude, location: formatAddress(addresses?.[0]) };
-
-    return result;
+    return { latitude, longitude, location: await reverseGeocode(latitude, longitude) };
   } catch {
     return null;
   }
