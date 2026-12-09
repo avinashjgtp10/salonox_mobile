@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { AppRadius } from "@/constants/layout";
 import { Radius, Spacing } from "@/theme/metrics";
 import { type ThemeColors } from "@/theme/colors";
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -106,17 +107,12 @@ export function FieldBox({
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   card: {
-    backgroundColor: Colors.card,
-    borderColor: Colors.border,
+    backgroundColor: pearl.glassStrong,
+    borderColor: "rgba(255,255,255,0.95)",
     borderRadius: AppRadius.card,
     borderWidth: 1,
     marginTop: Spacing.lg,
     padding: Spacing.lg,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.04,
-    shadowRadius: 18,
-    elevation: 1,
   },
   cardHeader: {
     alignItems: "center",
@@ -176,8 +172,8 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   fieldValueRow: {
     alignItems: "center",
-    backgroundColor: Colors.card,
-    borderColor: Colors.border,
+    backgroundColor: pearl.field,
+    borderColor: pearl.fieldBorder,
     borderRadius: AppRadius.control,
     borderWidth: 1,
     flexDirection: "row",

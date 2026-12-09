@@ -35,6 +35,21 @@ import {
 
 const DEFAULT_DAILY_JOB_CAPACITY = 8;
 
+/**
+ * A punch's distance from the salon, in metres.
+ *
+ * Kept separate from toSafeNumber because that one falls back to 0, and a
+ * distance of 0 is a real reading - standing in the doorway. Anything the
+ * server could not measure has to stay null so the screen can say nothing
+ * rather than claim the staff member was exactly on the spot. Negative values
+ * are impossible and treated as absent.
+ */
+const toDistanceM = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null;
+};
+
 const AVATAR_PALETTE = [
   { background: "#F2EFE9", color: "#726A63" },
   { background: "#F2EFE9", color: "#726A63" },
@@ -292,6 +307,8 @@ export const normalizeAttendanceRecord = (entry: UnknownRecord): AttendanceRecor
     checkOutTime,
     checkInLocation: toSafeString(firstValue(entry, ["checkInLocation", "check_in_location"])) || null,
     checkOutLocation: toSafeString(firstValue(entry, ["checkOutLocation", "check_out_location"])) || null,
+    checkInDistanceM: toDistanceM(firstValue(entry, ["checkInDistanceM", "check_in_distance_m"])),
+    checkOutDistanceM: toDistanceM(firstValue(entry, ["checkOutDistanceM", "check_out_distance_m"])),
     date: attendanceDateKey(
       toSafeString(
         firstValue(entry, ["date", "attendanceDate", "attendance_date", "markedDate", "marked_date"]),

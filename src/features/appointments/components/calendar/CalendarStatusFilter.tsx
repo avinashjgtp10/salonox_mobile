@@ -78,8 +78,11 @@ export function CalendarStatusFilter({ statuses, onChange }: {
               onPress={() => setExpanded(false)}
               style={StyleSheet.absoluteFill}
             />
+            {/* appointmentSurface is glass (52% opaque): right for a card that
+                sits on a screen, wrong for a menu floating over the calendar,
+                where the grid showed through and the rows were unreadable. */}
             {menuLayout ? <View accessibilityViewIsModal style={[localStyles.menu, menuLayout, {
-              backgroundColor: Colors.appointmentSurface,
+              backgroundColor: pearl.dialog,
               borderColor: Colors.appointmentDivider,
             }]}>
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator style={localStyles.options}>

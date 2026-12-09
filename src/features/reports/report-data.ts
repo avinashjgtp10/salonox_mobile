@@ -102,6 +102,7 @@ export const getReportSummary = (slug: ReportSlug, data: ReportData | null): Rep
       paidAmount: stats.paidAmount,
       totalStaff: stats.totalStaff,
       totalRevenue: stats.totalRevenue,
+      serviceRevenue: stats.serviceRevenue,
       productRevenue: stats.productRevenue,
       packageRevenue: stats.packageRevenue,
       membershipRevenue: stats.membershipRevenue,

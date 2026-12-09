@@ -82,6 +82,20 @@ export const expectedNationalLength = (country: CountryCode): number => {
   }
 };
 
+/**
+ * The most digits a phone field accepts, for India only: an Indian number is
+ * ten digits, and a field that keeps taking digits past a complete number
+ * reads as broken.
+ *
+ * Every other country stays uncapped. Their lengths vary - Germany runs to
+ * eleven, Austria to thirteen - and the live error under the field already
+ * reports a wrong number, so a cap there could only reject one that was right.
+ */
+export const INDIA_NATIONAL_DIGITS = 10;
+
+export const maxNationalDigits = (country: CountryCode): number | null =>
+  country === "IN" ? INDIA_NATIONAL_DIGITS : null;
+
 /** The digits a person has actually typed, with the dial code taken back off. */
 const nationalDigitsOf = (e164: string, country: CountryCode): string => {
   const digits = e164.replace(/\D/g, "");
