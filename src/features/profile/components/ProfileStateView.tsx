@@ -7,6 +7,7 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { AppLayout, AppRadius } from "@/constants/layout";
 import { Radius, Spacing } from "@/theme/metrics";
 import { type ThemeColors } from "@/theme/colors";
@@ -23,7 +24,7 @@ export function ProfileStateView(props: ProfileStateViewProps) {
   const styles = useMemo(() => createStyles(Colors), [Colors]);
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <PearlBackground><SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <AppStatusBar />
       <View style={styles.wrap}>
         <ProfileHeader />
@@ -56,13 +57,13 @@ export function ProfileStateView(props: ProfileStateViewProps) {
           </View>
         )}
       </View>
-    </SafeAreaView>
+    </SafeAreaView></PearlBackground>
   );
 }
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   safeArea: {
-    backgroundColor: Colors.bg,
+    backgroundColor: "transparent",
     flex: 1,
   },
   wrap: {

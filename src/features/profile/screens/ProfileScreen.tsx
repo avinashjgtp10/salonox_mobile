@@ -6,6 +6,7 @@ import { RefreshControl, StyleSheet, TouchableOpacity } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppStatusBar } from "@/components/ui/AppStatusBar";
+import { PearlBackground } from "@/components/auth/pearl/PearlBackground";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView";
 import { AppLayout } from "@/constants/layout";
 import { Spacing } from "@/theme/metrics";
@@ -231,7 +232,7 @@ export function ProfileScreen() {
   const bannerMessage = bannerError ?? successMessage;
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
+    <PearlBackground><SafeAreaView edges={["top", "bottom"]} style={styles.safeArea}>
       <AppStatusBar />
       <RefreshViewport><KeyboardAwareScrollView
         ref={scrollViewRef}
@@ -289,13 +290,14 @@ export function ProfileScreen() {
           </>
         )}
       </KeyboardAwareScrollView></RefreshViewport>
-    </SafeAreaView>
+    </SafeAreaView></PearlBackground>
   );
 }
 
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   safeArea: {
-    backgroundColor: Colors.bg,
+    // PearlBackground paints behind this; a colour here would hide it.
+    backgroundColor: "transparent",
     flex: 1,
   },
   content: {
