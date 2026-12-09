@@ -9,6 +9,7 @@ import { AppLayout, AppRadius } from "@/constants/layout";
 import { Radius, Spacing } from "@/theme/metrics";
 import { type ThemeColors } from "@/theme/colors";
 import { formatValue } from "@/features/profile/utils/profileFormat";
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { UserProfile } from "@/types/profile";
 
@@ -72,16 +73,11 @@ export function ProfileHero({ avatarUri, initials, isUploadingAvatar, onChangePh
 const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   card: {
     alignItems: "center",
-    backgroundColor: Colors.card,
-    borderColor: Colors.border,
+    backgroundColor: pearl.glassStrong,
+    borderColor: "rgba(255,255,255,0.95)",
     borderRadius: AppRadius.card,
     borderWidth: 1,
     padding: AppLayout.cardPadding + Spacing.sm,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.05,
-    shadowRadius: 18,
-    elevation: 2,
   },
   avatarWrap: {
     height: 72,
@@ -89,14 +85,16 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
   },
   avatar: {
     alignItems: "center",
-    backgroundColor: Colors.bg2,
+    // Was Colors.bg2 - the same glass as the card behind it, which left the
+    // avatar, the badge and the card compositing into one grey block.
+    backgroundColor: pearl.accentWash,
     borderRadius: 36,
     height: 72,
     justifyContent: "center",
     width: 72,
   },
   avatarImage: {
-    backgroundColor: Colors.bg2,
+    backgroundColor: pearl.accentWash,
     borderRadius: 36,
     height: 72,
     width: 72,
@@ -151,7 +149,7 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     marginTop: Spacing.md,
   },
   roleBadge: {
-    backgroundColor: Colors.bg2,
+    backgroundColor: pearl.accentWash,
     borderRadius: Radius.full,
     paddingHorizontal: 12,
     paddingVertical: 6,
