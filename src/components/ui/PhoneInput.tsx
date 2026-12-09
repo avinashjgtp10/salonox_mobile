@@ -24,6 +24,7 @@ import { usePearlColors, type PearlColors as ThemeColors } from "@/components/au
 import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { stripPhoneDialPrefix } from "@/utils/validation";
+import { maxNationalDigits } from "@/utils/phoneNumber";
 
 const phoneExamples = require("libphonenumber-js/examples.mobile.json");
 
@@ -830,10 +831,15 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
           onCountryChange?.(country.code);
         }
       } else {
-        // Still drops a pasted "+91"/"0091"/trunk-0 prefix, but never cuts the
-        // number short: an over-long number has to reach validation to be reported.
+        // Drops a pasted "+91"/"0091"/trunk-0 prefix before the cap is applied,
+        // so a pasted international number is not mistaken for local digits.
         digits = stripPhoneDialPrefix(text, selectedCountry.dialCode, nationalDigitsFor(selectedCountry.code));
       }
+
+      // The 11th digit of an Indian number never lands: typing stops at ten
+      // rather than taking digits the form is only going to refuse.
+      const cap = maxNationalDigits(country.code);
+      if (cap) digits = digits.slice(0, cap);
 
       setDisplayValue(digits);
       setRawDigits(digits);
@@ -869,12 +875,21 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
 
       onCountryChange?.(country.code);
 
-      if (rawDigits) {
-        const e164 = toE164(rawDigits, country);
+      // Switching to India trims what is already typed, so the field never
+      // holds more digits than it would now accept.
+      const cap = maxNationalDigits(country.code);
+      const trimmed = cap ? rawDigits.slice(0, cap) : rawDigits;
+      if (trimmed !== rawDigits) {
+        setRawDigits(trimmed);
+        setDisplayValue(isFocused ? trimmed : formatNationalForDisplay(trimmed, country.code));
+      }
+
+      if (trimmed) {
+        const e164 = toE164(trimmed, country);
         lastEmittedE164.current = e164;
         onChange(e164);
         if (!isFocused) {
-          setDisplayValue(formatNationalForDisplay(rawDigits, country.code));
+          setDisplayValue(formatNationalForDisplay(trimmed, country.code));
         }
       } else {
         const e164 = "";
