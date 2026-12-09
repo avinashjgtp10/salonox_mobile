@@ -29,6 +29,12 @@ export type CheckoutSheetProps = {
   includeGst: boolean;
   initialStep: CheckoutStep;
   initialStaffValidationAttempted?: boolean;
+  /**
+   * The bill's invoice number, shown beside the client on the payment step.
+   * Absent on a brand-new sale: the server issues the number at checkout, so
+   * there is nothing truthful to show until the bill exists.
+   */
+  invoiceNumber?: string | null;
   isApplyingCoupon: boolean;
   isCheckingOut: boolean;
   isPricingLoading: boolean;

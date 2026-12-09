@@ -271,6 +271,9 @@ function OwnerQuickSaleScreen({
   }, [hasItemsMissingStaff]);
   const [isDeletingDraft, setIsDeletingDraft] = useState(false);
   const [isLoadingDraft, setIsLoadingDraft] = useState(isExistingBill);
+  // Only an existing bill has one; a new sale is numbered by the server at
+  // checkout, so this stays null until then.
+  const [billInvoiceNumber, setBillInvoiceNumber] = useState<string | null>(null);
   // Editing an already-paid invoice: saving updates it, and Checkout is hidden
   // because the server only allows a draft to be checked out.
   const [editingCompletedSale, setEditingCompletedSale] = useState(false);
@@ -454,6 +457,12 @@ function OwnerQuickSaleScreen({
     const discountType = String(raw.discount_type).toLowerCase() === "percentage" ? "percentage" : "flat";
 
     hydrateCart(restoredItems);
+    const appointmentInvoice: unknown = raw.invoice_number;
+    setBillInvoiceNumber(
+      typeof appointmentInvoice === "string" || typeof appointmentInvoice === "number"
+        ? String(appointmentInvoice)
+        : null,
+    );
     setAppointmentSlot(mapAppointmentToSlot(appointment));
     setSelectedQuickSaleStaff(mapAppointmentToStaff(appointment));
     setSelectedClient(mapAppointmentToClient(appointment) ?? WALK_IN_CLIENT);
@@ -489,6 +498,7 @@ function OwnerQuickSaleScreen({
         await loadAppointmentBill(params.appointmentId);
         return;
       }
+      setBillInvoiceNumber(null);
       setIsLoadingDraft(false);
       setDraftLoadError(null);
       return;
@@ -526,6 +536,7 @@ function OwnerQuickSaleScreen({
     const restoredItems = mapDraftSaleToCartItems(sale);
 
     hydrateCart(restoredItems);
+    setBillInvoiceNumber(sale.receiptNumber || null);
     setSelectedQuickSaleStaff(mapDraftSaleToStaff(sale));
     setSelectedClient(mapDraftSaleToClient(sale) ?? WALK_IN_CLIENT);
     setHasClientStepSelection(true);
@@ -2197,6 +2208,7 @@ function OwnerQuickSaleScreen({
           includeGst={includeGst}
           initialStep={checkoutInitialStep}
           initialStaffValidationAttempted={shouldShowCheckoutStaffValidation}
+          invoiceNumber={billInvoiceNumber}
           isApplyingCoupon={isApplyingCoupon}
           isCheckingOut={checkoutSubmission.isCheckingOut}
           isPricingLoading={isPricingLoading}
