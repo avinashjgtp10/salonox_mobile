@@ -1,5 +1,6 @@
 import { pearl } from "@/components/auth/pearl/themedPearl";
-import { currencyLabel } from "@/utils/currency";
+import { currencyLabel, formatCurrencyRounded } from "@/utils/currency";
+import { formatInvoiceNumber } from "@/utils/receipt";
 import { useRegionalPreferences } from "@/localization/preferences";
 import { usePaymentMethods } from "@/hooks/usePaymentMethods";
 import { activePaymentMethods } from "@/services/paymentMethods.service";
@@ -40,6 +41,10 @@ export type { DiscountApplyTarget } from "@/features/quickSale/components/checko
 
 const CHECKOUT_ANIMATION_MS = 250;
 
+/** The quick tip choices on the payment step. Custom opens the free-text field. */
+const TIP_PRESET_AMOUNTS = [50, 100];
+const TIP_PRESET_PERCENT = 10;
+
 type DiscountMode = "amount" | "percent";
 
 const DISCOUNT_APPLY_OPTIONS: { label: string; value: DiscountApplyTarget }[] = [
@@ -62,6 +67,7 @@ function CheckoutSheetComponent({
   includeGst,
   initialStep,
   initialStaffValidationAttempted = false,
+  invoiceNumber,
   isApplyingCoupon,
   isCheckingOut,
   isPricingLoading,
@@ -108,7 +114,12 @@ function CheckoutSheetComponent({
   const Colors = usePearlColors();
   const paymentConfig = usePaymentMethods(visible);
   const paymentOptions = useMemo(() => paymentConfig.options.map(method => ({ ...method,
-    icon: (method.value === "cash" ? "cash-outline" : method.value === "card" ? "card-outline" : method.value === "upi" ? "phone-portrait-outline" : "receipt-outline") as keyof typeof Ionicons.glyphMap,
+    icon: (method.value === "cash" ? "cash-outline"
+      : method.value === "card" ? "card-outline"
+      : method.value === "upi" ? "phone-portrait-outline"
+      : /wallet/i.test(`${method.value} ${method.label}`) ? "wallet-outline"
+      : /gift/i.test(`${method.value} ${method.label}`) ? "gift-outline"
+      : "receipt-outline") as keyof typeof Ionicons.glyphMap,
   })), [paymentConfig.options]);
   const [methodError, setMethodError] = useState("");
   const [checkingMethod, setCheckingMethod] = useState(false);
@@ -485,6 +496,45 @@ function CheckoutSheetComponent({
   const discountExceedsSubtotal = totals.discountBase === undefined
     && totals.overallDiscount + totals.couponDiscount > totals.subtotal + 0.005;
   const customTipInvalid = customTipVisible && tipInput.trim().length === 0;
+  /**
+   * The quick tip row. A percentage has to be taken off the bill *before* the
+   * tip, or re-tapping 10% would compound on the tip it just added.
+   */
+  const paymentHeroMeta = [clientName(selectedClient.name), formatInvoiceNumber(invoiceNumber ?? null)]
+    .filter(Boolean)
+    .join(" · ");
+  const tipValue = parseAmount(tipInput);
+  const billBeforeTip = Math.max(0, totals.grandTotal - totals.tipAmount);
+  const percentTip = Math.round(billBeforeTip * TIP_PRESET_PERCENT) / 100;
+  const tipIs = (amount: number) =>
+    !customTipVisible && Math.round(tipValue * 100) === Math.round(amount * 100);
+  const applyTip = (amount: number | null) => {
+    setCustomTipVisible(amount === null);
+    onChangeTip(amount === null || amount <= 0 ? "" : String(amount));
+  };
+  // A tip typed into Extra Charges on the review step belongs to no preset, so
+  // Custom owns it and opens showing the amount - rather than leaving the row
+  // with nothing selected and the figure nowhere on screen.
+  const tipOnAPreset = tipValue <= 0
+    || TIP_PRESET_AMOUNTS.some((amount) => tipIs(amount))
+    || (percentTip > 0 && tipIs(percentTip));
+  const showCustomTip = customTipVisible || !tipOnAPreset;
+  const tipChoices = [
+    { active: !customTipVisible && tipValue <= 0, key: "tip-none", label: "None", onPress: () => applyTip(0) },
+    ...TIP_PRESET_AMOUNTS.map((amount) => ({
+      active: tipIs(amount),
+      key: `tip-${amount}`,
+      label: formatCurrencyRounded(amount),
+      onPress: () => applyTip(amount),
+    })),
+    {
+      active: percentTip > 0 && tipIs(percentTip),
+      key: "tip-percent",
+      label: `${TIP_PRESET_PERCENT}%`,
+      onPress: () => applyTip(Number(percentTip.toFixed(2))),
+    },
+    { active: showCustomTip, key: "tip-custom", label: "Custom", onPress: () => applyTip(null) },
+  ];
   const chargesInvalid =
     discountExceedsEligibleSubtotal || discountExceedsSubtotal || invalidDiscountPercentage || customTipInvalid;
   const isBusy = isSaving || isCheckingOut || isApplyingCoupon || isSuccess || checkingMethod;
@@ -833,52 +883,57 @@ function CheckoutSheetComponent({
               style={styles.scroll}
             >
               <FormFieldFocusContext.Provider value={revealField}>
-              {checkoutStep === "payment" ? <View style={{ alignItems: "center", paddingVertical: 14, gap: 6 }}><Text style={{ fontSize: 34, fontWeight: "800", color: Colors.heading }}>{formatCurrency(amountToCollect)}</Text><Text style={{ fontSize: 13, color: Colors.text2 }}>{clientName(selectedClient.name)}</Text></View> : null}
+              {checkoutStep === "payment" ? (
+                <View style={styles.paymentHeroBlock}>
+                  <Text style={styles.paymentHeroValue}>{formatCurrency(amountToCollect)}</Text>
+                  {/* A brand-new sale has no invoice number until the server
+                      issues one, so the name stands alone rather than carrying
+                      a placeholder that would not match the printed bill. */}
+                  {paymentHeroMeta ? (
+                    <View style={styles.paymentHeroMeta}>
+                      <Text numberOfLines={1} style={styles.paymentHeroMetaText}>{paymentHeroMeta}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
               {checkoutStep === "payment" && !noPaymentRequired ? (
                 <View style={styles.formCard}>
                   <Text translate style={styles.sectionTitle}>Payment Method</Text>
                   {showPaymentMethodValidation ? (
                     <Text translate style={styles.errorText}>Please select a payment method.</Text>
                   ) : null}
-                  <View style={styles.methodGrid}>
+                  <View style={[styles.methodGrid, showPaymentMethodValidation && styles.methodGridError]}>
+                    {paymentOptions.map((method) => {
+                      const isActive = method.value === paymentMethod;
+
+                      return (
+                        <TouchableOpacity
+                          key={`payment-${method.value}`}
+                          activeOpacity={0.84}
+                          onPress={() =>
+                            handleSelectSinglePaymentMethod(method.value as Exclude<SalePaymentMethod, "split">)
+                          }
+                          style={[styles.methodCard, isActive && styles.methodCardActive]}
+                        >
+                          <Ionicons name={method.icon} size={18} color={isActive ? Colors.primaryDark : Colors.primaryText} />
+                          <Text translate style={[styles.methodText, isActive && styles.methodTextActive]}>{method.label}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                     <TouchableOpacity
-                      key="payment-mode-single"
-                      activeOpacity={0.84}
-                      onPress={() => setPaymentMethod(lastSingleMethod)}
-                      style={[styles.methodCard, styles.methodModeCard, paymentMethod !== "split" && styles.methodCardActive]}
-                    >
-                      <Text translate style={[styles.methodText, paymentMethod !== "split" && styles.methodTextActive]}>Single</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      key="payment-mode-split"
+                      key="payment-split"
                       activeOpacity={0.84}
                       onPress={handleSelectSplit}
-                      style={[styles.methodCard, styles.methodModeCard, paymentMethod === "split" && styles.methodCardActive]}
+                      style={[styles.methodCard, paymentMethod === "split" && styles.methodCardActive]}
                     >
+                      <Ionicons
+                        name="swap-horizontal-outline"
+                        size={18}
+                        color={paymentMethod === "split" ? Colors.primaryDark : Colors.primaryText}
+                      />
                       <Text translate style={[styles.methodText, paymentMethod === "split" && styles.methodTextActive]}>Split</Text>
                     </TouchableOpacity>
                   </View>
-                  {paymentMethod !== "split" ? (
-                    <View style={[styles.methodGrid, styles.methodGridSecondary, showPaymentMethodValidation && styles.methodGridError]}>
-                      {paymentOptions.map((method) => {
-                        const isActive = method.value === paymentMethod;
-
-                        return (
-                          <TouchableOpacity
-                            key={`payment-${method.value}`}
-                            activeOpacity={0.84}
-                            onPress={() =>
-                              handleSelectSinglePaymentMethod(method.value as Exclude<SalePaymentMethod, "split">)
-                            }
-                            style={[styles.methodCard, isActive && styles.methodCardActive]}
-                          >
-                            <Ionicons name={method.icon} size={16} color={isActive ? Colors.onPrimary : Colors.primaryText} />
-                            <Text translate style={[styles.methodText, isActive && styles.methodTextActive]}>{method.label}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  ) : null}
                   {/* Split's own detail fields sit right below the Split button, not scrolled away past
                       Discount/Coupon/GST/Extra Charges — that's what made them hard to find/use. */}
                   {paymentMethod === "split" ? (
@@ -924,6 +979,40 @@ function CheckoutSheetComponent({
                             ? `Split amount exceeds the amount to collect by ${formatCurrency(splitExcess)}.`
                             : `${formatCurrency(splitRemaining)} is still remaining.`}
                         </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+              {checkoutStep === "payment" && !noPaymentRequired ? (
+                <View style={styles.formCard}>
+                  <Text translate style={styles.sectionTitle}>Add a tip?</Text>
+                  <View style={styles.tipChipRow}>
+                    {tipChoices.map((choice) => (
+                      <TouchableOpacity
+                        activeOpacity={0.84}
+                        key={choice.key}
+                        onPress={choice.onPress}
+                        style={[styles.tipChip, choice.active && styles.tipChipActive]}
+                      >
+                        <Text style={[styles.tipChipText, choice.active && styles.tipChipTextActive]}>
+                          {choice.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  {showCustomTip ? (
+                    <View style={styles.tipCustomGroup}>
+                      <TextInput
+                        keyboardType="decimal-pad"
+                        onChangeText={onChangeTip}
+                        placeholder="0"
+                        placeholderTextColor={Colors.placeholder}
+                        style={[styles.input, customTipInvalid && styles.inputError]}
+                        value={tipInput}
+                      />
+                      {customTipInvalid ? (
+                        <Text translate style={styles.errorText}>Enter a tip amount, or choose None.</Text>
                       ) : null}
                     </View>
                   ) : null}
@@ -2729,13 +2818,6 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     minHeight: 64,
     paddingHorizontal: 13,
   },
-  methodModeCard: {
-    flex: 1,
-    justifyContent: "center",
-  },
-  methodGridSecondary: {
-    marginTop: Spacing.sm,
-  },
   methodGridError: {
     borderColor: Colors.error,
     borderRadius: 16,
@@ -2743,8 +2825,9 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     padding: Spacing.xs,
   },
   methodCardActive: {
-    backgroundColor: Colors.primaryDark,
+    backgroundColor: Colors.backgroundSelected,
     borderColor: Colors.primaryDark,
+    borderWidth: 2,
   },
   methodText: {
     color: Colors.primaryText,
@@ -2752,7 +2835,60 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     fontWeight: "900",
   },
   methodTextActive: {
-    color: Colors.onPrimary,
+    color: Colors.primaryDark,
+  },
+  paymentHeroBlock: {
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 14,
+  },
+  paymentHeroValue: {
+    color: Colors.heading,
+    fontSize: 34,
+    fontWeight: "800",
+  },
+  paymentHeroMeta: {
+    backgroundColor: Colors.backgroundSelected,
+    borderRadius: Radius.full,
+    maxWidth: "90%",
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  paymentHeroMetaText: {
+    color: Colors.primaryText,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  tipChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: Spacing.sm,
+  },
+  tipChip: {
+    alignItems: "center",
+    backgroundColor: Colors.card,
+    borderColor: Colors.border,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 34,
+    paddingHorizontal: 14,
+  },
+  tipChipActive: {
+    backgroundColor: Colors.backgroundSelected,
+    borderColor: Colors.primaryDark,
+  },
+  tipChipText: {
+    color: Colors.primaryText,
+    fontSize: 12.5,
+    fontWeight: "800",
+  },
+  tipChipTextActive: {
+    color: Colors.primaryDark,
+  },
+  tipCustomGroup: {
+    gap: 6,
+    marginTop: Spacing.sm,
   },
   paymentDetailCard: {
     backgroundColor: Colors.card,
