@@ -1,3 +1,4 @@
+import { pearl } from "@/components/auth/pearl/themedPearl";
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { TourView, TourButton } from "@/features/userGuide/DashboardTour";
 import { WeekDayStrip } from "@/features/appointments/components/shared/WeekDayStrip";
@@ -70,7 +71,9 @@ export function FilterBar({
             </TourView>
 
             {showDropdown ? (
-              <View style={styles.appointmentSearchDropdown}>
+              // Same reason as the calendar's status menu: this list floats
+              // over the appointments behind it, so it cannot be glass.
+              <View style={[styles.appointmentSearchDropdown, { backgroundColor: pearl.dialog, borderColor: pearl.fieldBorder }]}>
                 {searchResults.length === 0 ? (
                   <View style={styles.appointmentSearchEmpty}>
                     <Text translate style={styles.appointmentSearchEmptyText}>
@@ -90,7 +93,7 @@ export function FilterBar({
                           setIsSearchFocused(false);
                           onSelectSearchResult?.(appointment);
                         }}
-                        style={styles.appointmentSearchItem}
+                        style={[styles.appointmentSearchItem, { borderBottomColor: pearl.divider }]}
                       >
                         <Text numberOfLines={1} style={styles.appointmentSearchItemTitle}>
                           {appointment.clientName}
