@@ -11,6 +11,14 @@ export function pearlBookingFields(styles: ReturnType<typeof createStyles>) {
     dateButtonText: { ...styles.dateButtonText, fontSize: 14, color: pearl.ink },
     timeDropdownButton: { ...styles.timeDropdownButton, ...field },
     timeDropdownValue: { ...styles.timeDropdownValue, fontSize: 14, color: pearl.ink },
+    // The time list floats in a Modal over the booking form. Everything else
+    // here is glass on purpose, but at 52% opacity the form showed straight
+    // through the menu and the times were unreadable against it, so this one
+    // surface is opaque - the same reason `dialog` exists for alerts.
+    timeDropdownMenu: { ...styles.timeDropdownMenu, backgroundColor: pearl.dialog, borderColor: pearl.fieldBorder },
+    // Row separators were the glass border, which is near-white: fine over
+    // glass, invisible once the menu behind them turned opaque.
+    timeDropdownOption: { ...styles.timeDropdownOption, borderBottomColor: pearl.divider },
     compactSelectButton: { ...styles.compactSelectButton, ...field },
     compactSelectText: { ...styles.compactSelectText, fontSize: 14, color: pearl.ink },
   };
