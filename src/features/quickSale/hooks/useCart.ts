@@ -40,6 +40,7 @@ type CartAction =
   | { lineId: string; staffId: string | null; staffName: string | null; type: "setStaff" }
   | { lineId: string; note: string; type: "setNote" }
   | { discountAmount: number; lineId: string; type: "setDiscount" }
+  | { discountPercent: number; lineId: string; type: "setDiscountPercent" }
   | { lineId: string; type: "duplicate" }
   | { unitPrice: number; lineId: string; type: "setPrice" }
   | { input: AddItemInput; lineId: string; type: "replace" }
@@ -55,7 +56,18 @@ const nextLineId = () => {
   return `cart-line-${lineIdCounter}`;
 };
 
-const withQuantity = (item: CartItem, quantity: number): CartItem => ({
+// A percentage discount is a share of the line, so it has to be re-taken
+// whenever the line's money changes. A flat amount is left exactly as typed,
+// only re-capped, so nothing silently grows when the quantity goes up.
+const withDiscount = (item: CartItem): CartItem => {
+  const gross = item.unitPrice * item.quantity;
+  const discountAmount = item.discountPercent === undefined
+    ? Math.min(item.discountAmount, gross)
+    : gross * (Math.min(100, Math.max(0, item.discountPercent)) / 100);
+  return { ...item, discountAmount: Math.max(0, discountAmount) };
+};
+
+const withQuantity = (item: CartItem, quantity: number): CartItem => withDiscount({
   ...item,
   consumables: scaleConsumables(item.consumables, quantity),
   quantity,
@@ -191,14 +203,28 @@ const cartReducer = (state: CartItem[], action: CartAction): CartItem[] => {
         item.lineId === action.lineId
           ? {
               ...item,
+              // Typing a cash amount drops any percentage this line carried:
+              // the two are alternative ways of saying the same thing, and
+              // keeping both would let the next quantity change overwrite the
+              // amount just typed.
+              discountPercent: undefined,
               discountAmount: Math.max(0, Math.min(action.discountAmount, item.unitPrice * item.quantity)),
             }
           : item,
       );
 
+    case "setDiscountPercent":
+      return state.map((item) =>
+        item.lineId === action.lineId
+          ? withDiscount({ ...item, discountPercent: Math.min(100, Math.max(0, action.discountPercent)) })
+          : item,
+      );
+
     case "setPrice":
       return state.map((item) =>
-        item.lineId === action.lineId ? { ...item, unitPrice: Math.max(0, action.unitPrice) } : item,
+        item.lineId === action.lineId
+          ? withDiscount({ ...item, unitPrice: Math.max(0, action.unitPrice) })
+          : item,
       );
 
     case "duplicate": {
@@ -380,6 +406,11 @@ export const useCart = (defaultTime?: string) => {
     [],
   );
 
+  const setDiscountPercent = useCallback(
+    (lineId: string, discountPercent: number) => dispatch({ discountPercent, lineId, type: "setDiscountPercent" }),
+    [],
+  );
+
   const setDiscount = useCallback(
     (lineId: string, discountAmount: number) => dispatch({ discountAmount, lineId, type: "setDiscount" }),
     [],
@@ -448,6 +479,7 @@ export const useCart = (defaultTime?: string) => {
     restoreItem,
     setConsumableActualQty,
     setDiscount,
+    setDiscountPercent,
     setNote,
     setPrice,
     setProductStock,

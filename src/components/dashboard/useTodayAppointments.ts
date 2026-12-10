@@ -93,17 +93,32 @@ export function useTodayAppointments(refreshKey = 0) {
   const currentUser = useAppSelector(selectCurrentUser);
   const [completedRawAppointments, setCompletedRawAppointments] = useState<AppointmentListItem[]>([]);
 
+  // Only today's, asked of the server. This used to fetch the most recent 100
+  // paid appointments in the salon and throw away everything that wasn't
+  // today — a hundred full appointment records, services and items included,
+  // on every dashboard load, to show the few the card actually lists. The list
+  // endpoint takes start_date/end_date, so the day is filtered in SQL instead.
   const fetchCompletedAppointments = useCallback(() => {
+    if (!todayKey) return () => undefined;
     let isCancelled = false;
     appointmentService
       .getAppointments(
-        { limit: 100, page: 1, search: "", sort_by: "scheduled_at", sort_order: "DESC", status: "paid" },
+        {
+          end_date: todayKey,
+          limit: 100,
+          page: 1,
+          search: "",
+          sort_by: "scheduled_at",
+          sort_order: "DESC",
+          start_date: todayKey,
+          status: "paid",
+        },
         currentUser?.salonId,
       )
       .then((response) => { if (!isCancelled) setCompletedRawAppointments(response.appointments); })
       .catch(() => { if (!isCancelled) setCompletedRawAppointments([]); });
     return () => { isCancelled = true; };
-  }, [currentUser?.salonId]);
+  }, [currentUser?.salonId, todayKey]);
 
   useEffect(() => fetchCompletedAppointments(), [fetchCompletedAppointments, refreshKey]);
 

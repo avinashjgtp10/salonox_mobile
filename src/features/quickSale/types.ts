@@ -60,6 +60,13 @@ export type CartItem = {
   categoryId?: string | null;
   consumables?: CartConsumableItem[];
   discountAmount: number;
+  /**
+   * Set when this line's discount was entered as a percentage (0-100) rather
+   * than a cash amount, as the web's service rows take it. discountAmount
+   * stays the money actually taken off and is recomputed from this whenever
+   * the price or quantity changes; undefined means a flat amount was typed.
+   */
+  discountPercent?: number;
   duration?: string;
   /** Local HH:mm start time for this individual row. */
   startTime?: string;
