@@ -12,6 +12,7 @@ import { itemTimeLabel, localItemTime } from "../utils/itemTime";
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { KeyboardAwareForm, type KeyboardAwareFormHandle } from "@/components/ui/KeyboardAwareForm";
 import { ClientSearchField } from "./ClientSearchField";
+import { HomeServiceSection, type HomeServiceState } from "./HomeServiceSection";
 import { ClientSummaryCard } from "./ClientSummaryCard";
 import { StaffPickerSheet } from "./StaffPickerSheet";
 import type { ClientListItem } from "@/types/client";
@@ -56,6 +57,13 @@ type Props = { totals: CheckoutSheetProps["totals"] } & Pick<CheckoutSheetProps,
   defaultTime?: string;
   /** Set after Save Pending is tried with a line that still has no staff. */
   showStaffErrors?: boolean;
+  /** Omitted when the salon does not offer Home Service: the block is then absent entirely. */
+  homeService?: HomeServiceState & {
+    onToggle: (next: boolean) => void;
+    onAddressChange: (address: string) => void;
+    onTravelMinutesChange: (minutes: number | null) => void;
+    loadingAddress?: boolean;
+  };
 };
 
 export function Section({ title, children, aside }: { title?: string; children: ReactNode; aside?: ReactNode }) {
@@ -114,6 +122,9 @@ export function QuickSaleForm(p: Props) {
           )}
           {p.selectedClient.id ? dateButton : null}
         </Section>
+        {/* Before the cart, as on the web: the answer here decides which
+            services can be added and at which price. */}
+        {p.homeService ? <HomeServiceSection {...p.homeService} /> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.addRow}>
             {([['services', 'Services'], ['products', 'Products'], ['packages', 'Packages'], ['membership', 'Membership']] as const).map(([tab, label]) => <Pressable key={tab} accessibilityRole="button" onPress={() => p.onAdd(tab)} style={s.add}><Text translate style={s.addText}>{label}</Text></Pressable>)}
           </ScrollView>
@@ -146,7 +157,42 @@ export function QuickSaleForm(p: Props) {
                 </View>
                 {p.productStockErrors[item.lineId] ? <Text style={s.error}>{p.productStockErrors[item.lineId]}</Text> : null}
                 {editing === item.lineId ? <View style={s.editor}>
-                  <View style={s.row}>{field(currencyLabel("Price (₹)"), String(item.unitPrice), value => p.cart.setPrice(item.lineId, parseAmount(value)), true)}{field(currencyLabel("Discount (₹)"), String(item.discountAmount), value => p.cart.setDiscount(item.lineId, parseAmount(value)), true)}</View>
+                  <View style={s.row}>
+                    {field(currencyLabel("Price (₹)"), String(item.unitPrice), value => p.cart.setPrice(item.lineId, parseAmount(value)), true)}
+                    <View style={s.field}>
+                      <View style={s.discountHeader}>
+                        <Text translate style={s.label}>Discount</Text>
+                        {/* The same discount said two ways. The web takes service
+                            rows as a percentage only; cash was already here, so
+                            both are offered rather than taking one away. */}
+                        <View style={s.discountModes}>
+                          {([["amount", currencyLabel("₹")], ["percent", "%"]] as const).map(([mode, modeLabel]) => {
+                            const active = (item.discountPercent !== undefined) === (mode === "percent");
+                            return <Pressable key={mode} accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                              accessibilityLabel={mode === "percent" ? `Discount ${item.name} by percentage` : `Discount ${item.name} by amount`}
+                              onPress={() => mode === "percent"
+                                ? p.cart.setDiscountPercent(item.lineId, discountPercentOf(item))
+                                : p.cart.setDiscount(item.lineId, item.discountAmount)}
+                              style={[s.discountMode, active && s.discountModeOn]}>
+                              <Text style={[s.discountModeText, active && s.discountModeTextOn]}>{modeLabel}</Text>
+                            </Pressable>;
+                          })}
+                        </View>
+                      </View>
+                      <DiscountInput
+                        key={item.discountPercent === undefined ? "amount" : "percent"}
+                        item={item}
+                        onChange={value => item.discountPercent === undefined
+                          ? p.cart.setDiscount(item.lineId, parseAmount(value))
+                          : p.cart.setDiscountPercent(item.lineId, Math.min(100, parseAmount(value)))}
+                        reveal={node => form.current?.revealField(node)}
+                      />
+                      {item.discountPercent !== undefined && item.discountAmount > 0
+                        ? <Text style={s.muted}>{`− ${formatCurrency(item.discountAmount)}`}</Text>
+                        : null}
+                    </View>
+                  </View>
                 </View> : null}
               </View>
             </View>;
@@ -172,6 +218,56 @@ export function QuickSaleForm(p: Props) {
       <FlatList style={{ height: 320 }} data={times} keyExtractor={time => time} initialScrollIndex={Math.max(0, times.indexOf(selectedTime) - 2)} getItemLayout={(_, index) => ({ length: 48, offset: 48 * index, index })} renderItem={({ item: time }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: time === selectedTime }} onPress={() => { if (timeLine) p.cart.setTime(timeLine, time); setTimeLine(null); }} style={[s.timeOption, time === selectedTime && { backgroundColor: c.soft }]}><Text style={s.name}>{itemTimeLabel(time)}</Text>{time === selectedTime && <Ionicons name="checkmark" size={20} color={c.plum} />}</Pressable>} />
     </BottomSheet>
   </>;
+}
+
+/**
+ * The percentage a line's cash discount works out to, so switching ₹ → % starts
+ * from the discount already given instead of resetting it to zero.
+ */
+function discountPercentOf(item: { discountAmount: number; quantity: number; unitPrice: number }): number {
+  const gross = item.unitPrice * item.quantity;
+  if (gross <= 0 || item.discountAmount <= 0) return 0;
+  return Math.min(100, Math.round((item.discountAmount / gross) * 10000) / 100);
+}
+
+/**
+ * The discount box itself. Its label and unit live above it in the mode
+ * switch, so unlike FormField it draws no label of its own.
+ */
+function DiscountInput({ item, onChange, reveal }: {
+  item: { discountAmount: number; discountPercent?: number; quantity: number; unitPrice: number };
+  onChange: (value: string) => void;
+  reveal: (node: View | null) => void;
+}) {
+  "use no memo";
+  useRegionalPreferences();
+  const ref = useRef<View>(null);
+  const isPercent = item.discountPercent !== undefined;
+  const value = isPercent ? String(item.discountPercent ?? 0) : String(item.discountAmount);
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState(value);
+  useEffect(() => { if (!focused) setDraft(value); }, [focused, value]);
+  return <View ref={ref} collapsable={false}>
+    <TextInput
+      accessibilityLabel={isPercent ? "Discount percentage" : "Discount amount"}
+      value={focused ? draft : value}
+      onChangeText={next => {
+        if (!/^\d*(\.\d{0,2})?$/.test(next)) return;
+        // Above 100 cannot mean anything as a share of the line, and letting it
+        // be typed would hand the reducer a figure it silently clamps, so the
+        // box would disagree with the money below it.
+        if (isPercent && Number(next) > 100) return;
+        setDraft(next);
+        onChange(next);
+      }}
+      onFocus={() => { setDraft(value); setFocused(true); reveal(ref.current); }}
+      onBlur={() => setFocused(false)}
+      placeholder="0"
+      placeholderTextColor={c.muted}
+      keyboardType="decimal-pad"
+      style={s.input}
+    />
+  </View>;
 }
 
 /** The bill line's inline Price / Discount input. Shared with the appointment
@@ -219,5 +315,11 @@ export const s = themedStyles((p) => ({
   // as the quietest; it now matches the weight of the figure beside it.
   totalLabel:{fontSize:15,fontWeight:'700',color:c.fg},editor:{gap:10,borderTopWidth:1,borderColor:c.line,paddingTop:12},
   addRow:{gap:8,paddingVertical:2},add:{backgroundColor:p.glass,borderWidth:1,borderColor:p.glassBorder,borderRadius:14,paddingHorizontal:14,paddingVertical:11},addText:{fontSize:12,fontWeight:'700',color:c.plum},
-  field:{flex:1,gap:6},label:{fontSize:12,fontWeight:'600',color:c.muted},input:{borderWidth:1,borderColor:c.line,borderRadius:12,paddingHorizontal:12,paddingVertical:11,color:c.fg,fontSize:14,backgroundColor:c.bg,minHeight:44},multiline:{minHeight:76},
+  field:{flex:1,gap:6},label:{fontSize:12,fontWeight:'600',color:c.muted},
+  discountHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  discountModes:{flexDirection:'row',borderWidth:1,borderColor:c.line,borderRadius:8,overflow:'hidden'},
+  discountMode:{paddingHorizontal:10,paddingVertical:3,minWidth:30,alignItems:'center'},
+  discountModeOn:{backgroundColor:c.plum},
+  discountModeText:{fontSize:12,fontWeight:'700',color:c.muted},
+  discountModeTextOn:{color:'#FFFFFF'},input:{borderWidth:1,borderColor:c.line,borderRadius:12,paddingHorizontal:12,paddingVertical:11,color:c.fg,fontSize:14,backgroundColor:c.bg,minHeight:44},multiline:{minHeight:76},
 }));

@@ -120,6 +120,19 @@ export type AppointmentApiItem = {
   title?: string | null;
   total?: number | string | null;
   updated_at?: string | null;
+  // Home Service (Online Booking "Book Appointment"): the client's saved
+  // service address, plus the map pin they confirmed. The API nulls all of
+  // these and sets home_service_address_hidden for anyone who is neither a
+  // manager nor assigned to the visit.
+  is_home_service?: boolean | null;
+  home_service_address?: string | null;
+  home_service_address_hidden?: boolean | null;
+  home_service_travel_minutes?: number | string | null;
+  // NUMERIC columns, so these arrive as strings.
+  home_service_latitude?: number | string | null;
+  home_service_longitude?: number | string | null;
+  home_service_location?: Record<string, string> | null;
+  home_service_location_confirmed_at?: string | null;
   [key: string]: unknown;
 };
 
@@ -271,6 +284,12 @@ export type AppointmentDetailResponse = {
 
 export type CreateAppointmentRequest = {
   apply_membership_wallet?: boolean;
+  // Home Service, exactly as the web's booking window and Quick Sale send it.
+  // Set at booking time and never switched afterwards.
+  is_home_service?: boolean;
+  home_service_address?: string;
+  /** null when billed on the spot: there is no trip left to plan. */
+  home_service_travel_minutes?: number | null;
   branch_id?: string;
   client_id?: string;
   discount?: number;

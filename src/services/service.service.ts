@@ -19,8 +19,11 @@ import type {
   CategoryType,
   CategoryScope,
 } from "@/types/service";
-import { createListSnapshotCache, snapshotKey } from "@/utils/listSnapshotCache";
+import { createListSnapshotCache } from "@/utils/listSnapshotCache";
 
+// Kept only so a create/update/delete still clears anything cached from the
+// old load-every-page path; the list itself now comes from the server a page
+// at a time and is never cached here.
 const sortedServiceSnapshots = createListSnapshotCache<ServiceListItem[]>();
 
 type ServiceListApiResponse = ApiResponse<ServiceListApiData>;
@@ -329,6 +332,15 @@ const normalizeService = (service: ServiceApiItem, index: number): ServiceListIt
     id: toSafeString(service.id, name.toLowerCase().replace(/\s+/g, "-")),
     isActive: getIsActive(service),
     ...(typeof service.is_online_booking === "boolean" ? { isOnlineBooking: service.is_online_booking } : {}),
+    // Only a service with a home price can actually be sold as a home visit —
+    // the flag alone would put a salon-priced row on a Home Service bill.
+    ...(service.home_service_enabled === true ? { homeServiceEnabled: true } : {}),
+    ...(service.home_service_enabled === true && toSafeNumber(service.home_service_price)
+      ? { homeServicePrice: toSafeNumber(service.home_service_price) }
+      : {}),
+    ...(toSafeNumber(service.home_service_travel_minutes)
+      ? { homeTravelMinutes: toSafeNumber(service.home_service_travel_minutes) }
+      : {}),
     ...(toSafeString(service.item_type) ? { itemType: toSafeString(service.item_type) } : {}),
     name,
     price: toSafeNumber(service.price) || toSafeNumber(service.amount),
@@ -396,41 +408,12 @@ export const serviceService = {
       ...(salonId ? { salon_id: salonId } : {}),
     };
 
-    if (query.sort_by === "name" || query.sort_by === "price" || query.sort_order === "asc") {
-      const { limit: _limit, page: _page, ...snapshotParams } = requestParams;
-      const allServices = await sortedServiceSnapshots.load(snapshotKey(snapshotParams), offset > 0, async () => {
-        const collected: ServiceListItem[] = [];
-        const seenIds = new Set<string>();
-        let nextPage = 1;
-        while (true) {
-          const response = await api.get<ServiceListApiResponse>(SERVICE.LIST, {
-            params: { ...requestParams, page: nextPage, limit: 200 },
-          });
-          const payload = response.data.data;
-          const items = getServiceArray(payload).map(normalizeService);
-          const newItems = items.filter((item) => !seenIds.has(item.id));
-          newItems.forEach((item) => { seenIds.add(item.id); collected.push(item); });
-          const pageLimit = Array.isArray(payload) ? 200 : toSafeNumber(payload.pagination?.limit) || 200;
-          const pageQuery = { ...query, limit: pageLimit, offset: (nextPage - 1) * pageLimit };
-          const pagination = getPagination(payload, pageQuery, items.length, getTotalCount(payload, collected.length));
-          if (!pagination.hasMore) break;
-          if (newItems.length === 0) throw new Error("Unable to load the full service list. Please try again.");
-          nextPage += 1;
-        }
-        const direction = query.sort_order === "asc" ? 1 : -1;
-        return collected.sort((left, right) => {
-          const compared = query.sort_by === "price" ? left.price - right.price
-            : query.sort_by === "name" ? left.name.localeCompare(right.name, undefined, { sensitivity: "base", numeric: true })
-              : (Date.parse(left.createdAt ?? "") || 0) - (Date.parse(right.createdAt ?? "") || 0);
-          return direction * compared || left.id.localeCompare(right.id);
-        });
-      });
-      const services = allServices.slice(offset, offset + limit);
-      return {
-        services, query, totalCount: allServices.length,
-        pagination: { offset, limit, nextOffset: offset + services.length, hasMore: offset + services.length < allServices.length },
-      };
-    }
+    // The server sorts and pages this list itself: GET /services takes sort_by
+    // and sort_order (case-insensitively — the controller uppercases it) and
+    // applies them in SQL alongside LIMIT/OFFSET. This used to download every
+    // page and sort them here, because that support did not exist when the
+    // screens were written; a salon with a large catalogue paid for the whole
+    // list on every screen that opens one, the Quick Sale picker included.
 
     const response = await api.get<ServiceListApiResponse>(SERVICE.LIST, {
       params: requestParams,

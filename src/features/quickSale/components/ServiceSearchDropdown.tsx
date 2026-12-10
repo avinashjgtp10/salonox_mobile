@@ -10,18 +10,21 @@ import { Text } from "@/components/ui/AppTypography";
 import { formatCurrency } from "@/features/quickSale/utils/money";
 import { getApiErrorMessage } from "@/services/api";
 import { serviceService } from "@/services/service.service";
+import { toHomeServiceCatalog } from "@/features/quickSale/utils/homeService";
 import { usePearlColors } from "@/components/auth/pearl/usePearlColors";
 import type { ServiceListItem } from "@/types/service";
 
 type Props = {
   query: string;
   salonId?: string | null;
+  /** On a Home Service bill: only services the salon travels for, at their home price. */
+  homeServiceOnly?: boolean;
   selectedServiceIds: ReadonlySet<string>;
   onSelect: (service: ServiceListItem) => void;
   onDismiss: () => void;
 };
 
-export function ServiceSearchDropdown({ query, salonId, selectedServiceIds, onSelect, onDismiss }: Props) {
+export function ServiceSearchDropdown({ query, salonId, homeServiceOnly = false, selectedServiceIds, onSelect, onDismiss }: Props) {
   "use no memo";
   useRegionalPreferences();
   const colors = usePearlColors();
@@ -47,7 +50,7 @@ export function ServiceSearchDropdown({ query, salonId, selectedServiceIds, onSe
         sort_by: "name", sort_order: "asc",
       }, salonId).then((result) => {
         if (requestId.current !== id) return;
-        setItems(result.services);
+        setItems(homeServiceOnly ? toHomeServiceCatalog(result.services) : result.services);
         setNextOffset(result.pagination.hasMore ? result.pagination.nextOffset : null);
       }).catch((reason: unknown) => {
         if (requestId.current === id) setError(getApiErrorMessage(reason));
@@ -58,7 +61,7 @@ export function ServiceSearchDropdown({ query, salonId, selectedServiceIds, onSe
       });
     }, 300);
     return () => { clearTimeout(timeout); requestId.current += 1; };
-  }, [query, salonId, retry]);
+  }, [homeServiceOnly, query, salonId, retry]);
 
   const loadMore = async () => {
     if (busy.current || nextOffset === null) return;
@@ -74,7 +77,8 @@ export function ServiceSearchDropdown({ query, salonId, selectedServiceIds, onSe
       if (requestId.current !== id) return;
       setItems((current) => {
         const ids = new Set(current.map((item) => item.id));
-        return [...current, ...result.services.filter((item) => !ids.has(item.id))];
+        const page = homeServiceOnly ? toHomeServiceCatalog(result.services) : result.services;
+        return [...current, ...page.filter((item) => !ids.has(item.id))];
       });
       setNextOffset(result.pagination.hasMore && result.pagination.nextOffset > nextOffset
         ? result.pagination.nextOffset : null);
