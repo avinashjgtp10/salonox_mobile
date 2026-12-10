@@ -2602,18 +2602,20 @@ const createStyles = (Colors: ThemeColors) => StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
   },
+  // No elevation or shadow. Colors.card is a translucent glass fill, and on
+  // Android an elevated view with a see-through background is given an opaque
+  // white backing rectangle to cast its shadow from — which showed through as
+  // a hard-edged white box behind the options. The menu sits inline in the
+  // layout (it pushes the Coupon card down rather than floating over it), so
+  // it never needed to be lifted off the surface: the border and radius alone
+  // group it, exactly as they do for the trigger field above it.
   discountApplyMenu: {
     backgroundColor: Colors.card,
     borderColor: Colors.border,
     borderRadius: Radius.md,
     borderWidth: 1,
-    elevation: 8,
     marginTop: 4,
     overflow: "hidden",
-    shadowColor: Colors.shadow,
-    shadowOffset: { height: 5, width: 0 },
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
   },
   discountApplyOption: {
     alignItems: "center",
