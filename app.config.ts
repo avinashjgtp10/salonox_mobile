@@ -142,6 +142,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
       ],
+      // expo-screen-capture ships READ_MEDIA_IMAGES in its own manifest. It
+      // needs that only for addScreenshotListener, which this app never calls
+      // (useBlockScreenCapture only prevents/allows capture). Google Play
+      // treats it as photo and video access and rejects every upload with HTTP
+      // 403 until a Photo and Video Permissions declaration is filed, so the
+      // permission is stripped from the merged manifest instead.
+      blockedPermissions: [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+      ],
       ...(googleServicesFile ? { googleServicesFile } : {}),
     },
     web: {
