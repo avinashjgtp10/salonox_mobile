@@ -156,7 +156,7 @@ export function QuickSaleForm(p: Props) {
           {p.pricingError ? <Text style={s.error}>{p.pricingError}</Text> : p.isPricingLoading ? <Text translate style={s.muted}>Updating total…</Text> : null}
         </Section>
         <Section>
-          {[["Subtotal", p.totals.subtotal], ...(p.totals.appliedMembershipDiscount ? [["Member discount", -p.totals.appliedMembershipDiscount]] : []), ...(p.totals.overallDiscount ? [["Discount", -p.totals.overallDiscount]] : []), [taxName, p.totals.taxAmount], ["Total", p.totals.grandTotal]].map(([label, amount]) => <View key={String(label)} style={s.row}><Text translate style={s.muted}>{label}</Text><Text style={label === "Total" ? s.total : s.name}>{formatCurrency(Number(amount))}</Text></View>)}
+          {[["Subtotal", p.totals.subtotal], ...(p.totals.appliedMembershipDiscount ? [["Member discount", -p.totals.appliedMembershipDiscount]] : []), ...(p.totals.overallDiscount ? [["Discount", -p.totals.overallDiscount]] : []), [taxName, p.totals.taxAmount], ["Total", p.totals.grandTotal]].map(([label, amount]) => <View key={String(label)} style={s.row}><Text translate style={label === "Total" ? s.totalLabel : s.muted}>{label}</Text><Text style={label === "Total" ? s.total : s.name}>{formatCurrency(Number(amount))}</Text></View>)}
         </Section>
         <Section title="Alert assigned staff">
           {field('Staff alert', alert, value => changeNotes(value, notes), false, true)}
@@ -213,7 +213,11 @@ export const s = themedStyles((p) => ({
   empty:{borderWidth:1,borderStyle:'dashed',borderColor:c.line,borderRadius:14,padding:22,gap:8,alignItems:'center'},
   error:{color:'#E5484D',fontSize:12},
   lineCard:{borderWidth:1.5,borderColor:c.line,borderRadius:18,overflow:'hidden'},lineTop:{height:30,paddingHorizontal:12,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},tag:{fontSize:11,fontWeight:'700',letterSpacing:0.7,textTransform:'uppercase'},
-  lineBody:{padding:10,gap:6},stepper:{flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:c.line,borderRadius:10,gap:8},step:{padding:8},total:{fontSize:17,fontWeight:'700',color:c.fg},editor:{gap:10,borderTopWidth:1,borderColor:c.line,paddingTop:12},
+  lineBody:{padding:10,gap:6},stepper:{flexDirection:'row',alignItems:'center',borderWidth:1,borderColor:c.line,borderRadius:10,gap:8},step:{padding:8},total:{fontSize:17,fontWeight:'700',color:c.fg},
+  // The amount that is actually being charged. The word carried the same muted
+  // 12.5px as Subtotal and Discount above it, so the one row that matters read
+  // as the quietest; it now matches the weight of the figure beside it.
+  totalLabel:{fontSize:15,fontWeight:'700',color:c.fg},editor:{gap:10,borderTopWidth:1,borderColor:c.line,paddingTop:12},
   addRow:{gap:8,paddingVertical:2},add:{backgroundColor:p.glass,borderWidth:1,borderColor:p.glassBorder,borderRadius:14,paddingHorizontal:14,paddingVertical:11},addText:{fontSize:12,fontWeight:'700',color:c.plum},
   field:{flex:1,gap:6},label:{fontSize:12,fontWeight:'600',color:c.muted},input:{borderWidth:1,borderColor:c.line,borderRadius:12,paddingHorizontal:12,paddingVertical:11,color:c.fg,fontSize:14,backgroundColor:c.bg,minHeight:44},multiline:{minHeight:76},
 }));

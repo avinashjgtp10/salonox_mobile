@@ -10,6 +10,9 @@ import { StaffBottomSheet } from "@/features/staff/components/StaffBottomSheet";
 import { StaffSectionCard } from "@/features/staff/components/StaffSectionCard";
 import { StaffStateView } from "@/features/staff/components/StaffStateView";
 import { StaffTextField } from "@/features/staff/components/StaffTextField";
+import { DateField } from "@/components/ui/DateField";
+import { getLeaveTypeLabel, LEAVE_TYPE_OPTIONS } from "@/features/leaves/constants/leaveTypes";
+import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 import { useAppToast } from "@/hooks/useAppToast";
 import {
   createLeaveThunk,
@@ -72,7 +75,9 @@ type LeaveRowProps = {
 
 function LeaveRow({ canManage, leave, onDelete, onEdit, staffId }: LeaveRowProps) {
   const Colors = usePearlColors();
-  const styles = useMemo(() => createStyles(Colors), [Colors]);
+  // Named apart from the status palette below, which this row also uses.
+  const fieldPalette = usePearlPalette();
+  const styles = useMemo(() => createStyles(Colors, fieldPalette), [Colors, fieldPalette]);
   const deleting = useAppSelector((state) => selectLeaveDeleting(state, staffId, leave.id));
   const palette = getStatusPalette(leave.status, Colors);
 
@@ -118,7 +123,8 @@ function LeaveRow({ canManage, leave, onDelete, onEdit, staffId }: LeaveRowProps
 
 export function StaffLeaveSection({ staffId }: StaffLeaveSectionProps) {
   const Colors = usePearlColors();
-  const styles = useMemo(() => createStyles(Colors), [Colors]);
+  const palette = usePearlPalette();
+  const styles = useMemo(() => createStyles(Colors, palette), [Colors, palette]);
   const dispatch = useAppDispatch();
   const toast = useAppToast();
   const currentUser = useAppSelector(selectCurrentUser);
@@ -143,6 +149,13 @@ export function StaffLeaveSection({ staffId }: StaffLeaveSectionProps) {
   );
   const saving = creating || updating;
   const error = editingLeave ? updateError : createError;
+  // A type the app does not offer (written by the web) still needs a chip, or
+  // editing that leave would show no selection and saving would change its type.
+  const typeOptions = useMemo(() => {
+    const current = form.type.trim().toLowerCase();
+    if (!current || LEAVE_TYPE_OPTIONS.some((option) => option.id === current)) return LEAVE_TYPE_OPTIONS;
+    return [...LEAVE_TYPE_OPTIONS, { id: current, label: getLeaveTypeLabel(current) }];
+  }, [form.type]);
   const isValid = /^\d{4}-\d{2}-\d{2}$/.test(form.startDate.trim()) && /^\d{4}-\d{2}-\d{2}$/.test(form.endDate.trim()) && form.endDate >= form.startDate && form.type.trim().length > 0 && form.reason.length <= 255;
 
   useEffect(() => {
@@ -311,22 +324,57 @@ export function StaffLeaveSection({ staffId }: StaffLeaveSectionProps) {
         title={editingLeave ? "Edit Leave" : "Request Leave"}
         visible={isFormOpen}
       >
-        <StaffTextField
-          label="Type"
-          onChangeText={(value) => setForm((current) => ({ ...current, type: value }))}
-          placeholder="Sick, Casual, Paid"
-          value={form.type}
-        />
-        <StaffTextField
+        <View style={styles.sheetField}>
+          <Text translate style={styles.sheetLabel}>Type</Text>
+          {/* The same catalogue the staff member picks from when they apply, so
+              a leave added here reads identically everywhere it is shown. A type
+              written by the web (Day Off, Time Off) is not in that list, so it is
+              kept as an extra chip rather than silently replaced on edit. */}
+          <View style={styles.typeGrid}>
+            {typeOptions.map((option) => {
+              const isActive = option.id === form.type;
+
+              return (
+                <TouchableOpacity
+                  key={option.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isActive }}
+                  activeOpacity={0.84}
+                  onPress={() => setForm((current) => ({ ...current, type: option.id }))}
+                  style={[styles.statusChip, isActive && styles.statusChipActive]}
+                >
+                  <Text style={[styles.statusChipText, isActive && styles.statusChipTextActive]}>
+                    {option.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+        <DateField
+          pearlStyle
+          containerStyle={styles.sheetField}
+          inputStyle={styles.sheetDateInput}
           label="Start Date"
-          onChangeText={(value) => setForm((current) => ({ ...current, startDate: value }))}
-          placeholder="YYYY-MM-DD"
+          onChange={(value) =>
+            setForm((current) => ({
+              ...current,
+              startDate: value,
+              // Keeps the range valid as the start moves past the end.
+              endDate: current.endDate && current.endDate < value ? value : current.endDate,
+            }))
+          }
+          placeholder="Select a date"
           value={form.startDate}
         />
-        <StaffTextField
+        <DateField
+          pearlStyle
+          containerStyle={styles.sheetField}
+          inputStyle={styles.sheetDateInput}
           label="End Date"
-          onChangeText={(value) => setForm((current) => ({ ...current, endDate: value }))}
-          placeholder="YYYY-MM-DD"
+          minimumDate={form.startDate ? new Date(form.startDate + "T12:00:00") : undefined}
+          onChange={(value) => setForm((current) => ({ ...current, endDate: value }))}
+          placeholder="Select a date"
           value={form.endDate}
         />
         <StaffTextField
@@ -391,7 +439,12 @@ export function StaffLeaveSection({ staffId }: StaffLeaveSectionProps) {
   );
 }
 
-const createStyles = (Colors: ThemeColors) => StyleSheet.create({
+const createStyles = (Colors: ThemeColors, palette: ReturnType<typeof usePearlPalette>) => StyleSheet.create({
+  // The sheet spaces its rows with a gap, so each field clears its own margin.
+  sheetField: { marginBottom: 0 },
+  sheetLabel: { color: Colors.heading, fontSize: 12, fontWeight: "600", marginBottom: 8 },
+  sheetDateInput: { backgroundColor: palette.field, borderColor: palette.fieldBorder },
+  typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   addButton: {
     alignItems: "center",
     backgroundColor: Colors.primary,

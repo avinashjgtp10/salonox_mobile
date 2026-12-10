@@ -86,6 +86,10 @@ const SLOT_MINUTES = 15;
 const SLOT_HEIGHT = HOUR_HEIGHT * (SLOT_MINUTES / 60);
 const TIME_COLUMN_WIDTH = 54;
 const HOURS = Array.from({ length: 24 }, (_, index) => START_HOUR + index);
+// An approved leave takes the whole day, so it is drawn as one band over the
+// full grid, using the same overlay as a blocked time: greyed, labelled, and
+// absorbing taps so the day cannot be booked.
+const LEAVE_DAY_BLOCK = [{ endMin: 24 * 60, id: "on-leave", reason: "On leave", startMin: 0 }];
 const GRID_HEIGHT = HOURS.length * HOUR_HEIGHT;
 
 const HOUR_LABEL_FORMAT = new Intl.DateTimeFormat("en-IN", { hour: "numeric", hour12: true });
@@ -292,6 +296,19 @@ export function CalendarPreview({
       return overlays;
     });
   }, [availabilityState.availabilityByKey, columns, date, viewMode]);
+
+  // Approved leave for the viewed date, from the availability already fetched
+  // above. staffAvailability resolves isOnLeave by testing the date against each
+  // approved leave's start/end, so a leave of any length covers every one of its
+  // days without the calendar knowing the range.
+  const onLeaveByColumn = useMemo<boolean[]>(() => {
+    if (viewMode !== "day") return columns.map(() => false);
+    return columns.map((column) => {
+      const { staffId } = column;
+      if (!staffId || staffId === ANY_STAFF_COLUMN_ID) return false;
+      return Boolean(availabilityState.availabilityByKey[`${staffId}:${date}`]?.isOnLeave);
+    });
+  }, [availabilityState.availabilityByKey, columns, date, viewMode]);
   const now = new Date();
   const currentMinuteOffset = now.getHours() * 60 + now.getMinutes() - START_HOUR * 60;
   const showCurrentTime = viewMode === "day" && date === todayIsoDate() && currentMinuteOffset >= 0 && currentMinuteOffset < HOURS.length * 60;
@@ -379,6 +396,7 @@ export function CalendarPreview({
                   </View>
                 ) : null}
                 {staffless ? null : <Text translate numberOfLines={2} style={styles.dinggDayHeaderText}>{column.label}</Text>}
+                {!staffless && onLeaveByColumn[index] ? <Text translate numberOfLines={1} style={styles.dinggDayHeaderLeave}>On leave</Text> : null}
               </View>
             ))}
           </View>
@@ -402,7 +420,7 @@ export function CalendarPreview({
                 const columnChips = chipsByColumn[columnIndex];
                 return (
                   <CalendarDayColumn
-                    blocked={blockedByColumn[columnIndex]}
+                    blocked={onLeaveByColumn[columnIndex] ? LEAVE_DAY_BLOCK : blockedByColumn[columnIndex]}
                     chips={columnChips}
                     column={column}
                     highlightedId={previewId && columnChips.some((chip) => chip.appointment.id === previewId) ? previewId : null}
@@ -410,7 +428,7 @@ export function CalendarPreview({
                     onAppointmentPress={openAppointment}
                     onSlotPress={openQuickSaleAt}
                     // No staff schedule sits behind "Any Available", so slots there can't be booked (web parity).
-                    readOnly={!quickSaleEnabled || column.staffId === ANY_STAFF_COLUMN_ID}
+                    readOnly={!quickSaleEnabled || column.staffId === ANY_STAFF_COLUMN_ID || onLeaveByColumn[columnIndex]}
                     shiftOverlay={shiftOverlayByColumn[columnIndex]}
                     styles={styles}
                     width={columnWidth}

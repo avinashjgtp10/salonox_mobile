@@ -11,7 +11,14 @@ export const OWNER_CALENDAR_ROUTE = "/(tabs)/calendar" as Href;
 export const STAFF_CALENDAR_ROUTE = "/(staff)/calendar" as Href;
 export const SUBSCRIPTION_ROUTE = "/subscription" as Href;
 export const STAFF_ROUTE_GROUP = "(staff)";
-const STAFF_SHARED_ROUTES = new Set(["change-password", "privacy-policy", "notification-settings", "appearance"]);
+// Screens that belong to the person rather than to a shell, so they sit at the
+// root and open the same way from the staff app and from the business tabs a
+// staff member with a dashboard uses. Pushing them into "(staff)" instead would
+// swap the whole navigator — and with it the tab bar — under anyone on (tabs).
+const STAFF_SHARED_ROUTES = new Set([
+  "change-password", "privacy-policy", "notification-settings", "appearance",
+  "my-leaves", "apply-leave",
+]);
 // Reachable with the Quick Sale grant (create_sales), from the tab bar or the
 // Calendar. This is the route allow-list the root layout checks before it lets
 // a staff member stay on a route, so it must agree with canUseStaffQuickSale:
@@ -40,7 +47,11 @@ export const isStaffAllowedRoute = (segment?: string | null, user?: AuthUser | n
 const BUSINESS_ROUTE_PERMISSIONS: Record<string, string[]> = {
   expenses: ["view_cash_management"],
   clients: ["view_clients"], bookings: ["view_calendar", "view_appointment"], appointments: ["view_appointment"],
-  sales: ["view_sales", "create_sales"], reports: ["view_reports"], catalog: ["view_services", "view_products", "view_memberships", "view_packages"],
+  // The salon-wide invoice list shows every staff member's billing, so it needs
+  // view_sales. create_sales used to open it too, but that is the key Quick Sale
+  // itself needs, so anyone who could bill could also browse the whole salon's
+  // payments. Billing staff exit Quick Sale to their calendar, not here.
+  sales: ["view_sales"], reports: ["view_reports"], catalog: ["view_services", "view_products", "view_memberships", "view_packages"],
   services: ["view_services"], stock: ["view_products", "view_inventory"], memberships: ["view_memberships"],
   team: ["view_team", "view_attendance_list", "view_commissions", "view_tips"], marketing: ["view_marketing_dashboard", "view_marketing_analytics"],
   inbox: ["view_inbox"], "today-revenue": ["view_dashboard_card_today_revenue"], "monthly-revenue": ["view_dashboard_card_total_revenue"],
@@ -49,6 +60,9 @@ const BUSINESS_ROUTE_PERMISSIONS: Record<string, string[]> = {
   // app/_layout.tsx bounced every staff member away from them no matter which
   // permission the owner granted (permission audit, 2026-11-23).
   consumables: ["view_consumable_inventory", "view_inventory"],
+  // Warehouse → Suppliers. The bills under a supplier are gated separately, on
+  // the server and in the screen, by view_product_inventory.
+  suppliers: ["view_suppliers"],
   packages: ["view_packages"],
   users: ["view_team"],
   "salon-settings": ["view_settings_business", "access_settings"],

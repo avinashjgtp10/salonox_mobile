@@ -40,6 +40,7 @@ import {
   auditStatusLabel,
 } from "./AuditUI";
 import { AuditPersonField } from "./AuditPersonField";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function ProductAuditListScreen() {
   const user = useAppSelector(selectCurrentUser);
@@ -50,6 +51,9 @@ function List() {
   const user = useAppSelector(selectCurrentUser);
   const salonId = useAppSelector(selectActiveBranchId);
   const c = usePearlColors();
+  // This screen has no SafeAreaView, so the floating button below has to clear
+  // the system navigation bar itself or it is cut in half by the buttons.
+  const insets = useSafeAreaInsets();
   const canView = canViewProductAudit(user);
   const canCreate = canPerformProductAudit(user);
   const [rows, setRows] = useState<AuditListRow[]>([]);
@@ -324,7 +328,7 @@ function List() {
           }
         />
       </RefreshViewport>
-      {canCreate && <TouchableOpacity accessibilityRole="button" disabled={saving} onPress={() => void openCreate()} style={{ position: "absolute", right: 16, bottom: 18, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 15, overflow: "hidden" }}><LinearGradient pointerEvents="none" colors={pearlGradients.primary} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} /><Text translate style={{ color: "white", fontWeight: "700" }}>New audit</Text></TouchableOpacity>}
+      {canCreate && <TouchableOpacity accessibilityRole="button" disabled={saving} onPress={() => void openCreate()} style={{ position: "absolute", right: 16, bottom: 18 + insets.bottom, borderRadius: 20, paddingHorizontal: 20, paddingVertical: 15, overflow: "hidden" }}><LinearGradient pointerEvents="none" colors={pearlGradients.primary} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }} /><Text translate style={{ color: "white", fontWeight: "700" }}>New audit</Text></TouchableOpacity>}
       <Modal
         visible={creating}
         animationType="slide"

@@ -23,7 +23,8 @@ import {
 import { usePearlColors, type PearlColors as ThemeColors } from "@/components/auth/pearl/usePearlColors";
 import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { PHONE_DIGIT_COUNT, PHONE_INPUT_MAX_LENGTH, sanitizePhoneDigits } from "@/utils/validation";
+import { stripPhoneDialPrefix } from "@/utils/validation";
+import { maxNationalDigits } from "@/utils/phoneNumber";
 
 const phoneExamples = require("libphonenumber-js/examples.mobile.json");
 
@@ -41,10 +42,18 @@ const createPhoneColors = (theme: ThemeColors, scheme: "light" | "dark") => ({
   cardBg: theme.card,
   searchBg: theme.bg2,
   separator: theme.border,
+  // The selected and pressed row tints used to be a hardcoded "rgba(28, 25, 23, …)"
+  // ink, which is the old palette's grey and reads wrong on a pearl sheet and
+  // wrong again in dark mode.
+  rowSelected: theme.backgroundSelected,
+  rowPressed: theme.bg2,
   overlay: scheme === "dark" ? "rgba(0, 0, 0, 0.72)" : "rgba(20, 18, 16, 0.55)",
 });
 
 type PhoneColors = ReturnType<typeof createPhoneColors>;
+
+/** Kept in step with BottomSheet's overlayPearl, so pearl sheets dim alike. */
+const PEARL_SHEET_SCRIM = "rgba(3, 7, 18, 0.72)";
 
 const usePhoneColors = (pearlStyle = false) => {
   const { scheme } = useAppTheme();
@@ -53,8 +62,13 @@ const usePhoneColors = (pearlStyle = false) => {
 
   // The country list floats over the screen that opened it, so its surface has
   // to be opaque; pearl's card token is glass and left the list see-through.
+  // The scrim is the one every other pearl sheet uses (BottomSheet.overlayPearl),
+  // so this picker dims the screen behind it the same way they do.
   return useMemo(
-    () => ({ ...createPhoneColors(colors, scheme), ...(pearlStyle ? { cardBg: pearlPalette.dialog } : {}) }),
+    () => ({
+      ...createPhoneColors(colors, scheme),
+      ...(pearlStyle ? { cardBg: pearlPalette.dialog, overlay: PEARL_SHEET_SCRIM } : {}),
+    }),
     [colors, pearlPalette, pearlStyle, scheme],
   );
 };
@@ -348,6 +362,20 @@ function toE164(digits: string, country: Country): string {
   }
 }
 
+/**
+ * How many digits a national number has in this country, taken from
+ * libphonenumber's own example number (India 10, UAE 9). Used only to spot a
+ * pasted dial-code prefix — never to cut a number short.
+ */
+function nationalDigitsFor(countryCode: CountryCode): number {
+  try {
+    const example = getExampleNumber(countryCode, phoneExamples);
+    return example ? example.nationalNumber.length : 10;
+  } catch {
+    return 10;
+  }
+}
+
 function formatNationalForDisplay(digits: string, countryCode: CountryCode): string {
   if (!digits) return "";
   try {
@@ -387,6 +415,9 @@ function getCountryPlaceholder(countryCode: CountryCode): string {
 
 
 interface CountryCodePickerModalProps {
+  /** Matches the field that opened it; without it the sheet fell back to the
+   *  app's non-pearl theme and the selected tick came out in the old accent. */
+  pearlStyle?: boolean;
   visible: boolean;
   selected: Country;
   onSelect: (country: Country) => void;
@@ -398,12 +429,13 @@ const COUNTRY_PICKER_ROW_HEIGHT = 56;
 const COUNTRY_PICKER_MIN_LIST_HEIGHT = COUNTRY_PICKER_ROW_HEIGHT * 4;
 
 export const CountryCodePickerModal = memo(function CountryCodePickerModal({
+  pearlStyle = false,
   visible,
   selected,
   onSelect,
   onClose,
 }: CountryCodePickerModalProps) {
-  const C = usePhoneColors();
+  const C = usePhoneColors(pearlStyle);
   const pickerStyles = useMemo(() => createPickerStyles(C), [C]);
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
@@ -544,6 +576,9 @@ export const CountryCodePickerModal = memo(function CountryCodePickerModal({
 
   const keyExtractor = useCallback((item: Country) => item.code, []);
 
+  const renderSeparator = useCallback(() => <Separator pearlStyle={pearlStyle} />, [pearlStyle]);
+  const renderEmpty = useCallback(() => <EmptyList pearlStyle={pearlStyle} />, [pearlStyle]);
+
   const getItemLayout = useCallback(
     (_data: ArrayLike<Country> | null | undefined, index: number) => ({
       length: COUNTRY_PICKER_ROW_HEIGHT,
@@ -656,8 +691,8 @@ export const CountryCodePickerModal = memo(function CountryCodePickerModal({
           renderItem={renderItem}
           keyboardShouldPersistTaps="always"
           showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={Separator}
-          ListEmptyComponent={EmptyList}
+          ItemSeparatorComponent={renderSeparator}
+          ListEmptyComponent={renderEmpty}
           contentContainerStyle={pickerStyles.listContent}
           style={{ maxHeight: listMaxHeight }}
           initialNumToRender={20}
@@ -673,14 +708,14 @@ export const CountryCodePickerModal = memo(function CountryCodePickerModal({
   );
 });
 
-const Separator = () => {
-  const C = usePhoneColors();
+const Separator = ({ pearlStyle }: { pearlStyle?: boolean }) => {
+  const C = usePhoneColors(pearlStyle);
   const pickerStyles = useMemo(() => createPickerStyles(C), [C]);
 
   return <View style={pickerStyles.separator} />;
 };
-const EmptyList = () => {
-  const C = usePhoneColors();
+const EmptyList = ({ pearlStyle }: { pearlStyle?: boolean }) => {
+  const C = usePhoneColors(pearlStyle);
   const pickerStyles = useMemo(() => createPickerStyles(C), [C]);
 
   return (
@@ -749,13 +784,13 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
     const parsed = parseE164(value);
     if (parsed) {
       setSelectedCountry(parsed.country);
-      const nationalDigits = countryAware ? parsed.nationalDigits : parsed.nationalDigits.slice(0, PHONE_DIGIT_COUNT);
+      const nationalDigits = parsed.nationalDigits;
       setRawDigits(nationalDigits);
       setDisplayValue(
         formatNationalForDisplay(nationalDigits, parsed.country.code),
       );
     } else {
-      const fallbackDigits = countryAware ? digitsOnly(value) : digitsOnly(value).slice(0, PHONE_DIGIT_COUNT);
+      const fallbackDigits = digitsOnly(value);
       setRawDigits(fallbackDigits);
       setDisplayValue(fallbackDigits);
     }
@@ -790,14 +825,21 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
 
       if (international) {
         country = international.country;
-        digits = countryAware ? international.nationalDigits : international.nationalDigits.slice(0, PHONE_DIGIT_COUNT);
+        digits = international.nationalDigits;
         if (country.code !== selectedCountry.code) {
           setSelectedCountry(country);
           onCountryChange?.(country.code);
         }
       } else {
-        digits = countryAware ? digitsOnly(text) : sanitizePhoneDigits(text, selectedCountry.dialCode);
+        // Drops a pasted "+91"/"0091"/trunk-0 prefix before the cap is applied,
+        // so a pasted international number is not mistaken for local digits.
+        digits = stripPhoneDialPrefix(text, selectedCountry.dialCode, nationalDigitsFor(selectedCountry.code));
       }
+
+      // The 11th digit of an Indian number never lands: typing stops at ten
+      // rather than taking digits the form is only going to refuse.
+      const cap = maxNationalDigits(country.code);
+      if (cap) digits = digits.slice(0, cap);
 
       setDisplayValue(digits);
       setRawDigits(digits);
@@ -806,7 +848,7 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
       lastEmittedE164.current = e164;
       onChange(e164);
     },
-    [selectedCountry, onChange, onCountryChange, countryAware],
+    [selectedCountry, onChange, onCountryChange],
   );
 
   const handleFocus = useCallback(() => {
@@ -833,12 +875,21 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
 
       onCountryChange?.(country.code);
 
-      if (rawDigits) {
-        const e164 = toE164(rawDigits, country);
+      // Switching to India trims what is already typed, so the field never
+      // holds more digits than it would now accept.
+      const cap = maxNationalDigits(country.code);
+      const trimmed = cap ? rawDigits.slice(0, cap) : rawDigits;
+      if (trimmed !== rawDigits) {
+        setRawDigits(trimmed);
+        setDisplayValue(isFocused ? trimmed : formatNationalForDisplay(trimmed, country.code));
+      }
+
+      if (trimmed) {
+        const e164 = toE164(trimmed, country);
         lastEmittedE164.current = e164;
         onChange(e164);
         if (!isFocused) {
-          setDisplayValue(formatNationalForDisplay(rawDigits, country.code));
+          setDisplayValue(formatNationalForDisplay(trimmed, country.code));
         }
       } else {
         const e164 = "";
@@ -925,7 +976,7 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
           onFocus={handleFocus}
           onBlur={handleBlur}
           keyboardType="phone-pad"
-          maxLength={countryAware ? 32 : PHONE_INPUT_MAX_LENGTH}
+          maxLength={32}
           textContentType="telephoneNumber"
           autoComplete="tel"
           placeholder={placeholder}
@@ -984,6 +1035,7 @@ export const PhoneInput = memo(forwardRef<TextInput, PhoneInputProps>(function P
 
 
       <CountryCodePickerModal
+        pearlStyle={pearlStyle}
         visible={pickerOpen}
         selected={selectedCountry}
         onSelect={handleCountrySelect}
@@ -1070,10 +1122,10 @@ const createPickerStyles = (C: PhoneColors) => StyleSheet.create({
     borderRadius: 12,
   },
   countryRowSelected: {
-    backgroundColor: "rgba(28, 25, 23, 0.08)",
+    backgroundColor: C.rowSelected,
   },
   countryRowPressed: {
-    backgroundColor: "rgba(28, 25, 23, 0.06)",
+    backgroundColor: C.rowPressed,
   },
   countryFlag: {
     fontSize: 24,
@@ -1141,7 +1193,7 @@ const createInputStyles = (C: PhoneColors) => StyleSheet.create({
     gap: 4,
   },
   countryButtonPressed: {
-    backgroundColor: "rgba(28, 25, 23, 0.06)",
+    backgroundColor: C.rowPressed,
   },
   countryButtonDisabled: {
     opacity: 0.5,

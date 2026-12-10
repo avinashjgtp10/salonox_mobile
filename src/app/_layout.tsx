@@ -17,6 +17,7 @@ import { OfflineTouchNotice } from '@/components/ui/OfflineTouchNotice';
 import { AppAlertHost } from '@/components/ui/AppAlertHost';
 import { StaffAttendanceGate } from '@/features/attendance/components/StaffAttendanceGate';
 import { PortalProvider } from '@/components/ui/PortalProvider';
+import { TabletFrame } from '@/components/ui/TabletFrame';
 import { UpdateAnnouncementModal } from '@/components/ui/UpdateAnnouncementModal';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AppRatingPrompt } from '@/features/appRating/AppRatingPrompt';
@@ -486,6 +487,7 @@ function AppShell() {
               <OfflineTouchNotice>
               <SafeAreaProvider style={{ flex: 1 }}>
               <StaffAttendanceGate>
+              <TabletFrame>
               <Stack
                 initialRouteName="login"
                 screenOptions={{
@@ -493,7 +495,12 @@ function AppShell() {
                   animation: "slide_from_right",
                   contentStyle: { backgroundColor: colors.bg },
                   headerShown: false,
-                  navigationBarColor: colors.bg,
+                  // No navigationBarColor: react-native-screens applies it with
+                  // the deprecated Window.setNavigationBarColor, which Android
+                  // 15 ignores under edge-to-edge and Play Console flags. The
+                  // band behind the buttons is drawn by
+                  // AndroidNavigationBarScrim, and the button icon contrast by
+                  // NavigationBar.setStyle in ThemeProvider.
                 }}
               >
                 <Stack.Screen name="login" />
@@ -516,6 +523,7 @@ function AppShell() {
                 <Stack.Screen name="(staff)" />
                 <Stack.Screen name="index" />
               </Stack>
+              </TabletFrame>
               </StaffAttendanceGate>
               <AndroidNavigationBarScrim color={colors.bg} />
               </SafeAreaProvider>

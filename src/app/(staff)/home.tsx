@@ -21,10 +21,14 @@ import { getUserFullName } from "@/utils/userProfile";
 import { Text } from "@/components/ui/AppTypography";
 import { useSettingsStyles } from "@/features/settings/SettingsUI";
 import { useAuth } from "@/context/AuthContext";
+import { useWelcomeToast } from "@/hooks/useWelcomeToast";
 import { usePearlPalette } from "@/components/auth/pearl/usePearlPalette";
 
 export function StaffHomeRouteContent({ locked = false }: { locked?: boolean } = {}) {
  const dispatch = useAppDispatch(), ui = useSettingsStyles(), p = usePearlPalette();
+ // Staff land here rather than on the owner dashboard, so this screen claims
+ // the parked "Welcome back" toast too.
+ useWelcomeToast();
  // Pulling to refresh also re-reads the profile, so a permission the owner
  // just granted or revoked takes effect without signing out. (It already
  // re-syncs whenever the app returns to the foreground - see AuthContext.)

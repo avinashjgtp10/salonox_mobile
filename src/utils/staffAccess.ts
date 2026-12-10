@@ -1,7 +1,8 @@
 import type { AuthUser } from "@/types/auth";
 import { isStaffExperienceUser } from "@/utils/routeResolver";
+import { isManagerAccount } from "@/utils/staffExperience";
 import type { NotificationItem } from "@/types/notification";
-import { canCreateAuditProduct, canPerformProductAudit, canViewProductAudit, hasCustomPermission } from "@/utils/permissions";
+import { hasCustomPermission } from "@/utils/permissions";
 
 export const canReceiveStaffNotification = (user: AuthUser | null | undefined, notification: Pick<NotificationItem, "type" | "recipientUserIds">) =>
   Boolean(user && (!isStaffExperienceUser(user) || (["appointment", "attendance"].includes(notification.type.toLowerCase()) && notification.recipientUserIds?.includes(user.id))));
@@ -46,40 +47,31 @@ export const canUseStaffQuickSale = (user: AuthUser | null | undefined) =>
 export const canViewStaffSalonCalendar = (user: AuthUser | null | undefined) =>
   Boolean(user && isStaffExperienceUser(user) && hasCustomPermission(user, "view_calendar") && hasCustomPermission(user, "create_sales"));
 
-// These operations remain subject to their individual backend permission checks.
-const STAFF_QUICK_SALE_WRITES: [method: string, path: RegExp][] = [
-  ["post", /^\/(sales|appointments|payments|clients)$/],
-  ["post", /^\/(sales|appointments)\/[^/]+\/checkout$/],
-  ["patch", /^\/(sales|appointments)\/[^/]+$/],
-  ["delete", /^\/sales\/[^/]+$/],
-  ["post", /^\/coupons\/validate$/],
-];
+/**
+ * Receipts — viewing, printing, sharing, sending to WhatsApp — are owner/admin
+ * work. A manager reaches them with `view_sales`. A staff member who bills
+ * through Quick Sale does not: they finish on the sale-complete screen, which
+ * already withholds the receipt actions from them.
+ */
+export const canAccessReceipts = (user: AuthUser | null | undefined) =>
+  Boolean(user && (!isStaffExperienceUser(user) || (isManagerAccount(user) && hasCustomPermission(user, "view_sales"))));
 
-const isStaffQuickSaleWrite = (user: AuthUser | null | undefined, method: string, url: string) => {
-  if (!canUseStaffQuickSale(user)) return false;
-  const path = url.split("?")[0];
-  return STAFF_QUICK_SALE_WRITES.some(([allowedMethod, pattern]) => allowedMethod === method && pattern.test(path));
-};
+/**
+ * Changing or removing a paid invoice. Owner/admin always; a manager needs
+ * `create_sales`, the key the backend itself enforces on PATCH and DELETE
+ * /sales/:id. Note that key is also what Quick Sale needs, so the server alone
+ * cannot tell a billing staff member from a manager here — see canAccessReceipts.
+ */
+export const canManageInvoices = (user: AuthUser | null | undefined) =>
+  Boolean(user && (!isStaffExperienceUser(user) || (isManagerAccount(user) && hasCustomPermission(user, "create_sales"))));
 
-// Audit is an explicitly delegated workflow. Keep the general staff write
-// guard intact and allow only its permission-matched API operations.
-export const isStaffAuditWrite = (user: AuthUser | null | undefined, method: string, url: string) => {
-  if (!user || !canViewProductAudit(user)) return false;
-  const path = url.split("?")[0];
-  const verb = method.toLowerCase();
-  const perform = canPerformProductAudit(user);
-  if (verb === "post" && /^\/inventory\/product-audits\/[^/]+\/(approve|reject)$/.test(path)) return hasCustomPermission(user, "approve_product_audit");
-  if (!perform) return false;
-  if (verb === "post" && (path === "/inventory/product-audits" || /^\/inventory\/product-audits\/[^/]+\/(items|submit|reopen|recognize)$/.test(path))) return true;
-  if (["patch", "delete"].includes(verb) && /^\/inventory\/product-audits\/[^/]+\/items\/[^/]+$/.test(path)) return true;
-  if (verb === "post" && path === "/products") return canCreateAuditProduct(user);
-  if (verb === "post" && path === "/products/brands") return hasCustomPermission(user, "create_products") || hasCustomPermission(user, "manage_my_brands");
-  return false;
-};
-
-export const isStaffBusinessWrite = (user: AuthUser | null | undefined, method: string, url: string) =>
-  Boolean(user && isStaffExperienceUser(user) && !["get", "head", "options"].includes(method.toLowerCase()) &&
-    !(method.toLowerCase() === "post" && /^\/attendance\/check-(in|out)$/.test(url)) &&
-    !isStaffQuickSaleWrite(user, method.toLowerCase(), url) &&
-    !isStaffAuditWrite(user, method.toLowerCase(), url) &&
-    /^\/(appointments|bookings|sales|payments|staff|attendance|devices|clients|services|products|inventory|stock|consumables|memberships|client-memberships|packages|coupons|wallet|inbox|team|settings|salons|branches)(\/|\?|$)/.test(url));
+// There is deliberately no client-side write ban for staff accounts here any
+// more. What a staff member may change is decided by their permission toggles,
+// which the backend enforces with requirePermission() on each endpoint; the app
+// only hides or disables affordances a permission does not cover (usePermissions).
+//
+// The removed guard was a path allow-list: every staff write to /staff, /clients,
+// /settings and a dozen other prefixes was rejected on the device with "Staff
+// accounts have read-only access." unless it matched a hand-written carve-out
+// for check-in/out, Quick Sale or Product Audit. Any newly granted permission
+// therefore did nothing until its endpoint was added to that list by hand.

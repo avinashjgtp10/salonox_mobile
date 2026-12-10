@@ -2,14 +2,16 @@
 name: Mobile Store Release
 
 # Builds a new version (AAB + IPA) from main and submits it to both stores.
-# Release on Friday any time with "Run workflow": it builds right away, whatever
-# changed. The scheduled run is a late-Friday backup that builds only when no
-# store build was made in the last 24 hours and app code changed since the last one.
+# Release whenever you want with "Run workflow": it builds right away, whatever
+# changed. There is no release day and no schedule - a store build happens only
+# when someone starts this workflow.
 on:
-  schedule:
-    # Friday 17:30 UTC = 23:00 IST. GitHub may start scheduled runs a little late.
-    - cron: "30 17 * * 5"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Version override, e.g. 2.0.2 to reuse a cancelled build's version. Leave empty to bump automatically."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -69,8 +71,11 @@ jobs:
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       APP_STORE_CONNECT_APP_ID: ${{ vars.APP_STORE_CONNECT_APP_ID }}
-      # Optional one-off version override; delete the variable after the release.
-      RELEASE_VERSION: ${{ vars.RELEASE_VERSION }}
+      # Optional one-off version override, typed into the "Run workflow" form.
+      # It used to be the repo variable RELEASE_VERSION, which had to be deleted
+      # by hand after the release - a 2.0.1 left behind there pinned the next
+      # release to 2.0.1. An input cannot be forgotten: it is empty next run.
+      RELEASE_VERSION: ${{ inputs.release_version }}
       APP_ENV: production
     steps:
       - name: Checkout repository

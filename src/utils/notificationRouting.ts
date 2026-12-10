@@ -11,6 +11,11 @@ const OWNER_ROUTE_BUILDERS: Record<string, (referenceId: string | null) => Href>
   attendance: () => "/team/attendance" as Href,
   client: (id) => (id ? (`/clients/${id}` as Href) : ("/clients" as Href)),
   payment: (id) => (id ? (`/sales/${id}` as Href) : ("/sales" as Href)),
+  // The server writes all three for a completed payment; only `payment` was
+  // listed here, so the other two fell through to the notifications list even
+  // though resolveNotificationCardRoute below has always handled them.
+  payment_complete: (id) => (id ? (`/sales/${id}` as Href) : ("/sales" as Href)),
+  payment_completed: (id) => (id ? (`/sales/${id}` as Href) : ("/sales" as Href)),
   sale: (id) => (id ? (`/sales/${id}` as Href) : ("/sales" as Href)),
   staff: (id) => (id ? (`/team/${id}` as Href) : ("/team" as Href)),
   campaign: () => "/reports/wa-marketing-campaign" as Href,
@@ -26,10 +31,21 @@ const STAFF_ROUTE_BUILDERS: Record<string, (referenceId: string | null) => Href>
   attendance: () => "/(staff)/home" as Href,
   general: () => "/(staff)/notifications" as Href,
   payment: () => "/(staff)/appointments" as Href,
+  payment_complete: () => "/(staff)/appointments" as Href,
+  payment_completed: () => "/(staff)/appointments" as Href,
   reminder: () => "/(staff)/calendar" as Href,
   sale: () => "/(staff)/appointments" as Href,
   staff: () => "/(staff)/profile" as Href,
 };
+
+/**
+ * The notification types that stand for a completed payment. They all lead to
+ * one sale, which takes resolving - see resolveNotificationCardRoute.
+ */
+const SALE_NOTIFICATION_TYPES = ["payment", "sale", "payment_complete", "payment_completed"];
+
+export const isSaleNotificationType = (type: string) =>
+  SALE_NOTIFICATION_TYPES.includes(type.trim().toLowerCase());
 
 const FALLBACK_ROUTE = "/notifications" as Href;
 const STAFF_FALLBACK_ROUTE = "/(staff)/notifications" as Href;
@@ -46,7 +62,7 @@ export const resolveNotificationRoute = (
 };
 
 export async function resolveNotificationCardRoute(item: NotificationItem, scope: NotificationRouteScope = "owner"): Promise<Href> {
-  if (scope !== "owner" || !["payment", "sale", "payment_complete", "payment_completed"].includes(item.type.trim().toLowerCase())) {
+  if (scope !== "owner" || !isSaleNotificationType(item.type)) {
     return resolveNotificationRoute(item, scope);
   }
   let saleId = item.saleId || item.referenceId;

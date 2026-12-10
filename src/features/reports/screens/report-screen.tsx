@@ -291,12 +291,13 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
   const staffCards = [
     { key: "totalBill", label: "Total bill" },
     { key: "totalRevenue", label: "Total revenue" },
+    { key: "serviceRevenue", label: "Service revenue" },
     { key: "productRevenue", label: "Product revenue" },
     { key: "packageRevenue", label: "Package revenue" },
     { key: "membershipRevenue", label: "Membership revenue" },
-    { key: "totalCommission", label: "Total commission" },
+    { hint: "On bills raised in this range", key: "totalCommission", label: "Commission earned" },
     { key: "newClients", label: "New clients" },
-    { key: "pendingCommission", label: "Commission pending" },
+    { hint: "Recorded in this range, not yet paid", key: "pendingCommission", label: "Pending payout" },
   ];
   const exportCsv = async (visibleColumns: ReportColumn[], action: "share" | "download") => {
     if (exporting) return;
@@ -343,7 +344,7 @@ export default function ReportScreen({ config }: { config: ReportConfig }) {
           belong to the tab just left - showing them until the response lands
           reads as "the tab did nothing", so this report loads to a skeleton
           every time, not only on the first load. */}
-      {(entry?.loading && (!entry.data || itemSales)) || staleStaffData ? <ReportSkeleton /> : entry?.error ? <ReportState error title="Report unavailable" description="We couldn’t load this report. Check your connection and try again." onRetry={refresh} /> : staffDetail ? (summary ? <View style={styles.statGrid}>{staffCards.map((card) => <View key={card.key} style={styles.statCard}><Text translate style={styles.statLabel}>{card.label}</Text><Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{staffCardValue(card.key, summary as Record<string, unknown>, extras)}</Text></View>)}</View> : <ReportState title={emptyMessage} description="Adjust the filters or refresh to check again." onRetry={refresh} />) : rows.length ?
+      {(entry?.loading && (!entry.data || itemSales)) || staleStaffData ? <ReportSkeleton /> : entry?.error ? <ReportState error title="Report unavailable" description="We couldn’t load this report. Check your connection and try again." onRetry={refresh} /> : staffDetail ? (summary ? <View style={styles.statGrid}>{staffCards.map((card) => <View key={card.key} style={styles.statCard}><Text translate style={styles.statLabel}>{card.label}</Text><Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{staffCardValue(card.key, summary as Record<string, unknown>, extras)}</Text>{card.hint ? <Text translate style={styles.statHint}>{card.hint}</Text> : null}</View>)}</View> : <ReportState title={emptyMessage} description="Adjust the filters or refresh to check again." onRetry={refresh} />) : rows.length ?
         <ReportTable queryKey={JSON.stringify({ ...filters, page: undefined })} onRequestAllRows={() => loadCompleteReport(config, filters, rows)} onSortError={() => Alert.alert("Sort unavailable", "Could not load the full report for sorting. Please try again.")} title={reportTitle} rows={rows} columns={columns} total={pagination?.total ?? rows.length} hasMore={hasMore} loadingMore={Boolean(entry?.loadingMore)} onLoadMore={loadMore} onRowPress={handleRowPress} onExport={setExportColumns} exporting={exporting} /> :
         <ReportState title={emptyMessage} description="Adjust the filters or refresh to check again." onRetry={refresh} />}
     </ScrollView></RefreshViewport>
@@ -401,6 +402,9 @@ const createStyles = (_colors: ThemeColors) => themedStyles((p) => ({
   statCard: { flexBasis: "47%", flexGrow: 1, minWidth: 150, borderRadius: 22, padding: 18, paddingBottom: 20, gap: 12, backgroundColor: p.glassStrong, borderWidth: 1, borderColor: "rgba(255,255,255,0.95)" },
   statLabel: { fontSize: 12.5, fontWeight: "700", letterSpacing: 0.3, textTransform: "uppercase", color: p.ink2 },
   statValue: { fontSize: 20, lineHeight: 26, fontWeight: "800", letterSpacing: -0.3, color: p.ink },
+  // Only the two commission cards carry one: on their own the names cannot say
+  // which bills each figure counts, and they are the pair people compare.
+  statHint: { fontSize: 11, lineHeight: 14, fontWeight: "600", color: p.muted, marginTop: -6 },
   // Four equal tabs on one underlined row, so they stay aligned and fit
   // without scrolling on the narrowest phones (the label shrinks to fit).
   tabBar: { flexDirection: "row", alignItems: "stretch", borderBottomWidth: 1, borderBottomColor: p.divider, marginTop: -4 },

@@ -3,7 +3,7 @@ name: Mobile CI/CD
 
 # Production releases live in their own workflows:
 #   mobile-ota-release.yml   - every push to main ships an OTA (no store build)
-#   mobile-store-release.yml - every Friday (or on demand) builds and submits AAB + IPA
+#   mobile-store-release.yml - on demand, builds and submits AAB + IPA
 on:
   push:
     branches: [dev, qa]

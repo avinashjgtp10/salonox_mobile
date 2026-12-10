@@ -205,7 +205,7 @@ async function main() {
   if (blockedNewest.length) {
     lines.push(
       `**The latest store version ${newest} cannot take this as an OTA:** ${blockedNewest[0].reason}.`,
-      "Ship it with a store build: wait for the Friday release or run **Mobile Store Release** manually.",
+      "Ship it with a store build: run **Mobile Store Release**.",
       "",
     );
   } else if (!byVersion.size) {
