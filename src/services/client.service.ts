@@ -1009,7 +1009,10 @@ export const clientService = {
 
   async searchClients(
     query: ClientListQuery,
-    salonId?: string | null,
+    // Accepted so every caller keeps its signature, and deliberately unused:
+    // the endpoint below scopes to the signed-in salon, which this app
+    // guarantees is the active branch (see the note in the body).
+    _salonId?: string | null,
   ): Promise<ClientListResponse> {
     const term = normalizeSearchTerm(query.search);
 
@@ -1022,7 +1025,44 @@ export const clientService = {
       };
     }
 
-    return getClientList(CLIENT.LIST, { ...query, search: term }, salonId);
+    // GET /clients/search, not the Client List query, which is what this used
+    // to call. The list endpoint LEFT JOINs a salon-wide lifetime-revenue
+    // rollup (every paid and partially-paid appointment, plus package and
+    // membership purchases) and a reviews aggregate, and runs a COUNT over the
+    // same join — none of which a type-ahead shows, and all of which grows with
+    // every bill the salon takes. The search endpoint is a single LIMITed query
+    // over `clients` alone, and is the one the web's pickers already use.
+    //
+    // It scopes to the signed-in user's salon rather than a salon_id param,
+    // which matches this app exactly: selectBranchThunk refuses any branch
+    // other than the authenticated one, so the active branch IS the token's.
+    //
+    // It pages by 1-based page, not offset. Every caller reads its next offset
+    // back from the response below, so offset is always a whole number of
+    // pages; Math.round keeps a hand-built offset from landing mid-page.
+    const page = Math.max(1, Math.round(query.offset / Math.max(1, query.limit)) + 1);
+    const response = await api.get<ApiResponse<ClientApiItem[] | null>>(CLIENT.SEARCH, {
+      params: { q: term, limit: query.limit, page },
+    });
+
+    const rows = Array.isArray(response.data.data) ? response.data.data : [];
+    const clients = rows.map(normalizeClient);
+
+    return {
+      clients,
+      pagination: {
+        // The endpoint returns no total: counting the matches would cost the
+        // very query this avoids. A full page means there may be another.
+        hasMore: clients.length >= query.limit,
+        limit: query.limit,
+        nextOffset: query.offset + clients.length,
+        offset: query.offset,
+      },
+      query,
+      // No true total is available here. Only the Clients screen shows one,
+      // and it uses the list endpoint, not this.
+      totalCount: query.offset + clients.length,
+    };
   },
 
   async filterClients(
