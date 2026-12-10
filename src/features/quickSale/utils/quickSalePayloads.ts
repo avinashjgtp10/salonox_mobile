@@ -81,6 +81,7 @@ export const buildAppointmentPayload = ({
   cartItems,
   clientId,
   discountApplyTo = ["entireBill"],
+  homeService,
   initialSlot,
   notes,
   salonId,
@@ -90,6 +91,8 @@ export const buildAppointmentPayload = ({
   cartItems: CartItem[];
   clientId: string;
   discountApplyTo?: DiscountApplyTarget[];
+  /** Omitted for an ordinary salon sale, which sends no Home Service fields at all. */
+  homeService?: { address: string; addressHidden?: boolean; travelMinutes: number | null } | null;
   initialSlot: QuickSaleSlot | null;
   notes: string;
   salonId?: string | null;
@@ -117,6 +120,19 @@ export const buildAppointmentPayload = ({
 
   return {
     ...(clientId ? { client_id: clientId } : {}),
+    // Sent only for a home visit: a salon sale must not carry the flag at all,
+    // or the server would treat it as one and hide its "address" from staff.
+    ...(homeService ? {
+      is_home_service: true,
+      // Omitted when the server withheld the address from this user: the box
+      // is empty only because they may not see it, and sending that blank
+      // would wipe the client's address off the booking. (The server refuses
+      // it too, but a payload that asks for it is still wrong.)
+      ...(homeService.addressHidden ? {} : { home_service_address: homeService.address.trim() }),
+      // null, not 0: billed on the spot there is no departure to alert anyone
+      // about, and 0 would read as "leave at the appointment time".
+      home_service_travel_minutes: homeService.travelMinutes,
+    } : {}),
     discount_type: "flat",
     discount_applies_to: toDiscountScope(discountApplyTo),
     discount_value: totals.overallDiscount + totals.couponDiscount,

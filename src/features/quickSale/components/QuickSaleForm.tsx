@@ -12,6 +12,7 @@ import { itemTimeLabel, localItemTime } from "../utils/itemTime";
 import { Text, TextInput } from "@/components/ui/AppTypography";
 import { KeyboardAwareForm, type KeyboardAwareFormHandle } from "@/components/ui/KeyboardAwareForm";
 import { ClientSearchField } from "./ClientSearchField";
+import { HomeServiceSection, type HomeServiceState } from "./HomeServiceSection";
 import { ClientSummaryCard } from "./ClientSummaryCard";
 import { StaffPickerSheet } from "./StaffPickerSheet";
 import type { ClientListItem } from "@/types/client";
@@ -56,6 +57,13 @@ type Props = { totals: CheckoutSheetProps["totals"] } & Pick<CheckoutSheetProps,
   defaultTime?: string;
   /** Set after Save Pending is tried with a line that still has no staff. */
   showStaffErrors?: boolean;
+  /** Omitted when the salon does not offer Home Service: the block is then absent entirely. */
+  homeService?: HomeServiceState & {
+    onToggle: (next: boolean) => void;
+    onAddressChange: (address: string) => void;
+    onTravelMinutesChange: (minutes: number | null) => void;
+    loadingAddress?: boolean;
+  };
 };
 
 export function Section({ title, children, aside }: { title?: string; children: ReactNode; aside?: ReactNode }) {
@@ -114,6 +122,9 @@ export function QuickSaleForm(p: Props) {
           )}
           {p.selectedClient.id ? dateButton : null}
         </Section>
+        {/* Before the cart, as on the web: the answer here decides which
+            services can be added and at which price. */}
+        {p.homeService ? <HomeServiceSection {...p.homeService} /> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.addRow}>
             {([['services', 'Services'], ['products', 'Products'], ['packages', 'Packages'], ['membership', 'Membership']] as const).map(([tab, label]) => <Pressable key={tab} accessibilityRole="button" onPress={() => p.onAdd(tab)} style={s.add}><Text translate style={s.addText}>{label}</Text></Pressable>)}
           </ScrollView>

@@ -1080,6 +1080,20 @@ export const clientService = {
     return normalizeClient(getCreatedClient(response.data.data));
   },
 
+  /**
+   * The client's saved addresses, for the Home Service address box. Same call
+   * the web makes (`?include=addresses`); the rows are returned as the API
+   * sends them because only pickClientAddress reads their fields.
+   */
+  async getClientAddresses(clientId: string): Promise<Record<string, unknown>[]> {
+    const response = await api.get<ApiResponse<{ addresses?: unknown } | null>>(`${CLIENT.DETAIL}/${clientId}`, {
+      params: { include: "addresses" },
+    });
+    const data = response.data.data as { addresses?: unknown } | null;
+    const rows = data?.addresses;
+    return Array.isArray(rows) ? (rows as Record<string, unknown>[]) : [];
+  },
+
   async getClientMemberships(clientId: string): Promise<ClientMembershipRecord[]> {
     const response = await api.get<ApiResponse<unknown>>(`${CLIENT.DETAIL}/${clientId}`, {
       params: { include: "memberships" },

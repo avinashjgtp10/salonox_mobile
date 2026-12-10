@@ -7,6 +7,7 @@ import { ActionButton } from "@/features/appointments/components/shared/ActionBu
 import { BilledItemRow } from "@/features/appointments/components/shared/BilledItemRow";
 import { CompleteAppointmentAction } from "@/features/appointments/components/shared/CompleteAppointmentAction";
 import { DetailRow, isDetailRowVisible, lastVisibleFlags } from "@/features/appointments/components/shared/DetailRow";
+import { HomeServiceCard } from "@/features/appointments/components/shared/HomeServiceCard";
 import { ScreenShell } from "@/features/appointments/components/shared/ScreenShell";
 import { SkeletonList } from "@/features/appointments/components/shared/SkeletonList";
 import { StartAppointmentAction } from "@/features/appointments/components/shared/StartAppointmentAction";
@@ -292,6 +293,10 @@ export function AppointmentDetailsScreen({ mode = "owner" }: { mode?: "owner" | 
             <DetailRow label="Staff" value={staffValue} last={staffLast} />
             <DetailRow label="Status" value={statusLabel} last={statusLast} />
           </View>
+
+          {/* Above the job card: a Home Service address is needed to reach the
+              client, so it has to be readable before the service is started. */}
+          <HomeServiceCard appointment={appointment} />
 
           {staffAlert ? (
             <View style={styles.formCard}>
