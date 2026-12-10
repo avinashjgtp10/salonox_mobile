@@ -31,6 +31,11 @@ export type ServiceApiItem = {
   discount?: number | string | null;
   discount_amount?: number | string | null;
   discount_percent?: number | string | null;
+  // Home Service: a service the salon will travel for, its home price and how
+  // long the trip takes. Set in Settings > Services on the web.
+  home_service_enabled?: boolean | null;
+  home_service_price?: number | string | null;
+  home_service_travel_minutes?: number | string | null;
   id?: string | number | null;
   is_active?: boolean | null;
   is_online_booking?: boolean | null;
@@ -108,6 +113,11 @@ export type ServiceListItem = {
   itemType?: string | null;
   name: string;
   price: number;
+  /** Offered as a Home Service, with its own price charged in place of `price`. */
+  homeServiceEnabled?: boolean;
+  homeServicePrice?: number;
+  /** The trip this service implies; the first one booked sets the travel time. */
+  homeTravelMinutes?: number;
   taxAmount?: number;
   taxRate?: number;
 };

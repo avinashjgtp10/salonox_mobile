@@ -329,6 +329,15 @@ const normalizeService = (service: ServiceApiItem, index: number): ServiceListIt
     id: toSafeString(service.id, name.toLowerCase().replace(/\s+/g, "-")),
     isActive: getIsActive(service),
     ...(typeof service.is_online_booking === "boolean" ? { isOnlineBooking: service.is_online_booking } : {}),
+    // Only a service with a home price can actually be sold as a home visit —
+    // the flag alone would put a salon-priced row on a Home Service bill.
+    ...(service.home_service_enabled === true ? { homeServiceEnabled: true } : {}),
+    ...(service.home_service_enabled === true && toSafeNumber(service.home_service_price)
+      ? { homeServicePrice: toSafeNumber(service.home_service_price) }
+      : {}),
+    ...(toSafeNumber(service.home_service_travel_minutes)
+      ? { homeTravelMinutes: toSafeNumber(service.home_service_travel_minutes) }
+      : {}),
     ...(toSafeString(service.item_type) ? { itemType: toSafeString(service.item_type) } : {}),
     name,
     price: toSafeNumber(service.price) || toSafeNumber(service.amount),

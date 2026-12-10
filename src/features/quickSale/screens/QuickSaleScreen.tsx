@@ -69,6 +69,9 @@ import {
   type StaffPresence,
 } from "@/features/attendance/utils/staffPresence";
 import { quickSaleStaffOptions } from "@/features/quickSale/utils/quickSaleStaff";
+import { DEFAULT_TRAVEL_MINUTES, isDepartureAhead, pickClientAddress } from "@/features/quickSale/utils/homeService";
+import { getHomeServiceDetails } from "@/features/appointments/utils/homeService";
+import { useHomeServiceEnabled } from "@/services/homeServiceSettings";
 import { useCart } from "@/features/quickSale/hooks/useCart";
 import { useCheckoutSubmissionController } from "@/features/quickSale/hooks/useCheckoutSubmissionController";
 import { useClientPackages } from "@/features/quickSale/hooks/useClientPackages";
@@ -300,6 +303,21 @@ function OwnerQuickSaleScreen({
   const [overallDiscountInput, setOverallDiscountInput] = useState("");
   const [tipInput, setTipInput] = useState("");
   const [saleNotes, setSaleNotes] = useState("");
+  // ── Home Service ────────────────────────────────────────────────────────
+  // The salon-wide switch (Settings > Extras). With it off there is no toggle
+  // at all, exactly as on the web.
+  const offersHomeService = useHomeServiceEnabled();
+  const [isHomeService, setIsHomeService] = useState(false);
+  const [homeAddress, setHomeAddress] = useState("");
+  const [homeAddressLoading, setHomeAddressLoading] = useState(false);
+  // The server withheld this booking's address from the signed-in user. The
+  // box then stays empty, and saving must not send that blank as the address.
+  const [homeAddressHidden, setHomeAddressHidden] = useState(false);
+  // What the user typed. null = fall back to the service's own travel time.
+  const [homeTravelOverride, setHomeTravelOverride] = useState<number | null>(null);
+  // The first home service added sets the trip length, as the web takes it
+  // from the first service row.
+  const [homeServiceTravel, setHomeServiceTravel] = useState<number | null>(null);
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<ValidateCouponResult | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -453,6 +471,18 @@ function OwnerQuickSaleScreen({
     const restoredItems = mapAppointmentToCartItems(appointment);
     loadedAppointmentRef.current = appointment;
     const { raw } = appointment;
+    // A saved Home Service booking stays one: it is set at booking time and
+    // never switched, so this restores the flag rather than offering it. The
+    // toggle is locked anyway once the restored items are on the bill, and the
+    // address is whatever the server was willing to show this user — writing
+    // our blank over it would erase the client's address on save.
+    const restoredHome = getHomeServiceDetails(appointment);
+    if (restoredHome) {
+      setIsHomeService(true);
+      setHomeAddress(restoredHome.address);
+      setHomeAddressHidden(restoredHome.addressHidden);
+      setHomeTravelOverride(restoredHome.travelMinutes);
+    }
     const discountValue = Math.max(0, Number(raw.discount_value) || 0);
     const discountType = String(raw.discount_type).toLowerCase() === "percentage" ? "percentage" : "flat";
 
@@ -701,6 +731,18 @@ function OwnerQuickSaleScreen({
   const { presence: staffPresence } = useStaffPresence();
   const saleDateKey = (appointmentSlot ?? initialSlot)?.date || localTodayKey();
   const isSaleToday = saleDateKey === localTodayKey();
+  // ── Home Service, derived ───────────────────────────────────────────────
+  const homeStartTime = cart.items.find((item) => item.itemType === "service")?.startTime
+    ?? (appointmentSlot ?? initialSlot)?.time
+    ?? null;
+  const homeTravelMinutes = homeTravelOverride ?? homeServiceTravel ?? DEFAULT_TRAVEL_MINUTES;
+  // A Quick Sale billed now has no trip left to plan: no departure time and no
+  // staff alert. It still counts as a visit to come while its leave-by moment
+  // is ahead, because the default time is the next quarter hour — the web's
+  // billsWithoutDeparture, with the Quick Sale branch only (this screen never
+  // opens a saved booking's own Home Service fields).
+  const homeNoDeparture = isHomeService
+    && !isDepartureAhead(saleDateKey, localItemTime(homeStartTime ?? "") ?? homeStartTime ?? "10:00", homeTravelMinutes || DEFAULT_TRAVEL_MINUTES);
   // "On the bill" = staff on the bill's items, as on the web (involvedStaff).
   const involvedStaff = useMemo(() => {
     const byId = new Map<string, string>();
@@ -1237,6 +1279,20 @@ function OwnerQuickSaleScreen({
     openCheckout("payment");
   }, [cart.items.length, draftLoadError, initData, isExistingBill, isLoadingDraft, openCheckout, params.openPayment]);
 
+  /**
+   * Home and salon prices are different money for the same service, so the two
+   * can never share a bill: switching empties the cart, exactly as the web
+   * resets its service rows. The toggle is disabled while items are on the
+   * bill, so in practice this only ever runs on an empty one.
+   */
+  const handleToggleHomeService = useCallback((next: boolean) => {
+    setIsHomeService(next);
+    setHomeTravelOverride(null);
+    setHomeServiceTravel(null);
+    if (!next) { setHomeAddress(""); setHomeAddressHidden(false); }
+    clearCart();
+  }, [clearCart]);
+
   const handleToggleServiceSelection = useCallback(
     (service: ServiceListItem) => {
       const existing = cart.items.find((item) => item.itemType === "service" && item.itemId === service.id);
@@ -1246,6 +1302,11 @@ function OwnerQuickSaleScreen({
         return;
       }
 
+      // The first service on a home bill sets the trip, as on the web, unless
+      // the user has typed a travel time of their own.
+      if (isHomeService && !cart.items.some((item) => item.itemType === "service")) {
+        setHomeServiceTravel(service.homeTravelMinutes ?? null);
+      }
       cart.addItem({
         category: service.category,
         categoryId: service.categoryId,
@@ -1267,8 +1328,35 @@ function OwnerQuickSaleScreen({
       cart,
       handleRemoveItem,
       defaultLineStaff,
+      isHomeService,
     ],
   );
+
+  // The client's saved address, offered as a starting point. It only ever
+  // fills an empty box or replaces an earlier autofill — never text the user
+  // typed, and never on a bill that already carries a saved address.
+  const autofillClientId = isHomeService && selectedClient.id && selectedClient.id !== WALK_IN_CLIENT.id
+    ? selectedClient.id
+    : null;
+  const lastAutofillRef = useRef("");
+  const homeAddressRef = useRef(homeAddress);
+  homeAddressRef.current = homeAddress;
+  useEffect(() => {
+    if (!autofillClientId) return;
+    let cancelled = false;
+    setHomeAddressLoading(true);
+    clientService.getClientAddresses(autofillClientId)
+      .then((addresses) => {
+        const next = pickClientAddress(addresses);
+        if (cancelled || !next) return;
+        if (homeAddressRef.current && homeAddressRef.current !== lastAutofillRef.current) return;
+        lastAutofillRef.current = next;
+        setHomeAddress(next);
+      })
+      .catch(() => undefined) // leave the box for staff to type
+      .finally(() => { if (!cancelled) setHomeAddressLoading(false); });
+    return () => { cancelled = true; };
+  }, [autofillClientId]);
 
 
 
@@ -1306,6 +1394,15 @@ function OwnerQuickSaleScreen({
       cartItems: cart.items,
       clientId: selectedClient.id,
       discountApplyTo,
+      homeService: isHomeService
+        ? {
+          address: homeAddress,
+          addressHidden: homeAddressHidden,
+          // Billed on the spot there is no departure to alert anyone about,
+          // so the trip length is sent as null rather than 0.
+          travelMinutes: homeNoDeparture ? null : homeTravelMinutes || DEFAULT_TRAVEL_MINUTES,
+        }
+        : null,
       initialSlot: appointmentSlot ?? initialSlot,
       notes: saleNotes,
       salonId,
@@ -1325,7 +1422,12 @@ function OwnerQuickSaleScreen({
     cart.items,
     getQuickSaleStaff,
     discountApplyTo,
+    homeAddress,
+    homeAddressHidden,
+    homeNoDeparture,
+    homeTravelMinutes,
     initialSlot,
+    isHomeService,
     saleNotes,
     salonId,
     selectedClient.id,
@@ -2028,6 +2130,22 @@ function OwnerQuickSaleScreen({
           notes={saleNotes} onChangeNotes={setSaleNotes}
           pricingError={pricingError} isPricingLoading={isPricingLoading}
           showStaffErrors={showFormStaffErrors}
+          homeService={offersHomeService ? {
+            isHome: isHomeService,
+            address: homeAddress,
+            addressHidden: homeAddressHidden,
+            travelOverride: homeTravelOverride,
+            travelMinutes: homeTravelMinutes,
+            noDeparture: homeNoDeparture,
+            startTime: homeStartTime ?? undefined,
+            // Home and salon prices can't share a bill, so the switch locks
+            // once anything is on it.
+            canToggle: cart.items.length === 0,
+            loadingAddress: homeAddressLoading,
+            onToggle: handleToggleHomeService,
+            onAddressChange: setHomeAddress,
+            onTravelMinutesChange: setHomeTravelOverride,
+          } : undefined}
           onAddClient={(prefill) => { setClientPickerPrefill(prefill ?? ""); setClientPickerStartsInCreateMode(true); setIsClientPickerVisible(true); }}
           onClearClient={() => { setSelectedClient(WALK_IN_CLIENT); setHasClientStepSelection(false); }}
           onSelectClient={handleClientPickerSelect}
@@ -2069,6 +2187,7 @@ function OwnerQuickSaleScreen({
               <ServiceSearchDropdown
                 query={globalSearchQuery}
                 salonId={salonId}
+                homeServiceOnly={isHomeService}
                 selectedServiceIds={selectedServiceIds}
                 onDismiss={() => setIsServiceSearchOpen(false)}
                 onSelect={(service) => {
@@ -2079,6 +2198,7 @@ function OwnerQuickSaleScreen({
               />
             ) : activeTab === "services" ? (
               <ServiceCatalogTab pearlStyle
+                homeServiceOnly={isHomeService}
                 visible={isCatalogVisible}
                 onToggle={handleToggleServiceSelection}
                 search=""

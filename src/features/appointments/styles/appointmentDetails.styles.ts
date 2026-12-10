@@ -379,5 +379,81 @@ export const createAppointmentDetailsStyles = (Colors: ThemeColors) => StyleShee
     fontSize: 13,
     lineHeight: 18,
     marginTop: 1,
-  }
+  },
+
+  // ── Home Service location card ──────────────────────────────────────────
+  // Tinted rather than plain, because it is the one card on this screen that
+  // carries an instruction ("go here") rather than a record of the booking.
+  homeServiceCard: {
+    backgroundColor: Colors.appointmentSurfaceMuted,
+    borderColor: Colors.appointmentAccentSoft,
+  },
+  homeServiceHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  homeServiceIcon: {
+    alignItems: "center",
+    backgroundColor: Colors.appointmentAccentSoft,
+    borderRadius: AppRadius.pill,
+    height: 34,
+    justifyContent: "center",
+    width: 34,
+  },
+  homeServiceHeaderCopy: {
+    flex: 1,
+  },
+  homeServiceBadge: {
+    alignSelf: "flex-start",
+    backgroundColor: Colors.appointmentAccent,
+    borderRadius: AppRadius.pill,
+    marginTop: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  homeServiceBadgeText: {
+    color: Colors.onPrimary,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  // The address itself is the point of the card, so it is set larger than a
+  // detail row and kept selectable for copying into another maps app.
+  homeServiceAddress: {
+    color: Colors.heading,
+    fontSize: 15,
+    fontWeight: "700",
+    lineHeight: 22,
+    marginTop: Spacing.md,
+  },
+  homeServiceNotice: {
+    color: Colors.text2,
+    fontSize: 13,
+    fontStyle: "italic",
+    lineHeight: 19,
+    marginTop: Spacing.md,
+  },
+  homeServiceFields: {
+    borderTopColor: Colors.appointmentDivider,
+    borderTopWidth: 1,
+    marginTop: Spacing.md,
+    paddingTop: 2,
+  },
+  homeServiceNavigate: {
+    alignItems: "center",
+    backgroundColor: Colors.appointmentAccent,
+    borderRadius: AppRadius.control,
+    flexDirection: "row",
+    gap: Spacing.sm,
+    justifyContent: "center",
+    marginTop: Spacing.md,
+    minHeight: 48,
+    paddingHorizontal: Spacing.md,
+  },
+  homeServiceNavigateText: {
+    color: Colors.onPrimary,
+    fontSize: 14,
+    fontWeight: "800",
+  },
 });

@@ -3,8 +3,9 @@ name: Mobile OTA Release
 
 # Every push to main (merging qa into main) ships the new JS as an OTA to the
 # store versions users have installed. It never builds an AAB or IPA and never
-# bumps the version. Changes that touch native code are refused here and go
-# out with the next store build (mobile-store-release.yml).
+# bumps the version itself. Changes that touch native code cannot travel as an
+# OTA, so when a live store version is blocked this workflow starts Mobile
+# Store Release on its own: the change still reaches users, as a new binary.
 on:
   push:
     branches: [main]
@@ -34,6 +35,10 @@ jobs:
     name: Publish production OTA
     needs: ci
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Lets the last step start Mobile Store Release.
+      actions: write
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
@@ -64,4 +69,26 @@ jobs:
         run: eas env:exec production "node scripts/validate-production-update-env.js" --non-interactive
 
       - name: Publish OTA to compatible store versions
+        id: ota
         run: node scripts/publish-production-ota.js ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      # A blocked store version needs a new binary, and waiting for someone to
+      # notice the summary and click Run workflow left Android stranded on an
+      # old build. Mobile Store Release builds AAB + IPA from this same commit
+      # and submits both. Its own concurrency group queues runs rather than
+      # running two at once, so a build already under way is not duplicated
+      # here: starting a second one while the first is building would bump the
+      # version twice for one change.
+      - name: Start a store build for versions the OTA cannot reach
+        if: steps.ota.outputs.store_build_needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          running="$(gh run list --workflow=mobile-store-release.yml \
+            --status=in_progress --status=queued --json databaseId --jq 'length')"
+          if [ "${running:-0}" -gt 0 ]; then
+            echo "Mobile Store Release is already running; not starting another." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run mobile-store-release.yml --ref main
+          echo "Started **Mobile Store Release**: native code changed, so this commit ships as a new store build." >> "$GITHUB_STEP_SUMMARY"

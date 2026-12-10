@@ -17,6 +17,7 @@ import { type ThemeColors } from "@/theme/colors";
 import { CategoryChips, type CategoryChipOption } from "@/features/quickSale/components/CategoryChips";
 import { EmptyState, ErrorState, SkeletonBlock } from "@/features/quickSale/components/StateViews";
 import { useDebouncedValue } from "@/features/quickSale/hooks/useDebouncedValue";
+import { toHomeServiceCatalog } from "@/features/quickSale/utils/homeService";
 import { formatCurrency } from "@/features/quickSale/utils/money";
 import { fetchCategoriesThunk, fetchServicesThunk } from "@/middleware/service/service.thunk";
 import {
@@ -48,6 +49,8 @@ type ServiceCatalogTabProps = {
   visible?: boolean;
   selectedServiceIds?: ReadonlySet<string>;
   search: string;
+  /** On a Home Service bill: only services the salon travels for, at their home price. */
+  homeServiceOnly?: boolean;
   onSelect?: (service: ServiceListItem) => void;
   onToggle?: (service: ServiceListItem) => void;
 };
@@ -105,6 +108,7 @@ function ServiceCardComponent({
 const ServiceCard = memo(ServiceCardComponent);
 
 export function ServiceCatalogTab({ pearlStyle = false,
+  homeServiceOnly = false,
   onSelect,
   onToggle,
   selectedServiceIds,
@@ -192,7 +196,13 @@ export function ServiceCatalogTab({ pearlStyle = false,
       });
   }, [dispatch, error, loading, loadingMore, pagination, queryArgs, refreshing, visible]);
   const handleSelectCategory = useCallback((id: string | null) => setCategoryKey(id), []);
-  const renderedServices = services;
+  // Filtered here rather than in the query: home pricing is a property of the
+  // service row the API already returns, and the list is paged, so asking the
+  // server for it would need an endpoint change on top of this one.
+  const renderedServices = useMemo(
+    () => (homeServiceOnly ? toHomeServiceCatalog(services) : services),
+    [homeServiceOnly, services],
+  );
   const handleSelect = useCallback(
     (service: ServiceListItem) => {
       if (onToggle) {
@@ -231,7 +241,13 @@ export function ServiceCatalogTab({ pearlStyle = false,
           ))}
         </View>
       ) : renderedServices.length === 0 ? (
-        <EmptyState description="Try another search or category." icon="cut-outline" title="No services found" />
+        <EmptyState
+          description={homeServiceOnly
+            ? "No service is set up for home visits yet. Add a home price to a service first."
+            : "Try another search or category."}
+          icon="cut-outline"
+          title="No services found"
+        />
       ) : (
         <RefreshViewport><FlatList
           keyboardShouldPersistTaps="handled"
