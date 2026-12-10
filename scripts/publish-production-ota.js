@@ -193,9 +193,6 @@ async function main() {
 
   const newest = targets[0].appVersion;
   const blockedNewest = targets.filter((target) => target.appVersion === newest && target.action === "block");
-  // Any live store build the OTA cannot reach - not only the newest version -
-  // is stranded until a new binary ships, so it is what asks for a store build.
-  const blocked = targets.filter((target) => target.action === "block");
   const label = { publish: dryRun ? "Would publish" : "Published", skip: "Skipped", block: "Blocked" };
   const lines = [
     `### OTA for ${short(head)}${dryRun ? " (dry run)" : ""}`,
@@ -205,23 +202,19 @@ async function main() {
     ...targets.map((t) => `| ${t.appVersion} | ${t.platform} | ${label[t.action]} | ${t.reason} |`),
     "",
   ];
-  if (blocked.length) {
-    const headline = blockedNewest.length
-      ? `**The latest store version ${newest} cannot take this as an OTA:** ${blockedNewest[0].reason}.`
-      : `**${blocked.map((t) => `${t.appVersion} ${t.platform}`).join(", ")} cannot take this as an OTA:** ${blocked[0].reason}.`;
-    lines.push(headline, "Starting **Mobile Store Release** to ship it as a new store build.", "");
+  if (blockedNewest.length) {
+    lines.push(
+      `**The latest store version ${newest} cannot take this as an OTA:** ${blockedNewest[0].reason}.`,
+      "Ship it with a store build: run **Mobile Store Release**.",
+      "",
+    );
   } else if (!byVersion.size) {
     lines.push("Nothing to publish: every store version already has these app changes.", "");
   }
   const summary = lines.join("\n");
   console.log(`\n${summary}`);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
-  // The workflow reads this and starts Mobile Store Release. A block is no
-  // longer a failed run: the store build it needs is requested automatically,
-  // so a red X here would only report work that is already under way.
-  if (process.env.GITHUB_OUTPUT && !dryRun) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, `store_build_needed=${blocked.length > 0}\n`);
-  }
+  if (blockedNewest.length) process.exitCode = 1;
 }
 
 if (require.main === module) {
