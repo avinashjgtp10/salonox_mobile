@@ -9,10 +9,10 @@ import { api } from "@/services/api";
 // web's so the three stay in sync.
 const KEY = "redeem_otp_required";
 
-export type RedeemKind = "package" | "membership";
+export type RedeemKind = "package" | "membership" | "rewardPoints";
 export type RedemptionOtpConfig = Record<RedeemKind, boolean>;
 
-const DEFAULTS: RedemptionOtpConfig = { package: false, membership: false };
+const DEFAULTS: RedemptionOtpConfig = { package: false, membership: false, rewardPoints: false };
 
 type SettingRow = { id: string; key: string; value: unknown };
 
@@ -24,10 +24,14 @@ const parse = (value: unknown): RedemptionOtpConfig => {
     try { parsed = JSON.parse(value); } catch { return DEFAULTS; }
   }
   const record = (parsed ?? {}) as Partial<RedemptionOtpConfig> & { enabled?: boolean };
-  if (record.package === undefined && record.membership === undefined) {
-    return record.enabled === true ? { package: true, membership: true } : DEFAULTS;
+  if (record.package === undefined && record.membership === undefined && record.rewardPoints === undefined) {
+    return record.enabled === true ? { package: true, membership: true, rewardPoints: true } : DEFAULTS;
   }
-  return { package: record.package === true, membership: record.membership === true };
+  return {
+    package: record.package === true,
+    membership: record.membership === true,
+    rewardPoints: record.rewardPoints === true,
+  };
 };
 
 async function readRow() {
@@ -35,11 +39,11 @@ async function readRow() {
   return (response.data.data ?? []).find((item) => item.key === KEY);
 }
 
-// The row holds one more switch than this app shows: `rewardPoints`, which only
-// the web offers. The web and the server both read a missing field as OFF, so
-// rebuilding the JSON from our two switches alone would silently turn Reward
-// Points OTP off every time a toggle is saved from here. Keep whatever else the
-// row carries and write our two fields over it.
+// Settings > Extras now offers all three switches this row holds, but the row
+// may still carry fields neither app knows about. The web and the server both
+// read a missing field as OFF, so rebuilding the JSON from our own switches
+// alone would silently turn such a field off every time a toggle is saved from
+// here. Keep whatever else the row carries and write our fields over it.
 const storedFields = (raw: unknown): Record<string, unknown> => {
   let parsed: unknown = raw;
   if (typeof raw === "string") {
@@ -49,7 +53,7 @@ const storedFields = (raw: unknown): Record<string, unknown> => {
   // Legacy single switch ({ enabled: true }) meant every kind was on — expand it
   // the same way the web and the server do, so saving here doesn't demote the
   // kinds this app has no toggle for.
-  if (record.package === undefined && record.membership === undefined) {
+  if (record.package === undefined && record.membership === undefined && record.rewardPoints === undefined) {
     return record.enabled === true ? { package: true, membership: true, rewardPoints: true } : {};
   }
   return record;

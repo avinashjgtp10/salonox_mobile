@@ -1,6 +1,7 @@
 import { Text } from "@/components/ui/AppTypography";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, View } from "react-native";
+import { AppSwitch } from "@/components/ui/AppSwitch";
 import { FormField, Section, c, s } from "./QuickSaleForm";
 import { DEFAULT_TRAVEL_MINUTES, departureTime } from "../utils/homeService";
 import { itemTimeLabel } from "../utils/itemTime";
@@ -63,8 +64,11 @@ export function HomeServiceSection(p: Props) {
               : "Remove the added items to switch."}
           </Text>
         </View>
-        <View style={[h.switch, p.isHome && h.switchOn]}>
-          <View style={[h.knob, p.isHome && h.knobOn]} />
+        {/* The app's one switch: colours and size come from AppSwitch, never
+            from here. The row above already handles the press, so the switch
+            itself must not take touches as well. */}
+        <View pointerEvents="none">
+          <AppSwitch value={p.isHome} disabled={!p.canToggle} />
         </View>
       </Pressable>
 
@@ -122,9 +126,5 @@ const h = themedStyles(() => ({
   toggleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   toggleLocked: { opacity: 0.55 },
   toggleCopy: { flex: 1, gap: 2 },
-  switch: { width: 46, height: 28, borderRadius: 14, padding: 3, backgroundColor: c.line, justifyContent: "center" },
-  switchOn: { backgroundColor: c.plum },
-  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: "#FFFFFF" },
-  knobOn: { alignSelf: "flex-end" },
   departure: { flexDirection: "row", alignItems: "center", gap: 6 },
 }));
