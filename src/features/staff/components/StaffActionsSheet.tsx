@@ -11,6 +11,8 @@ import {
   deleteStaffThunk,
   setStaffActiveStatusThunk,
 } from "@/middleware/staff/staff.thunk";
+import { useAttendanceActions } from "@/features/attendance/hooks/useAttendanceActions";
+import { localTodayKey } from "@/features/attendance/utils/staffPresence";
 import type { StaffMember } from "@/data/teamData";
 import { StaffButton, StaffMenuItem, staffUi } from "./StaffPearl";
 export function StaffActionsSheet({
@@ -26,6 +28,42 @@ export function StaffActionsSheet({
     toast = useAppToast();
   const user = useAppSelector(selectCurrentUser);
   const canManage = canManageStaffLifecycle(user?.role);
+  const { markAttendance, markingStaffIds } = useAttendanceActions();
+  const marking = !!member && markingStaffIds.includes(member.id);
+
+  /**
+   * Marks this staff member absent for today, in one tap from the staff list.
+   *
+   * Goes through the same markAttendance path the Attendance screen uses, so
+   * the record, the overview and the dashboard all stay in step — this is a
+   * shortcut to an existing action, not a second way of writing attendance.
+   * Confirmed first: the row it writes is what payroll reads.
+   */
+  const markAbsentToday = () => {
+    if (!member || marking) return;
+    const target = member;
+    onClose();
+    appAlert.alert(
+      "Mark absent",
+      "Mark " + target.name + " absent for today?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Mark absent",
+          onPress: async () => {
+            try {
+              await markAttendance(target.id, "absent", undefined, localTodayKey());
+              toast.showSuccess(target.name + " marked absent for today");
+            } catch (error) {
+              toast.showError(
+                (error as { message?: string })?.message ?? "Unable to mark absent.",
+              );
+            }
+          },
+        },
+      ],
+    );
+  };
   const navigate = (route: string) => {
     onClose();
     router.push(route as Href);
@@ -85,6 +123,16 @@ export function StaffActionsSheet({
               label="Edit profile"
               icon="create-outline"
               onPress={() => navigate("/team/" + member?.id + "/edit")}
+            />
+          ) : null}
+          {/* Owners, admins and managers only — canManageStaffLifecycle is
+              what already separates them from ordinary staff on this sheet. */}
+          {canManage ? (
+            <StaffMenuItem
+              label={marking ? "Marking absent…" : "Mark absent today"}
+              icon="calendar-outline"
+              tone="peach"
+              onPress={markAbsentToday}
             />
           ) : null}
           <StaffMenuItem
