@@ -8,6 +8,9 @@ import { BilledItemRow } from "@/features/appointments/components/shared/BilledI
 import { CompleteAppointmentAction } from "@/features/appointments/components/shared/CompleteAppointmentAction";
 import { DetailRow, isDetailRowVisible, lastVisibleFlags } from "@/features/appointments/components/shared/DetailRow";
 import { HomeServiceCard } from "@/features/appointments/components/shared/HomeServiceCard";
+import { ShareLocationCard } from "@/features/appointments/components/shared/ShareLocationCard";
+import { StaffLocationCard } from "@/features/appointments/components/shared/StaffLocationCard";
+import { isHomeServiceAppointment } from "@/features/appointments/utils/homeService";
 import { ScreenShell } from "@/features/appointments/components/shared/ScreenShell";
 import { SkeletonList } from "@/features/appointments/components/shared/SkeletonList";
 import { StartAppointmentAction } from "@/features/appointments/components/shared/StartAppointmentAction";
@@ -75,6 +78,12 @@ export function AppointmentDetailsScreen({ mode = "owner" }: { mode?: "owner" | 
     }
   };
   const { showFullName } = useClientPrivacy();
+  // A visit stops being trackable the moment it is finished or called off —
+  // the ticket's "stop when completed or cancelled", enforced here as well as
+  // by the server, so the watcher ends without waiting for a refused ping.
+  const isVisitRunning =
+    !!appointment &&
+    !(["Completed", "Cancelled", "No Show"] as string[]).includes(appointment.status);
   const isStaffAppointment =
     !isStaffMode || !appointment || (currentStaff ? isAssignedToStaff(appointment, currentStaff) : false);
 
@@ -297,6 +306,20 @@ export function AppointmentDetailsScreen({ mode = "owner" }: { mode?: "owner" | 
           {/* Above the job card: a Home Service address is needed to reach the
               client, so it has to be readable before the service is started. */}
           <HomeServiceCard appointment={appointment} />
+
+          {/* Live location, Home Service only. The staff member it is assigned
+              to gets the share control; everyone else with the booking open
+              gets the viewer, which renders nothing until a position exists
+              (and nothing at all without view_home_service_tracking). */}
+          {appointmentId && isHomeServiceAppointment(appointment) ? (
+            isStaffMode ? (
+              isStaffAppointment ? (
+                <ShareLocationCard appointmentId={appointmentId} trackable={isVisitRunning} />
+              ) : null
+            ) : (
+              <StaffLocationCard appointmentId={appointmentId} enabled />
+            )
+          ) : null}
 
           {staffAlert ? (
             <View style={styles.formCard}>

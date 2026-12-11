@@ -456,4 +456,70 @@ export const createAppointmentDetailsStyles = (Colors: ThemeColors) => StyleShee
     fontSize: 14,
     fontWeight: "800",
   },
+
+  // ── Live staff location ───────────────────────────────────────────────
+  trackingHeader: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  trackingHeaderCopy: {
+    flex: 1,
+  },
+  // A dot that is green only while positions are actually arriving: the one
+  // thing a viewer needs at a glance is whether this is live or a last-known
+  // position.
+  trackingDot: {
+    borderRadius: AppRadius.pill,
+    height: 10,
+    width: 10,
+  },
+  trackingDotLive: {
+    backgroundColor: Colors.success,
+  },
+  trackingDotIdle: {
+    backgroundColor: Colors.text2,
+  },
+  trackingDistance: {
+    color: Colors.heading,
+    fontSize: 20,
+    fontWeight: "800",
+    marginTop: Spacing.md,
+  },
+  trackingMeta: {
+    color: Colors.text2,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 2,
+  },
+  trackingNotice: {
+    color: Colors.text2,
+    fontSize: 13,
+    fontStyle: "italic",
+    lineHeight: 19,
+    marginTop: Spacing.md,
+  },
+  trackingButton: {
+    alignItems: "center",
+    borderColor: Colors.appointmentAccent,
+    borderRadius: AppRadius.control,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: Spacing.sm,
+    justifyContent: "center",
+    marginTop: Spacing.md,
+    minHeight: 48,
+    paddingHorizontal: Spacing.md,
+  },
+  trackingButtonFilled: {
+    backgroundColor: Colors.appointmentAccent,
+  },
+  trackingButtonText: {
+    color: Colors.appointmentAccent,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  trackingButtonTextFilled: {
+    color: Colors.onPrimary,
+  },
 });
