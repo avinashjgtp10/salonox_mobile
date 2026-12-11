@@ -1576,14 +1576,22 @@ function OwnerQuickSaleScreen({
     setSubmitError(null);
 
     try {
-      if (!(await verifyAppliedCoupon())) {
+      // Two independent server checks, so they go out together instead of one
+      // after the other: each is a round trip of its own, and the bill is only
+      // submitted when both pass.
+      const [couponOk, stockOk] = await Promise.all([
+        verifyAppliedCoupon(),
+        verifyProductStock(),
+      ]);
+
+      if (!couponOk) {
         if (!isCheckoutVisible) {
           setSubmitError("The applied coupon changed. Open Checkout to review it before saving.");
         }
         return;
       }
 
-      if (!(await verifyProductStock())) {
+      if (!stockOk) {
         return;
       }
 
@@ -1784,11 +1792,15 @@ function OwnerQuickSaleScreen({
     setSubmitError(null);
 
     try {
-      if (!(await verifyAppliedCoupon())) {
-        return;
-      }
+      // Two independent server checks, so they go out together instead of one
+      // after the other: each is a round trip of its own, and the bill is only
+      // submitted when both pass.
+      const [couponOk, stockOk] = await Promise.all([
+        verifyAppliedCoupon(),
+        verifyProductStock(),
+      ]);
 
-      if (!(await verifyProductStock())) {
+      if (!couponOk || !stockOk) {
         return;
       }
 
